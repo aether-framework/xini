@@ -1,0 +1,5 @@
+#xini 1
+a: duration = 5min
+b: size = 2GiB
+c: duration = 5min
+e: int = 0x1F

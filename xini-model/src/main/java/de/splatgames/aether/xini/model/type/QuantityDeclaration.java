@@ -99,8 +99,8 @@ public record QuantityDeclaration(@NotNull ResourceId resource, @NotNull String 
     /**
      * Reports whether a name can be passed to {@link XiniType#quantity(String, XiniType, List)}.
      *
-     * <p>The name must be a non-wildcard NFC script identifier and must not be a built-in spelling, {@code List} or
-     * {@code Map}. Script prelude names and reserved words are declaration-context rules and are checked separately.
+     * <p>The name must be a non-wildcard NFC script identifier and must not be a primitive type. Which of the other
+     * built-in names and reserved words a file may take depends on its version and is checked where it is declared.
      *
      * @param name name to inspect
      * @return whether the quantity-type factory accepts the name itself
@@ -109,8 +109,7 @@ public record QuantityDeclaration(@NotNull ResourceId resource, @NotNull String 
     @Contract(pure = true)
     public static boolean isValidName(@NotNull final String name) {
         Objects.requireNonNull(name, "name");
-        return XiniType.isTypeName(name) && XiniType.builtIn(name) == null
-                && !"List".equals(name) && !"Map".equals(name);
+        return XiniType.isTypeName(name) && XiniType.builtIn(name) == null;
     }
 
     /**

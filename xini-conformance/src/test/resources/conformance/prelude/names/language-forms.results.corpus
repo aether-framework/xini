@@ -1,0 +1,25 @@
+===
+beside-own-names
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    fn Some(a: int) -> string = "own";
+    fn None() -> int = 0;
+    fn Ok(a: int) -> string = "own";
+    fn Err(a: int) -> string = "own";
+    fn debug(a: int) -> int = a;
+    fn read(a: Result<int, string>) -> Result<int, string> { let n = a?; xini.prelude::Ok(n + 1) }
+    fn sum(xs: List<int>) -> int { let mut s = 0; for x in xs { s += x; } s }
+}
+[t]
+a = ${ match read("4".parse<int>()) { xini.prelude::Ok(n) => n, xini.prelude::Err(_) => 0 } }
+b = ${ sum([1, 2, 3]) }
+c = ${ "\{debug(4)} \{Some(1)}" }
+d = ${ let o = xini.prelude::Some(5); match o { xini.prelude::Some(n) => n, xini.prelude::None => 0 } }
+---
+t.a = int 5
+t.b = int 6
+t.c = string 4 own
+t.d = int 5

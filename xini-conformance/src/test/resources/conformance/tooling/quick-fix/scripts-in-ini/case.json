@@ -1,0 +1,8 @@
+{
+  "level": "ini",
+  "root": "input.ini",
+  "expect": "ok",
+  "snapshots": [
+    "actions"
+  ]
+}

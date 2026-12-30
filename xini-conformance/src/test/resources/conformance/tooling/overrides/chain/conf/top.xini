@@ -1,0 +1,4 @@
+#xini 1
+#include "../local.xini"
+[world]
+respawn = 3

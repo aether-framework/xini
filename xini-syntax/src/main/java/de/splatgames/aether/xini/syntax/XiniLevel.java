@@ -22,7 +22,9 @@ package de.splatgames.aether.xini.syntax;
  * <p>The level is resolved before lexing. An explicit API argument has priority, followed by a {@code #xini} marker,
  * the file extension and finally INI level. A loader profile may refine only an INI-level file.
  *
- * <p>The constant set is frozen. Values are immutable and thread-safe.
+ * <p>Values are immutable and thread-safe.
+ *
+ * <p>The constants are closed: they are the complete set, and adding one is a major change.
  *
  * @author Erik Pförtner
  * @since 0.1.0

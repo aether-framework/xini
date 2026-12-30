@@ -29,7 +29,7 @@ import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ExecutionRequest;
 import de.splatgames.aether.xini.runtime.ScriptLimits;
@@ -325,7 +325,7 @@ final class ImagedProgram implements ScriptProgram {
             }
             XiniValue value = entry.value();
             if (value instanceof final XiniValue.Secret secret) {
-                value = SecretPayloads.reveal(secret);
+                value = SecretValues.reveal(secret);
             }
             if (value == null || value instanceof XiniValue.Script) {
                 return false;

@@ -70,7 +70,7 @@ public final class XiniSymbols {
     /**
      * Implementation version exposed by the language-version-1 built-in set.
      */
-    static final String IMPLEMENTATION = "0.1.1";
+    static final String IMPLEMENTATION = "0.2.0";
 
     /**
      * Namespaces that a file cannot define or remove.
@@ -355,6 +355,33 @@ public final class XiniSymbols {
     }
 
     /**
+     * Replaces the minor language version that the built-in symbol {@code xini.minor} tells.
+     *
+     * <p>A table describes minor version 0 until a file names another one. All other symbols stay as they are, and a
+     * host definition of {@code xini.minor} still hides the built-in one.
+     *
+     * @param minor minor version that the header of the file names
+     * @return a table with that version, or this table if it already has it
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    @NotNull
+    @Contract(pure = true)
+    public XiniSymbols withMinor(@Range(from = 0, to = Integer.MAX_VALUE) final int minor) {
+        if (minor < 0) {
+            throw new IllegalArgumentException("minor must not be negative: " + minor);
+        }
+        final SymbolValue version = SymbolValue.ofLong(minor);
+        if (version.equals(this.builtIns.get("xini.minor"))) {
+            return this;
+        }
+        final Map<String, SymbolValue> replaced = new TreeMap<>(this.builtIns);
+        replaced.put("xini.minor", version);
+        return new XiniSymbols(this.file, this.undefined, this.host, this.overridable, replaced);
+    }
+
+    /**
      * Creates a mutable host-layer builder retaining this table's host grants and pinned platform.
      *
      * <p>File definitions and removals are intentionally omitted because builders describe host input.
@@ -540,6 +567,9 @@ public final class XiniSymbols {
     /**
      * Identifies the layer that supplies a visible symbol.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -635,6 +665,23 @@ public final class XiniSymbols {
         @NotNull
         public Builder define(@NotNull final String name, final boolean value) {
             return this.define(name, SymbolValue.ofBool(value));
+        }
+
+        /**
+         * Defines a symbol as the one-character string of a {@code char}, so that a {@code char} never widens to an
+         * integer symbol.
+         *
+         * @param name symbol name
+         * @param value character
+         * @return this builder
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if {@code name} is not a symbol name or {@code value} is an unpaired
+         *                                  surrogate
+         * @since 0.2.0
+         */
+        @NotNull
+        public Builder define(@NotNull final String name, final char value) {
+            return this.define(name, String.valueOf(value));
         }
 
         /**

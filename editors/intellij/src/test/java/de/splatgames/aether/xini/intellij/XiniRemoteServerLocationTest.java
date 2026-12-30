@@ -55,6 +55,22 @@ class XiniRemoteServerLocationTest {
     private static final String INSTALLED_JAR = "/home/vscode/.cache/xini-intellij/server/0123/xini-lsp-all.jar";
 
     @Test
+    @DisplayName("refuses a Java on the PATH of the environment that is older than 25")
+    void refusesAnOldJava() {
+        final ScriptedEnvironment environment = new ScriptedEnvironment(false);
+        environment.onPath.put("java", "/usr/bin/java");
+        environment.releases.put("/usr/bin/java", "IMPLEMENTOR=\"x\"\nJAVA_VERSION=\"21.0.4\"\n");
+
+        final XiniServerLocation.OldJavaException refused = assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.remoteJavaExecutable(environment));
+
+        assertTrue(refused.getMessage().startsWith("XINI needs Java 25 or newer; set XINI_JAVA_HOME."),
+                refused.getMessage());
+        assertTrue(refused.getMessage().endsWith(
+                " /usr/bin/java in the project environment devcontainer is Java 21."), refused.getMessage());
+    }
+
+    @Test
     @DisplayName("uses java from the environment's PATH and a copy of the bundled jar")
     void usesEnvironmentJavaAndCopiedJar(@TempDir @NotNull final Path temporary) throws Exception {
         final Path bundled = bundledJar(temporary);
@@ -325,6 +341,12 @@ class XiniRemoteServerLocationTest {
         private final Map<String, String> onPath = new HashMap<>();
 
         /**
+         * The {@code release} files by executable.
+         */
+        @NotNull
+        private final Map<String, String> releases = new HashMap<>();
+
+        /**
          * Executable names looked up so far.
          */
         @NotNull
@@ -382,6 +404,18 @@ class XiniRemoteServerLocationTest {
         @Nullable
         public String variable(@NotNull final String name) {
             return this.variables.get(Objects.requireNonNull(name, "name"));
+        }
+
+        /**
+         * Returns the scripted {@code release} file of the home of an executable.
+         *
+         * @param java the executable
+         * @return the text, or {@code null}
+         */
+        @Override
+        @Nullable
+        public String javaRelease(@NotNull final String java) {
+            return this.releases.get(Objects.requireNonNull(java, "java"));
         }
 
         /**

@@ -1,0 +1,5 @@
+#xini 1.1
+#scripts allow
+#include 'shop/module.xini'
+own = ${ shop::own_tax() }
+imported = ${ shop::imported_tax() }

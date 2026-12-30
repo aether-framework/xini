@@ -1,0 +1,8 @@
+#xini 1.1
+#module tools
+#scripts allow
+#include 'shop/module.xini'
+script {
+  use shop::Price;
+  impl Price { fn twice(self) -> int { self.cents * 2 } }
+}

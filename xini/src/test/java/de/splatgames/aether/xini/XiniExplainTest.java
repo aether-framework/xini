@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.diagnostic.XiniBindCodes;
 import de.splatgames.aether.xini.diagnostic.XiniSchemaCodes;
+import de.splatgames.aether.xini.model.diagnostic.XiniDocCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniHeaderCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
@@ -32,6 +33,7 @@ import de.splatgames.aether.xini.store.diagnostic.XiniExportCodes;
 import de.splatgames.aether.xini.store.diagnostic.XiniSaveCodes;
 import de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -82,6 +84,8 @@ class XiniExplainTest {
         assertAll(
                 () -> assertRequiredExplanations(XiniSyntaxCodes.values()),
                 () -> assertRequiredExplanations(XiniDirectiveCodes.values()),
+                () -> assertRequiredExplanations(XiniDocSyntaxCodes.values()),
+                () -> assertRequiredExplanations(XiniDocCodes.values()),
                 () -> assertRequiredExplanations(XiniModifierSyntaxCodes.values()),
                 () -> assertRequiredExplanations(XiniPathSyntaxCodes.values()),
                 () -> assertRequiredExplanations(XiniPreprocessSyntaxCodes.values()),

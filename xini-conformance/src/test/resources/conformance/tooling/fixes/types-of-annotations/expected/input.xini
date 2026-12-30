@@ -1,0 +1,10 @@
+#xini 1.1
+#scripts allow
+#include 'lib.xini'
+one: app.lib::Ticks = 5t
+many: List<app.lib::Ticks> = [1t, 2t]
+by_name: Map<string, app.lib::Ticks> = { a = 3t }
+wrong: string = "x"
+inside: List<app.lib::Ticks> = [4t]
+small: List<int> = [1, 2]
+pairs: Map<string, int> = { b = 2 }

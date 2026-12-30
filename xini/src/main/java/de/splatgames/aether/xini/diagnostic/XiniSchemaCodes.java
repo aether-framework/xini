@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, severities, summaries and message templates are stable API. Schema validation reports independent
  * key problems together and never includes a secret value in diagnostic data.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace

@@ -1,0 +1,4 @@
+#xini 1
+#include 'clock.xini'
+#scripts allow
+v = ${ clock::now() }

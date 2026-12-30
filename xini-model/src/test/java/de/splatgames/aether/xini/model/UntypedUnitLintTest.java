@@ -51,7 +51,7 @@ final class UntypedUnitLintTest {
 
         assertAll(
                 () -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("`40t` is text, not a `Ticks`; `delay` has no declared type"),
+                        .isEqualTo("`40t` is read as text; give `delay` the type `Ticks`"),
                 () -> assertThat(diagnostic.labels()).hasSize(1),
                 () -> assertThat(diagnostic.labels().getFirst().span().range().start()).isEqualTo(OWN.length() + 8),
                 () -> assertThat(diagnostic.labels().getFirst().span().range().end()).isEqualTo(OWN.length() + 11),
@@ -124,7 +124,7 @@ final class UntypedUnitLintTest {
 
         assertAll(
                 () -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("`40t` is text, not a `app.base::Ticks`; `delay` has no declared type"),
+                        .isEqualTo("`40t` is read as text; give `delay` the type `app.base::Ticks`"),
                 () -> assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
                         .containsExactly("declare `delay: app.base::Ticks`"));
     }

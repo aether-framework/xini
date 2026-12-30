@@ -45,8 +45,8 @@ import org.jetbrains.annotations.NotNull;
  * and {@code --root}. Every option that publishes output, names or inspects a cache, watches files or cleans a
  * directory is unknown to it, because such an option can print digests of a unit's text or other state derived from
  * secret values; the driver refuses it as an unknown option. The export driver accepts the same options and in
- * addition {@code --output}, {@code --format}, {@code --secrets} and {@code --omit-computed}; it writes one output per
- * unit below the output directory.
+ * addition {@code --output}, {@code --format}, {@code --secrets}, {@code --omit-computed} and {@code --computed}; it
+ * writes one output per unit below the output directory.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -85,7 +85,8 @@ public final class XiniDriver {
     public static final OptionKey<ExportSecrets> SECRETS = OptionKey.value("--secrets",
                     ValueParser.choice(ExportSecrets.class))
             .metavar("policy")
-            .help("write secret keys with the mask *** (redact, the default) or leave them out (omit)")
+            .help("write secret keys without their value (redact, the default: *** in JSON, the placeholder "
+                    + "<redacted> in XINI, which does not load) or leave them out (omit)")
             .defaultValue(ExportSecrets.REDACT)
             .tracking(Tracking.AFFECTS_OUTPUT)
             .group("Export")
@@ -97,6 +98,23 @@ public final class XiniDriver {
     @NotNull
     public static final OptionKey<Boolean> OMIT_COMPUTED = OptionKey.flag("--omit-computed")
             .help("leave out keys whose value is a script instead of failing with XINI4100")
+            .tracking(Tracking.AFFECTS_OUTPUT)
+            .group("Export")
+            .build();
+
+    /**
+     * Chooses what an export does with a computed key.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final OptionKey<ExportComputed> COMPUTED = OptionKey.value("--computed",
+                    ValueParser.choice(ExportComputed.class))
+            .metavar("policy")
+            .help("evaluate computed keys (the default), write their script source (source, --format xini only) or "
+                    + "leave them out (omit); the command line grants no script, so evaluate fails with XINI4100 and "
+                    + "source with XINI4102")
+            .defaultValue(ExportComputed.EVALUATE)
             .tracking(Tracking.AFFECTS_OUTPUT)
             .group("Export")
             .build();
@@ -132,6 +150,8 @@ public final class XiniDriver {
                 .add(FORMAT)
                 .add(SECRETS)
                 .add(OMIT_COMPUTED)
+                .add(COMPUTED)
+                .conflicts(OMIT_COMPUTED, COMPUTED)
                 .build();
     }
 

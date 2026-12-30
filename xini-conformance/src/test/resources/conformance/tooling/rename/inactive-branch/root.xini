@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script { fn <|born>spawn() -> int = 1; }
+#ifdef PROD
+a = ${ spawn() }
+#endif
+b = ${ spawn() }

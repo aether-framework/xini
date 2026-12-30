@@ -33,6 +33,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.TokenAtOffset;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
@@ -240,15 +241,13 @@ final class FrontendConditions {
         final boolean script = inScriptRegion(tree, span.start(), cancellation);
         if (script) {
             target.emit(Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
-                            XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                                    Arg.text("expected", "a different token"), Arg.text("found", found)))
+                            ExpectedTexts.unexpected(found))
                     .primary(span, null)
                     .note(frameworkNote(original))
                     .build());
         } else {
             target.emit(Diagnostic.builder(XiniSyntaxCodes.EXPECTED_TOKEN,
-                            XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                    Arg.text("expected", "a different token"), Arg.text("found", found)))
+                            ExpectedTexts.unexpected(found))
                     .primary(span, null)
                     .note(frameworkNote(original))
                     .build());
@@ -286,7 +285,7 @@ final class FrontendConditions {
      * @param tokens token buffer for the parsed input
      * @param offset anchor start
      * @param inputEnd exclusive end of the input
-     * @return fixed end phrase or normalized token-kind name
+     * @return fixed end phrase or display name of the token kind
      */
     @NotNull
     private static String foundToken(@NotNull final TokenBuffer tokens, final int offset, final int inputEnd) {
@@ -294,7 +293,7 @@ final class FrontendConditions {
             return "the end of the input";
         }
         final int index = tokens.indexAt(offset);
-        return tokens.kind(index).name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return tokens.kind(index).display();
     }
 
     /**

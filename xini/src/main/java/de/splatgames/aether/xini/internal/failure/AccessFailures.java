@@ -21,11 +21,13 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.read.ReadOutcome;
 import de.splatgames.aether.xini.internal.read.SnapshotReads;
+import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
@@ -256,7 +258,34 @@ public final class AccessFailures {
                                                  @Nullable final ResolvedEntry entry,
                                     @NotNull final XiniPath base, @NotNull final XiniPath path,
                                     @NotNull final String operation, @NotNull final ReadOutcome.Fault<?> fault) {
-        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault);
+        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault, false);
+    }
+
+    /**
+     * Builds the positioned diagnostic for a typed conversion fault met while binding a record.
+     *
+     * <p>It equals {@link #typeFaultDiagnostic(PublishedState, ResolvedEntry, XiniPath, XiniPath, String,
+     * ReadOutcome.Fault)} except for an enum spelling that the lenient rule would match: binding has no lenient
+     * accessor, so the help names the binding option that applies the rule.
+     *
+     * @param state published state
+     * @param entry resolved entry that supplied the value, or {@code null} for an in-memory insertion
+     * @param base absolute path of the view
+     * @param path requested absolute path
+     * @param operation complete binding operation
+     * @param fault value-free conversion fault
+     * @return one positioned error diagnostic
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the path or fault kind is invalid
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Diagnostic bindingFaultDiagnostic(@NotNull final PublishedState state,
+                                                    @Nullable final ResolvedEntry entry,
+                                                    @NotNull final XiniPath base, @NotNull final XiniPath path,
+                                                    @NotNull final String operation,
+                                                    @NotNull final ReadOutcome.Fault<?> fault) {
+        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault, true);
     }
 
     /**
@@ -279,7 +308,7 @@ public final class AccessFailures {
         Objects.requireNonNull(resource, "resource");
         final String origin = "the value is the result of a function defined in " + definingFile(state, resource);
         return Failure.of(DiagnosticList.of(List.of(typeFaultDiagnostic(
-                state, null, origin, XiniPath.root(), path, operation, fault))), state.plan());
+                state, null, origin, XiniPath.root(), path, operation, fault, false))), state.plan());
     }
 
     /**
@@ -293,6 +322,7 @@ public final class AccessFailures {
      * @param path requested absolute path
      * @param operation accessor name or complete binding operation
      * @param fault value-free conversion fault
+     * @param binding whether a record binding met the fault, which words the help of an enum spelling differently
      * @return one error diagnostic
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the path or fault kind is invalid
@@ -303,7 +333,8 @@ public final class AccessFailures {
                                                   @Nullable final String origin,
                                                   @NotNull final XiniPath base, @NotNull final XiniPath path,
                                                   @NotNull final String operation,
-                                                  @NotNull final ReadOutcome.Fault<?> fault) {
+                                                  @NotNull final ReadOutcome.Fault<?> fault,
+                                                  final boolean binding) {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(base, "base");
         Objects.requireNonNull(path, "path");
@@ -319,7 +350,7 @@ public final class AccessFailures {
             case NOT_REPRESENTABLE, NOT_LENIENT, ENUM_CONSTANT_UNKNOWN -> Diagnostic.builder(fault.code(),
                     fault.code().message(Arg.code("key", display), Arg.type("expected", expected)));
             case KEY_MISSING, SCRIPT_DENIED, NOT_A_FUNCTION, CALL_ARGUMENTS, NOT_COMPUTED, WRITE_NOT_ALLOWED,
-                 REPORT_LIMIT_REACHED, INTERNAL_ERROR ->
+                 REPORT_LIMIT_REACHED, INTERNAL_ERROR, SIGNATURE_CHANGED, CANCELLED ->
                     throw new IllegalArgumentException("not a type fault: " + fault.code());
         };
         final Diagnostic.Builder positioned;
@@ -341,8 +372,14 @@ public final class AccessFailures {
                 ? atBuilder : atBuilder.note(detail);
         final Diagnostic.Builder listingBuilder = listing == null
                 ? detailBuilder : detailBuilder.help("constants: " + listing);
-        final Diagnostic.Builder complete = fault.lenientReads()
-                ? listingBuilder.help("the lenient accessor reads this value: `lenient()`") : listingBuilder;
+        final Diagnostic.Builder complete;
+        if (!fault.lenientReads()) {
+            complete = listingBuilder;
+        } else if (binding && fault.code() == XiniAccessCodes.ENUM_CONSTANT_UNKNOWN) {
+            complete = listingBuilder.help("`BindOptions.relaxedEnums()` accepts this spelling");
+        } else {
+            complete = listingBuilder.help("the lenient accessor reads this value: `lenient()`");
+        }
         final String advice = quantityHelp(state, path, fault);
         return (advice == null ? complete : complete.help(advice)).build();
     }
@@ -403,6 +440,31 @@ public final class AccessFailures {
     }
 
     /**
+     * Builds the failure for a call through a handle whose function now has another signature.
+     *
+     * @param state published state
+     * @param path absolute path of the function
+     * @param before the signature the handle was made for, as declaration-like text without names or values
+     * @param now the signature the function has now, in the same form
+     * @return a new failure with {@code XINI5013}
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Failure signatureChanged(@NotNull final PublishedState state, @NotNull final XiniPath path,
+                                           @NotNull final String before, @NotNull final String now) {
+        Objects.requireNonNull(state, "state");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(before, "before");
+        Objects.requireNonNull(now, "now");
+        final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.SIGNATURE_CHANGED,
+                XiniAccessCodes.SIGNATURE_CHANGED.message(Arg.code("path", Bounded.head(path.toString())),
+                        Arg.code("old", Bounded.head(before)), Arg.code("new", Bounded.head(now))))
+                .help("get a current handle with `renew()` or `function(path)`").build();
+        return Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+    }
+
+    /**
      * Builds the failure for a call whose arguments do not fit the function.
      *
      * @param state published state
@@ -417,6 +479,21 @@ public final class AccessFailures {
         final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.CALL_ARGUMENTS,
                 XiniAccessCodes.CALL_ARGUMENTS.message(Arg.text("detail", detail))).build();
         return Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+    }
+
+    /**
+     * Builds the failure of a load, reload or save that was cancelled.
+     *
+     * <p>A cancellation has no source position, so the plan renders over an empty source map.
+     *
+     * @return a new failure with {@code XINI5014}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Failure cancelled() {
+        final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.CANCELLED, XiniAccessCodes.CANCELLED.message())
+                .build();
+        return Failure.of(DiagnosticList.of(List.of(diagnostic)), RenderPlan.human(SourceMap.create()));
     }
 
     /**
@@ -612,7 +689,7 @@ public final class AccessFailures {
             }
             keys.append(Bounded.head(chain.get(index).toString()));
         }
-        return failure.diagnostic().toBuilder()
+        return state.scripts().marked(failure.diagnostic()).toBuilder()
                 .note(keys.toString())
                 .note(readBy(base, path, operation))
                 .build();
@@ -930,12 +1007,12 @@ public final class AccessFailures {
      * Formats a no-argument listing operation for its view.
      *
      * @param base absolute path of the view
-     * @param operation operation name
+     * @param operation operation name, followed by its argument in parentheses when the listing has one
      * @return bounded value-free note text
      */
     @NotNull
     private static String readByListing(@NotNull final XiniPath base, @NotNull final String operation) {
-        return "read by " + operation + "()" + sectionSuffix(base);
+        return "read by " + operation + (operation.endsWith(")") ? "" : "()") + sectionSuffix(base);
     }
 
     /**

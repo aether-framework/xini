@@ -40,6 +40,9 @@ public final class QuotedText {
 
     /**
      * The escape table accepted by one-line quoted XINI forms.
+     *
+     * <p>The attributes of the library files decode their strings with a copy of this table in the syntax module's
+     * {@code LibraryAttributeView}; a change here is made there as well.
      */
     @NotNull
     public static final EscapeSyntax ESCAPES = EscapeSyntax.none()

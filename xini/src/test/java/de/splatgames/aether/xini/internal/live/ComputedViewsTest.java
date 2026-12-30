@@ -172,9 +172,9 @@ final class ComputedViewsTest {
     void bindEvaluates() {
         final XiniConfig config = load(ALLOW + "[s]\np = 3\na: int = ${ 1 + 1 }\nn: int = ${ 5 }\n");
 
-        final Computed bound = config.section("s").bind(Computed.class);
-        final WithCodec coded = config.section("s").bind(WithCodec.class, BindOptions.defaults().withCodec(
-                Doubled.class, XiniCodecs.INT.map(value -> new Doubled(value * 2), Doubled::value)));
+        final Computed bound = config.section("s").bind(Computed.class, BindOptions.defaults().ignoreUnknownKeys());
+        final WithCodec coded = config.section("s").bind(WithCodec.class, BindOptions.defaults().ignoreUnknownKeys()
+                .withCodec(Doubled.class, XiniCodecs.INT.map(value -> new Doubled(value * 2), Doubled::value)));
 
         assertAll(
                 () -> assertThat(bound).isEqualTo(new Computed(3, 2)),

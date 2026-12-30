@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.internal.LiteralRespeller;
 import de.splatgames.aether.xini.store.internal.Spelling;
@@ -43,16 +44,19 @@ import java.util.Objects;
  *
  * <h2>Layout</h2>
  * Lines end with {@code \n}, the text ends with one line feed, and one empty line precedes every block after the
- * header. The blocks are, in order: the header ({@code #xini 1}, and {@code #scripts allow} when the document holds
- * the text of a script that runs, {@code #scripts text} when it holds script text that nothing runs); one
+ * header. The blocks are, in order: the header ({@code #xini 1}, or {@code #xini 1.1} and so on when a script text
+ * comes from a file of that version, and {@code #scripts allow} when the document holds the text of a script that
+ * runs, {@code #scripts text} when it holds script text that nothing runs); one
  * {@code unit} declaration per quantity type in use, in order of first use, each with the units in declaration order
  * and the factors as counts of the base unit; the keys that lie before the first section; and one block per
  * section, which gathers all keys of the section even when they were interleaved with other sections in the
  * snapshot.
  *
  * <p>A key line reads {@code [modifiers ]name[: type] = literal[ # file:line]}. The modifiers are written in the order
- * {@code read-only}, {@code volatile}, {@code secret}, {@code required}, {@code deprecated(...)}. A masked key is
- * written as {@code secret name = "***"} without a type, so that the file loads and the key stays secret. The literal
+ * of {@link ModifierSet#inWrittenOrder()}, which is the order the formatter keeps. A masked key is
+ * written with its declared type and the bare placeholder {@code <redacted>} as in {@code secret name: string =
+ * <redacted>}: the key, its modifiers and its type stay visible, and the loader refuses the placeholder with
+ * {@code XINI1033}, so that the export is never used as a configuration with a value that nobody wrote. The literal
  * of a value is spelled by the same printer that edits use and is verified by reading it back; a value for which no
  * such spelling exists is refused with {@code XINI4103}.
  *
@@ -83,11 +87,6 @@ final class FlatXiniSink implements ExportSink {
     private static final int MAX_ORIGIN_NAME = 200;
 
     /**
-     * The spelling of a masked value.
-     */
-    private static final String MASKED = "\"" + XiniValue.MASK + "\"";
-
-    /**
      * Creates the sink.
      */
     private FlatXiniSink() {
@@ -112,7 +111,7 @@ final class FlatXiniSink implements ExportSink {
         final int limit = document.options().maxLength();
         final Out out = new Out(new ExportBudget(limit));
         try {
-            out.line("#xini 1");
+            out.line(document.versionMinor() == 0 ? "#xini 1" : "#xini 1." + document.versionMinor());
             if (document.runsScript()) {
                 out.line("#scripts allow");
             } else if (document.hasScript()) {
@@ -247,12 +246,13 @@ final class FlatXiniSink implements ExportSink {
         appendModifiers(entry, line, cancellation);
         line.append(XiniPath.of(entry.path().last()));
         if (entry.type() != null) {
-            line.append(": ").append(TypeSpelling.spell(entry.type(), document::quantityName));
+            line.append(": ").append(TypeSpelling.spell(entry.type(), document::quantityName,
+                    document::declares));
         }
         line.append(" = ");
         final ExportContent content = entry.content();
         if (content instanceof ExportContent.Redacted) {
-            line.append(MASKED);
+            line.append(LiteralClassifier.REDACTED);
         } else if (content instanceof final ExportContent.Source source) {
             line.append("${").append(source.body()).append('}');
         } else {
@@ -305,21 +305,9 @@ final class FlatXiniSink implements ExportSink {
     private static void appendModifiers(@NotNull final ExportEntry entry, @NotNull final StringBuilder line,
                                         @NotNull final Cancellation cancellation) {
         final ModifierSet set = entry.modifiers();
-        if (set.contains(XiniModifier.READ_ONLY)) {
-            line.append("read-only ");
-        }
-        if (set.contains(XiniModifier.VOLATILE)) {
-            line.append("volatile ");
-        }
-        if (set.contains(XiniModifier.SECRET)) {
-            line.append("secret ");
-        }
-        if (set.contains(XiniModifier.REQUIRED)) {
-            line.append("required ");
-        }
-        if (set.contains(XiniModifier.DEPRECATED)) {
-            line.append("deprecated");
-            final String message = set.deprecation();
+        for (final XiniModifier modifier : set.inWrittenOrder()) {
+            line.append(modifier.keyword());
+            final String message = modifier == XiniModifier.DEPRECATED ? set.deprecation() : null;
             if (message != null) {
                 final Spelling spelling = LiteralRespeller.respell(null, XiniValue.of(message),
                         XiniLanguage.xini(), null, TypeResolver.NONE, cancellation);

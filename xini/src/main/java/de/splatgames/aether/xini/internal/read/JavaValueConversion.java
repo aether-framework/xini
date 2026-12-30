@@ -246,6 +246,7 @@ public final class JavaValueConversion {
             if (!(key instanceof final String text)) {
                 throw new IllegalArgumentException("unsupported map key class: " + key.getClass().getName());
             }
+            requirePaired(text);
             keys.add(text);
         }
         if (!(map instanceof SequencedMap<?, ?>) && !(map instanceof SortedMap<?, ?>)) {
@@ -313,12 +314,14 @@ public final class JavaValueConversion {
             return model;
         }
         if (value instanceof final String text) {
+            requirePaired(text);
             return XiniValue.of(text);
         }
         if (value instanceof final Boolean flag) {
             return XiniValue.of(flag);
         }
         if (value instanceof final Character character) {
+            requirePaired(String.valueOf(character.charValue()));
             return XiniValue.ofChar(character);
         }
         if (value instanceof final Byte number) {
@@ -362,6 +365,46 @@ public final class JavaValueConversion {
             return XiniValue.of(constant.name());
         }
         throw new IllegalArgumentException("unsupported live value class: " + value.getClass().getName());
+    }
+
+    /**
+     * Refuses text that holds half of a surrogate pair, which no value can hold.
+     *
+     * @param text string, character or map key of the application
+     * @throws UnpairedText if a surrogate stands alone
+     * @since 0.2.0
+     */
+    private static void requirePaired(@NotNull final String text) {
+        for (int index = 0; index < text.length(); index++) {
+            final char unit = text.charAt(index);
+            if (Character.isHighSurrogate(unit) && index + 1 < text.length()
+                    && Character.isLowSurrogate(text.charAt(index + 1))) {
+                index++;
+            } else if (Character.isSurrogate(unit)) {
+                throw new UnpairedText();
+            }
+        }
+    }
+
+    /**
+     * Reports text of the application that holds half of a surrogate pair.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public static final class UnpairedText extends IllegalArgumentException {
+
+        /**
+         * Version of the serialized form.
+         */
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Creates the report.
+         */
+        private UnpairedText() {
+            super("the text holds half of a surrogate pair");
+        }
     }
 
     /**

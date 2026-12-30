@@ -1,0 +1,28 @@
+pub type int;
+pub type i32 = int;
+pub type List<T>;
+pub type Map<K, V>;
+pub enum Option<T> { Some(T), None }
+pub enum Value { List(List<Value>), Map(Map<string, Value>), Other(string), }
+impl string { fn len(self) -> int; }
+impl<T> T? { fn is_some(self) -> bool; }
+impl<T> List<T> { fn push(mut self, x: T); }
+impl<T: numeric> T { const MIN: Self; const BITS: u32; }
+impl<T, E> Result<T, E> { fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>; }
+impl<Q: quantity> Q { fn to<R: u32>(self) -> R; }
+impl Any { fn kind(self) -> string; }
+impl<T> List<T> { fn contains(self, x: T) -> bool where T: equal; }
+impl<T> List<T> { fn zip<U>(self, other: List<U>) -> List<(T, U)>; }
+impl int { fn checked_add(self, other: Self) -> Self?; }
+pub fn max<T: ord>(a: T, b: T) -> T;
+pub fn debug<T: data>(x: T);
+pub fn flatten<T>(x: List<Option<List<T>>>) -> List<T>;
+#[intrinsic] pub type int;
+#[stable(version = "1.1")] #[intrinsic] pub fn now() -> long;
+#[a(x = "1", y = "2")] impl int { #[intrinsic] const MAX: Self; #[intrinsic] fn abs(self) -> Self; }
+/// A type. See `https://x` and #[this].
+#[intrinsic]
+pub type int;
+pub fn twice<T: numeric>(x: T) -> T where T: numeric { x + x }
+pub fn same<T>(x: T) -> T = x;
+pub const LIMIT: int;

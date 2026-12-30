@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="read-typed-values" title="Read typed values">
-    <link-summary>Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+    <link-summary id="summary">Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read a key as a Java type such as <code>int</code>, <code>Duration</code> or an enum, and choose what happens
         when the key is absent.</p>
     <chapter title="Before you start" id="before-you-start">
@@ -77,6 +78,67 @@
             class must be a single type such as <code>String</code> or <code>Integer</code>, not a record or a
             collection. An element that cannot be read as that class, such as text read as
             <code>Integer</code>, fails the whole call with <code>XINI5001</code>.</p>
+    </chapter>
+    <chapter title="Read a list of lists" id="read-a-list-of-lists">
+        <p>A class cannot name a nested type such as <code>List&lt;List&lt;Integer&gt;&gt;</code>. Write the type as
+            the type argument of an anonymous
+            <a href="%api%/de/splatgames/aether/xini/XiniTypeToken.html"><code>XiniTypeToken</code></a>, and pass the
+            token to <code>get</code> or <code>find</code>.</p>
+        <code-block lang="java" src="regions/readTypeToken.java"/>
+        <p>The example returns <code>[[1], [2, 3]]</code>. The braces <code>{ }</code> after the token are
+            required: they make the subclass that keeps the type argument. A token holds no value, so you can keep it
+            in a constant and reuse it.</p>
+        <p>The type argument decides what the read does. The token checks only its shape when you create it, before
+            any read.</p>
+        <table>
+            <tr>
+                <td>Type argument</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td><code>List&lt;E&gt;</code> or <code>Map&lt;String, V&gt;</code></td>
+                <td>Reads every element; collections nest up to 16 deep</td>
+            </tr>
+            <tr>
+                <td><code>Optional&lt;T&gt;</code> as the outermost type</td>
+                <td>An absent key gives <code>Optional.empty()</code> in both forms</td>
+            </tr>
+            <tr>
+                <td>A plain class such as <code>Integer</code></td>
+                <td>Reads as <code>get(path, Integer.class)</code> does</td>
+            </tr>
+            <tr>
+                <td>A wildcard, a raw type, or a map key other than <code>String</code></td>
+                <td>Throws <code>IllegalArgumentException</code> when you create the token</td>
+            </tr>
+            <tr>
+                <td>Another type with type arguments, such as <code>Set&lt;String&gt;</code></td>
+                <td>Throws <code>IllegalArgumentException</code> when you create the token</td>
+            </tr>
+        </table>
+        <p>An <code>Optional</code> inside a collection, or more than 16 nested collections, is refused in the same
+            way. The element class is checked only at the read. A class that no getter reads throws
+            <code>IllegalArgumentException</code> there, and a record without a
+            <code>quantity</code> registration fails there too.</p>
+        <p>An element that does not match fails the whole read with <code>XINI5001</code>, and the message names its
+            position, such as <code>[1][0]</code>.</p>
+    </chapter>
+    <chapter title="Make getString refuse typed keys" id="make-getstring-refuse-typed-keys">
+        <p>By default <code>getString</code> returns the text of any single value, so it reads
+            <code>port: int = 8080</code> as <code>"8080"</code>. Only a list or a map fails with
+            <code>XINI5001</code>. Call <code>strictStrings()</code> on the
+            <tooltip term="loader">loader</tooltip> when a string read of a typed key is a mistake in your code.</p>
+        <code-block lang="java" src="regions/typedStrictStrings.java"/>
+        <p>The example returns <code>XINI5001</code> and <code>8080</code>. Notice three things:</p>
+        <list>
+            <li>The message names the getter for a type that has one: <code>`strictStrings()` is set; read it with
+                `getInt` or `lenient().getString`</code>. For other types it says that <code>getString</code> reads
+                only strings.</li>
+            <li>A fallback does not rescue a refused value, and <code>findString</code> refuses it too.</li>
+            <li>A key without a declared type reads as before, so an INI-level file never changes.</li>
+        </list>
+        <p>The option touches only <code>getString</code> and <code>findString</code>. Binding,
+            <code>get</code> with a class and the list and map getters read as before.</p>
     </chapter>
     <chapter title="XINI5001: the value has another type" id="value-has-another-type">
         <p>The most common failure is a number in quotes. In a XINI file, <code>port = "8080"</code> holds a

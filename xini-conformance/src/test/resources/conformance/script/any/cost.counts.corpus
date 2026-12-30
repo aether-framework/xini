@@ -1,0 +1,18 @@
+===
+steps-and-units
+:ok
+===
+#xini 1.1
+#scripts allow
+[t]
+list = ${ [80, 443].to_string() }
+nothing = ${ ().to_string() }
+map = ${ ["a": 1].to_string() }
+name = ${ [1].type_name() }
+twice = ${ ().to_string() + ().to_string() }
+---
+t.list steps=4 depth=0 units=12 output=0
+t.nothing steps=2 depth=0 units=2 output=0
+t.map steps=5 depth=0 units=11 output=0
+t.name steps=1 depth=0 units=11 output=0
+t.twice steps=4 depth=0 units=8 output=0

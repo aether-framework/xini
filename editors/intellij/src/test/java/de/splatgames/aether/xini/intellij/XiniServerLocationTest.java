@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -39,6 +40,40 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * @since 0.1.0
  */
 class XiniServerLocationTest {
+
+    @Test
+    @DisplayName("refuses a runtime whose release file states a Java older than 25, and accepts 25")
+    void checksTheVersion(@TempDir @NotNull final Path temporary) throws Exception {
+        final Path java = Files.createDirectories(temporary.resolve("bin")).resolve("java");
+        Files.writeString(java, "");
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"21.0.4\"\n");
+
+        final XiniServerLocation.OldJavaException refused = assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+        assertTrue(refused.getMessage().startsWith("XINI needs Java 25 or newer; set XINI_JAVA_HOME."),
+                refused.getMessage());
+        assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(temporary.toString(), "unused", false));
+
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"25\"\n");
+        assertEquals(java, XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"1.8.0_402\"\n");
+        final XiniServerLocation.OldJavaException eight = assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+        assertTrue(eight.getMessage().endsWith(" is Java 8."), eight.getMessage());
+    }
+
+    @Test
+    @DisplayName("announces a refused runtime once for each project and runtime")
+    void announcesARefusedRuntimeOnce() {
+        final String refusal = "once " + System.nanoTime();
+
+        assertTrue(XiniServerLocation.firstRefusal("project", refusal));
+        assertFalse(XiniServerLocation.firstRefusal("project", refusal));
+        assertTrue(XiniServerLocation.firstRefusal("other", refusal));
+        assertTrue(XiniServerLocation.firstRefusal("project", refusal + " else"));
+    }
 
     @Test
     @DisplayName("uses the IDE runtime Java executable when no override is configured")
@@ -316,7 +351,7 @@ class XiniServerLocationTest {
     @DisplayName("does not find a server jar that kept its versioned build name")
     void ignoresVersionedServerJar(@TempDir @NotNull final Path temporary) throws Exception {
         Files.createFile(Files.createDirectories(temporary.resolve("server"))
-                .resolve("xini-lsp-0.1.1-all.jar"));
+                .resolve("xini-lsp-0.2.0-SNAPSHOT-all.jar"));
 
         assertThrows(FileNotFoundException.class, () -> XiniServerLocation.serverJar(null, temporary));
     }

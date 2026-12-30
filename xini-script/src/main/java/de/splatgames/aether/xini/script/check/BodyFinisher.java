@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -28,11 +30,15 @@ import de.splatgames.aether.xini.script.hir.LocalId;
 import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.hir.UnaryOperator;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeMembers;
 import de.splatgames.aether.xini.script.type.TypeRules;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.script.type.TypeVerdict;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Finishes a checked body: solves what is left open, runs the deferred checks and lints, and builds the typed tree.
@@ -97,6 +104,18 @@ final class BodyFinisher {
      * Budget charged per rebuilt node.
      */
     @NotNull private final Budget budget;
+    /**
+     * Whether a local at a place is reported when it hides a check function.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Predicate<Span> reportsHidden;
+    /**
+     * Whether an item that the file sees has a name.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Predicate<String> isItem;
 
     /**
      * Stores the state of the checking pass.
@@ -109,12 +128,15 @@ final class BodyFinisher {
      * @param members declarations that decide whether an enum can be a map key
      * @param matches check of the arms of a {@code match} and of patterns that have to match always
      * @param budget budget charged per rebuilt node
+     * @param reportsHidden whether a local at a place is reported when it hides a check function
+     * @param isItem whether an item that the file sees has a name
      * @throws NullPointerException if an argument is {@code null}
      */
     BodyFinisher(@NotNull final Inference inference, @NotNull final CheckReports reports,
                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred,
                  @NotNull final List<Draft> discarded, @NotNull final TypeMembers members,
-                 @NotNull final MatchChecker matches, @NotNull final Budget budget) {
+                 @NotNull final MatchChecker matches, @NotNull final Budget budget,
+                 @NotNull final Predicate<Span> reportsHidden, @NotNull final Predicate<String> isItem) {
         this.inference = Objects.requireNonNull(inference, "inference");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
@@ -123,6 +145,60 @@ final class BodyFinisher {
         this.members = Objects.requireNonNull(members, "members");
         this.matches = Objects.requireNonNull(matches, "matches");
         this.budget = Objects.requireNonNull(budget, "budget");
+        this.reportsHidden = Objects.requireNonNull(reportsHidden, "reportsHidden");
+        this.isItem = Objects.requireNonNull(isItem, "isItem");
+    }
+
+    /**
+     * Builds the change that marks a local as unused on purpose.
+     *
+     * @param binding the local that nothing reads
+     * @return the change, or {@code null} if the new name could mean something else or stands at several places
+     * @since 0.2.0
+     */
+    @Nullable
+    private Suggestion marked(@NotNull final LocalScopes.Binding binding) {
+        final String name = binding.id().name();
+        final Span span = binding.span();
+        if (binding.renaming() == LocalScopes.Renaming.NONE || span.end() - span.start() != name.length()) {
+            return null;
+        }
+        final boolean field = binding.renaming() == LocalScopes.Renaming.FIELD;
+        final String text = field ? name + ": _" : "_" + name;
+        if (!field && (this.isItem.test(text)
+                || this.scopes.bindings().stream().anyMatch(other -> other.id().name().equals(text)))) {
+            return null;
+        }
+        return TextFixes.likely("Change to `" + text + "`", TextEdit.replace(span, text));
+    }
+
+    /**
+     * Keeps the help that recommends {@code to_string()} only where that call works.
+     *
+     * <p>The help is only given in a file of version 1.1, where every value has {@code to_string}. A struct or an
+     * enum that declares a method of that name hides it, so the call exists only when that method has the receiver as
+     * its only parameter and a {@code string} result. Without an own method the one of {@code Any} applies.
+     *
+     * @param type the type of the interpolated value
+     * @param help the help found when the value was met, or {@code null}
+     * @return the help, or {@code null} when an own method of that name hides the recommended call or gives no string
+     * @since 0.2.0
+     */
+    @Nullable
+    private String textHelp(@NotNull final CheckType type, @Nullable final String help) {
+        final XiniSymbol.Item declaration = type.declaration();
+        if (help == null || declaration == null) {
+            return help;
+        }
+        if (!(this.members instanceof final TypeTable table)) {
+            return null;
+        }
+        final TypeTable.MethodType method = table.method(declaration, "to_string");
+        if (method == null) {
+            return help;
+        }
+        return method.hasSelf() && method.signature().parameterTypes().size() == 1
+                && CheckType.STRING.equals(method.signature().result()) ? help : null;
     }
 
     /**
@@ -138,13 +214,14 @@ final class BodyFinisher {
         for (final LocalScopes.Binding binding : this.scopes.bindings()) {
             this.budget.step();
             if (this.inference.claimUnsolved(binding.type())) {
-                this.reports.cannotInfer(binding.span(), binding.id().name());
+                this.reports.cannotInfer(binding.span(), binding.id().name(), binding.takesType()
+                        ? CheckReports.TYPE_AFTER_NAME : CheckReports.TYPE_AT_DECLARATION);
             }
         }
         for (final Inference.Site site : this.inference.sites()) {
             this.budget.step();
             if (this.inference.claimUnsolved(site)) {
-                this.reports.cannotInfer(site.span(), site.name());
+                this.reports.cannotInfer(site.span(), null, CheckReports.TYPE_IN_VARIABLE);
             }
         }
         for (final Draft statement : this.discarded) {
@@ -152,7 +229,7 @@ final class BodyFinisher {
             final CheckType type = this.inference.resolve(statement.children.getFirst().type);
             if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
                     && type.isResolved()) {
-                this.reports.unused(statement.span, "value");
+                this.reports.unused(statement.span, "this value");
             }
         }
         for (final LocalScopes.Shadow shadow : this.scopes.shadows()) {
@@ -167,7 +244,11 @@ final class BodyFinisher {
         for (final LocalScopes.Binding binding : this.scopes.bindings()) {
             this.budget.step();
             if (!binding.parameter() && binding.reads() == 0 && !binding.id().name().startsWith("_")) {
-                this.reports.unusedVariable(binding.span(), binding.id().name());
+                this.reports.unusedVariable(binding.span(), binding.id().name(),
+                        this.reports.showsHelp() ? this.marked(binding) : null);
+            }
+            if (PreludeNames.isCheckFunction(binding.id().name()) && this.reportsHidden.test(binding.span())) {
+                this.reports.checkFunctionHidden(binding.span(), binding.id().name());
             }
         }
     }
@@ -240,7 +321,7 @@ final class BodyFinisher {
             case FLOAT_EQUALITY -> {
                 if (OperatorRules.isFloat(type)) {
                     this.reports.floatEquality(check.span(),
-                            Objects.requireNonNull(check.binary(), "binary").symbol());
+                            Objects.requireNonNull(check.binary(), "binary").symbol(), this.inference.show(type));
                 }
             }
             case MAP_KEY -> {
@@ -252,7 +333,8 @@ final class BodyFinisher {
             }
             case DISPLAYABLE -> {
                 if (type.form() != CheckType.Form.NEVER && !TypeRules.isDisplayable(type)) {
-                    this.reports.notDisplayable(check.span(), this.inference.show(type));
+                    this.reports.notDisplayable(check.span(), this.inference.show(type),
+                            this.textHelp(type, check.help()));
                 }
             }
             case RANGE -> {
@@ -263,16 +345,47 @@ final class BodyFinisher {
             }
             case RANGE_PATTERN -> {
                 if (type.form() != CheckType.Form.NEVER && !isRangeable(type)) {
-                    this.reports.patternType(check.span(), this.inference.show(type), "range");
+                    this.reports.rangePattern(check.span(), this.inference.show(type));
                 }
             }
             case BOUND -> {
                 final BuiltinSignature.Bound bound = Objects.requireNonNull(check.bound(), "bound");
                 if (type.form() != CheckType.Form.NEVER && !bound.accepts(type, this.members)) {
-                    this.reports.mismatch(check.span(), bound.phrase(), this.inference.show(type));
+                    this.reports.outsideBound(check.span(), bound, this.inference.show(type));
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds a binary operation. The operations that lean to the left of it are rebuilt by a loop, because a chain
+     * such as {@code a + b + c} is as long as it is written.
+     *
+     * @param outermost the outermost operation
+     * @param type its type
+     * @return the typed node
+     * @since 0.2.0
+     */
+    @NotNull
+    private HirExpr chain(@NotNull final Draft outermost, @NotNull final CheckType type) {
+        final List<Draft> links = new ArrayList<>();
+        final List<CheckType> types = new ArrayList<>();
+        links.add(outermost);
+        types.add(type);
+        Draft left = outermost.children.getFirst();
+        while (left.kind == Draft.Kind.BINARY) {
+            this.budget.step();
+            links.add(left);
+            types.add(this.inference.eliminate(left.type, left.span));
+            left = left.children.getFirst();
+        }
+        HirExpr value = this.expression(left);
+        for (int index = links.size() - 1; index >= 0; index--) {
+            final Draft link = links.get(index);
+            value = new HirExpr.Binary(Objects.requireNonNull(link.binary, "binary"), value,
+                    this.expression(link.children.get(1)), types.get(index), link.span);
+        }
+        return value;
     }
 
     /**
@@ -294,9 +407,7 @@ final class BodyFinisher {
             case SYMBOL -> this.symbol(draft, type);
             case UNARY -> new HirExpr.Unary(Objects.requireNonNull(draft.unary, "unary"),
                     this.expression(draft.children.getFirst()), type, draft.span);
-            case BINARY -> new HirExpr.Binary(Objects.requireNonNull(draft.binary, "binary"),
-                    this.expression(draft.children.get(0)), this.expression(draft.children.get(1)), type,
-                    draft.span);
+            case BINARY -> this.chain(draft, type);
             case BLOCK -> this.block(draft);
             case IF -> this.conditional(draft, type);
             case CALL -> new HirExpr.Call(Objects.requireNonNull(draft.item, "item"), this.expressions(draft.children),

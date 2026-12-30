@@ -50,7 +50,7 @@ final class XiniPreprocessSyntaxCodesTest {
         assertAll(
                 () -> assertThat(XiniPreprocessSyntaxCodes.values()).extracting(XiniPreprocessSyntaxCodes::id)
                         .containsExactly("XINI1710", "XINI1711", "XINI1712", "XINI1713", "XINI1714", "XINI1715",
-                                "XINI1720", "XINI1725"),
+                                "XINI1717", "XINI1720", "XINI1725"),
                 () -> assertThat(XiniPreprocessSyntaxCodes.values())
                         .extracting(XiniPreprocessSyntaxCodes::defaultSeverity).containsOnly(Severity.ERROR),
                 () -> assertThat(XiniPreprocessSyntaxCodes.values())
@@ -59,7 +59,8 @@ final class XiniPreprocessSyntaxCodesTest {
                                 "conditional branch after the else branch", "conditional group is not closed",
                                 "conditional groups nested too deeply",
                                 "conditional directive without its argument", "entry in an undetermined section",
-                                "invalid condition", "condition nested too deeply"),
+                                "conditional directive between brackets", "invalid condition",
+                        "condition nested too deeply"),
                 () -> assertThat(XiniPreprocessSyntaxCodes.BRANCH_WITHOUT_OPENER
                         .message(Arg.code("name", "#endif")).toPlainString())
                         .isEqualTo("`#endif` without a matching `#if`"),
@@ -71,7 +72,7 @@ final class XiniPreprocessSyntaxCodesTest {
                         .isEqualTo("conditional groups nested deeper than 64"),
                 () -> assertThat(XiniPreprocessSyntaxCodes.INVALID_CONDITION
                         .message(Arg.text("reason", "unexpected character `$`")).toPlainString())
-                        .isEqualTo("invalid condition: unexpected character `$`"));
+                        .isEqualTo("this condition is not valid: unexpected character `$`"));
         for (final XiniPreprocessSyntaxCodes code : XiniPreprocessSyntaxCodes.values()) {
             assertThat(code).hasToString(code.id());
             assertThat(XiniCodeSpace.SPACE.explanation(code)).startsWith("# " + code.id() + "\n");
@@ -96,6 +97,8 @@ final class XiniPreprocessSyntaxCodesTest {
                         .contains("```text\n#if\nkey = 1\n#endif\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniPreprocessSyntaxCodes.UNDETERMINED_SECTION))
                         .contains("```text\n#if A\n[server]\n#endif\nworkers = 4\n```"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE))
+                        .contains("```text\nports = [\n  80,\n#if debug\n  8080,\n#endif\n]\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniPreprocessSyntaxCodes.INVALID_CONDITION))
                         .contains("```text\n#if a < b == c\n#endif\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniPreprocessSyntaxCodes.CONDITION_TOO_DEEP))

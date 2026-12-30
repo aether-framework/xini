@@ -52,7 +52,7 @@ class XiniSymbolsTest {
                 () -> assertThat(symbols.find("os.arch")).isEqualTo(SymbolValue.ofString("amd64")),
                 () -> assertThat(symbols.find("os.family")).isEqualTo(SymbolValue.ofString("linux")),
                 () -> assertThat(symbols.find("os.name")).isEqualTo(SymbolValue.ofString("Linux")),
-                () -> assertThat(symbols.find("xini.impl")).isEqualTo(SymbolValue.ofString("0.1.1")),
+                () -> assertThat(symbols.find("xini.impl")).isEqualTo(SymbolValue.ofString("0.2.0")),
                 () -> assertThat(symbols.find("xini.minor")).isEqualTo(SymbolValue.ofLong(0)),
                 () -> assertThat(symbols.find("xini.version")).isEqualTo(SymbolValue.ofLong(1)),
                 () -> assertThat(symbols.originOf("xini.version")).isEqualTo(XiniSymbols.Origin.BUILT_IN));
@@ -115,6 +115,41 @@ class XiniSymbolsTest {
     }
 
     @Test
+    @DisplayName("another minor version replaces only the built-in number and survives a builder")
+    void minorVersionReplacesOnlyTheBuiltIn() {
+        final XiniSymbols symbols = XiniSymbols.of("Linux", "x", 25);
+        final XiniSymbols newer = symbols.withMinor(1);
+
+        assertAll(
+                () -> assertThat(newer.find("xini.minor")).isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThat(newer.originOf("xini.minor")).isEqualTo(XiniSymbols.Origin.BUILT_IN),
+                () -> assertThat(newer.names()).isEqualTo(symbols.names()),
+                () -> assertThat(newer.find("xini.version")).isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThat(symbols.find("xini.minor")).isEqualTo(SymbolValue.ofLong(0)),
+                () -> assertThat(newer).isNotEqualTo(symbols),
+                () -> assertThat(newer.withMinor(0)).isEqualTo(symbols),
+                () -> assertThat(newer.withMinor(1)).isSameAs(newer),
+                () -> assertThat(newer.toBuilder().define("A", 1L).build().find("xini.minor"))
+                        .isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThatIllegalArgumentException().isThrownBy(() -> symbols.withMinor(-1)));
+    }
+
+    @Test
+    @DisplayName("a minor version that the host or the file defines hides the number of the header")
+    void minorVersionKeepsTheOtherLayers() {
+        final XiniSymbols host = XiniSymbols.of("Linux", "x", 25).toBuilder()
+                .define("xini.minor", 7L).overridable("xini.minor").build();
+        final XiniSymbols file = host.withFileDefinitions(Map.of("A", SymbolValue.ofLong(2L)), Set.of("os.name"));
+
+        assertAll(
+                () -> assertThat(host.withMinor(1).find("xini.minor")).isEqualTo(SymbolValue.ofLong(7)),
+                () -> assertThat(host.withMinor(1).originOf("xini.minor")).isEqualTo(XiniSymbols.Origin.HOST),
+                () -> assertThat(host.withMinor(1).isOverridable("xini.minor")).isTrue(),
+                () -> assertThat(file.withMinor(1).find("A")).isEqualTo(SymbolValue.ofLong(2)),
+                () -> assertThat(file.withMinor(1).find("os.name")).isNull());
+    }
+
+    @Test
     @DisplayName("invalid arguments fail before a table is built")
     void invalidArgumentsFailEarly() {
         final XiniSymbols symbols = XiniSymbols.of("Linux", "x", 25);
@@ -154,5 +189,22 @@ class XiniSymbolsTest {
                 () -> assertThat(one.hashCode()).isEqualTo(equal.hashCode()),
                 () -> assertThat(one).isNotEqualTo(different),
                 () -> assertThat(one.toString()).doesNotContain("Linux", "A"));
+    }
+
+    @Test
+    @DisplayName("a char defines a one-character string symbol, not an integer")
+    void charDefinesAStringSymbol() {
+        final XiniSymbols symbols = XiniSymbols.builder().define("MODE", 'p').build();
+
+        assertThat(symbols.find("MODE")).isEqualTo(SymbolValue.ofString("p"));
+    }
+
+    @Test
+    @DisplayName("a lone surrogate defines no symbol")
+    void loneSurrogateDefinesNoSymbol() {
+        final XiniSymbols.Builder builder = XiniSymbols.builder();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.define("MODE", '\uD800'));
+        assertThat(builder.build().find("MODE")).isNull();
     }
 }

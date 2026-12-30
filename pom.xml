@@ -22,7 +22,7 @@
 
     <groupId>de.splatgames.aether.xini</groupId>
     <artifactId>xini-parent</artifactId>
-    <version>0.1.1</version>
+    <version>0.2.0</version>
     <packaging>pom</packaging>
 
     <name>XINI</name>
@@ -109,14 +109,16 @@
             machine's whole heap while leaving enough space for the deep-input fixtures. Jazzer attaches its agent at
             run time, which JDK 25 refuses while Surefire captures the warning it prints; the flag permits the attach.
             A property rather than plugin configuration lets the JaCoCo agent of the qa profile prepend itself.
+            Two JIT compiler threads and a view of four processors keep each test JVM from sizing its compiler and
+            collector threads for the whole machine, which saves CPU time when several builds share it.
         -->
-        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading</argLine>
+        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading -XX:CICompilerCount=2 -XX:ActiveProcessorCount=4</argLine>
 
         <!--
             The framework XINI is built on, a released version from Maven Central. A snapshot is set here only while
             XINI is built against an unreleased framework.
         -->
-        <aether-nodes.version>0.1.0</aether-nodes.version>
+        <aether-nodes.version>0.2.0</aether-nodes.version>
 
         <!-- Runtime and test dependency versions -->
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
@@ -126,7 +128,7 @@
         <jmh.version>1.37</jmh.version>
 
         <!-- Compiler checks -->
-        <error-prone.version>2.50.0</error-prone.version>
+        <error-prone.version>2.53.0</error-prone.version>
         <aether-style-guard.version>0.1.1</aether-style-guard.version>
 
         <!-- Plugin versions -->
@@ -145,14 +147,14 @@
         <plugin.source.version>3.4.0</plugin.source.version>
         <plugin.gpg.version>3.2.8</plugin.gpg.version>
         <plugin.central-publishing.version>0.12.0</plugin.central-publishing.version>
-        <plugin.japicmp.version>0.26.3</plugin.japicmp.version>
+        <plugin.japicmp.version>0.28.0</plugin.japicmp.version>
         <plugin.jacoco.version>0.8.16</plugin.jacoco.version>
         <plugin.owasp.version>13.1.0</plugin.owasp.version>
         <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
         <plugin.shade.version>3.6.2</plugin.shade.version>
 
-        <!-- Compatibility baseline recorded by the release profiles. -->
-        <aether.api.baseline.version>0.1.0</aether.api.baseline.version>
+        <!-- The release the profile api-compatibility compares with: always the newest published release. -->
+        <aether.api.baseline.version>0.1.1</aether.api.baseline.version>
 
         <!-- Switches -->
         <javadoc.skip>false</javadoc.skip>
@@ -400,16 +402,18 @@
                         <parameter>
                             <onlyModified>true</onlyModified>
                             <accessModifier>protected</accessModifier>
-                            <breakBuildOnBinaryIncompatibleModifications>false</breakBuildOnBinaryIncompatibleModifications>
+                            <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                            <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
                             <ignoreMissingClassesByRegularExpressions>
                                 <ignoreMissingClassesByRegularExpression>
                                     de\.splatgames\.aether\.(xini|nodes)\..*
                                 </ignoreMissingClassesByRegularExpression>
                             </ignoreMissingClassesByRegularExpressions>
-                            <!-- Unstable API is omitted until its annotation is removed at promotion. -->
+                            <!-- Unstable API is omitted until its annotation is removed at promotion; internal packages always. -->
                             <excludes>
                                 <exclude>@org.jetbrains.annotations.ApiStatus$Experimental</exclude>
                                 <exclude>@org.jetbrains.annotations.ApiStatus$Internal</exclude>
+                                <exclude>de.splatgames.aether.xini.*internal*</exclude>
                             </excludes>
                         </parameter>
                     </configuration>
@@ -472,6 +476,7 @@
                                 <requireMavenVersion>
                                     <version>[3.9.9,)</version>
                                 </requireMavenVersion>
+                                <banDuplicatePomDependencyVersions/>
                                 <dependencyConvergence/>
                                 <bannedDependencies>
                                     <message>
@@ -554,6 +559,13 @@
         <!-- Aggregates the JavaDoc of the published modules below target/reports/apidocs; runs in the root only. -->
         <profile>
             <id>javadoc-site</id>
+            <properties>
+                <!--
+                    JavaDoc has no version switcher; the footer links the archived trees of older releases, newest
+                    first. A property, so that the build of an archived tree can pass its own footer with -D.
+                -->
+                <xini.javadoc.bottom><![CDATA[Copyright &#169; {inceptionYear}&#x2013;{currentYear} {organizationName}. All rights reserved. Older versions: <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.1/">0.1.1</a>, <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.0/">0.1.0</a>]]></xini.javadoc.bottom>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -572,6 +584,7 @@
                                     <windowtitle>XINI ${project.version} API</windowtitle>
                                     <excludePackageNames>*.internal:*.internal.*</excludePackageNames>
                                     <notimestamp>true</notimestamp>
+                                    <bottom>${xini.javadoc.bottom}</bottom>
                                     <skippedModules>xini-examples,xini-benchmarks,xini-conformance,xini-architecture-tests</skippedModules>
                                 </configuration>
                             </execution>
@@ -691,7 +704,8 @@
             </build>
         </profile>
 
-        <!-- Prepared for 0.2.0; compares against the released 0.1.0 baseline and reports changes. -->
+        <!-- The API check of the gate, CI and the release build: compares each published jar with the release
+             aether.api.baseline.version names and fails on binary or source incompatible changes of stable API. -->
         <profile>
             <id>api-compatibility</id>
             <build>

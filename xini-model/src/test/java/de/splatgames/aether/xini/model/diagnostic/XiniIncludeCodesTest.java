@@ -51,7 +51,7 @@ class XiniIncludeCodesTest {
                 XiniIncludeCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniIncludeCodes.codes"),
                 new CodeRange(1401, 1413, "include graph and precedence"),
-                new CodeRange(1415, 1417, "include portability, request limit and reserved prefix"));
+                new CodeRange(1415, 1423, "include portability, request limits, prefixes and ambiguity"));
     }
 
     @Test
@@ -63,16 +63,19 @@ class XiniIncludeCodesTest {
                         "INCLUDE_OUTSIDE_ROOTS", "FILE_UNREADABLE", "INCLUDE_CYCLE", "INCLUDE_TOO_DEEP",
                         "TOO_MANY_FILES", "FILE_TOO_LARGE", "INCLUDE_RANKS_BELOW", "DUPLICATE_INCLUDE",
                         "LOAD_TOO_LARGE", "INCLUDE_CASE_MISMATCH", "NON_PORTABLE_INCLUDE", "TOO_MANY_INCLUDE_REQUESTS",
-                        "RESERVED_SCHEME"),
+                        "RESERVED_SCHEME", "UNKNOWN_LIBRARY_MODULE", "UNKNOWN_INCLUDE_PREFIX",
+                        "MALFORMED_LIBRARY_REQUEST", "LIBRARY_INTEGRITY", "ALWAYS_LOADED_INCLUDE", "INCLUDE_AMBIGUOUS"),
                 () -> assertThat(XiniIncludeCodes.values()).extracting(XiniIncludeCodes::id).containsExactly(
                         "XINI1401", "XINI1402", "XINI1403", "XINI1404", "XINI1405", "XINI1406",
                         "XINI1407", "XINI1408", "XINI1409", "XINI1410", "XINI1411", "XINI1412",
-                        "XINI1413", "XINI1415", "XINI1416", "XINI1417"),
+                        "XINI1413", "XINI1415", "XINI1416", "XINI1417", "XINI1418", "XINI1419", "XINI1420", "XINI1421",
+                        "XINI1422", "XINI1423"),
                 () -> assertThat(XiniIncludeCodes.values()).extracting(XiniIncludeCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.WARNING, Severity.WARNING, Severity.ERROR, Severity.WARNING, Severity.WARNING,
-                                Severity.ERROR, Severity.ERROR),
+                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
+                                Severity.ERROR, Severity.WARNING, Severity.ERROR),
                 () -> assertThat(XiniIncludeCodes.values()).extracting(XiniIncludeCodes::summary).containsExactly(
                         "invalid include path", "text after an include path", "included file that does not exist",
                         "include path outside the allowed roots", "file that cannot be read", "include cycle",
@@ -81,11 +84,15 @@ class XiniIncludeCodesTest {
                         "file included twice by one file", "files of a load too large in total",
                         "include path differs from the file name only by case",
                         "include path that is not portable", "too many include requests in one load",
-                        "include prefix reserved for the standard library"));
+                        "include prefix reserved for the standard library", "unknown standard library module",
+                        "unknown include prefix", "malformed standard library request",
+                        "standard library module failed its integrity check",
+                        "include of a module that is always loaded",
+                        "include that more than one member could answer"));
     }
 
     @Test
-    @DisplayName("codes share the XINI space and declare only the case-mismatch and portability lints")
+    @DisplayName("codes share the XINI space and declare only the case-mismatch, portability and prelude-include lints")
     void metadataIsStable() {
         assertAll(
                 () -> assertThat(XiniIncludeCodes.INVALID_INCLUDE_PATH.space()).isSameAs(XiniCodeSpace.SPACE),
@@ -100,7 +107,7 @@ class XiniIncludeCodesTest {
                 () -> assertThat(XiniIncludeCodes.INCLUDE_CASE_MISMATCH.lint().group()).isNull(),
                 () -> assertThat(Arrays.stream(XiniIncludeCodes.values()).filter(code -> code.lint() != null))
                         .containsExactly(XiniIncludeCodes.INCLUDE_CASE_MISMATCH,
-                                XiniIncludeCodes.NON_PORTABLE_INCLUDE),
+                                XiniIncludeCodes.NON_PORTABLE_INCLUDE, XiniIncludeCodes.ALWAYS_LOADED_INCLUDE),
                 () -> assertThat(XiniIncludeCodes.NON_PORTABLE_INCLUDE.lint().name())
                         .isEqualTo("non-portable-include"),
                 () -> assertThat(XiniIncludeCodes.NON_PORTABLE_INCLUDE.lint().defaultLevel())

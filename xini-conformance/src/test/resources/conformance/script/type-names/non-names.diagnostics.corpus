@@ -89,7 +89,6 @@ a: int = ${ let x: short = 1; 1 }
 ---
 warning XINI2801 4:17
 error XINI2106 4:20
-error XINI2202 4:20
 ===
 non-name-parameter
 :error
@@ -101,7 +100,6 @@ script {
 }
 ---
 error XINI2106 4:13
-error XINI2202 4:13
 ===
 non-name-conversion
 :error

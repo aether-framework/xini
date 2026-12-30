@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="work-with-sections" title="Work with sections">
-    <link-summary>Read the keys of one section with short paths, walk its sub-sections and list what it holds.</link-summary>
+    <link-summary id="summary">Read the keys of one section with short paths, walk its sub-sections and list what it holds.</link-summary>
+    <web-summary rel="summary"/>
     <p>Take the view of one section, such as <code>[world]</code>, and read its keys and sub-sections with paths
         relative to it.</p>
     <chapter title="Before you start" id="before-you-start">
@@ -49,6 +50,62 @@
             <code>{name=Avalon, spawn.x=120}</code>. Keys are relative to the view and follow the file order, and
             you can pass each one back to a getter of the same view. A <code>secret</code> value stays masked in
             the map; read it with a typed getter.</p>
+    </chapter>
+    <chapter title="List the keys as a tree" id="list-the-keys-as-a-tree">
+        <p>Call <code>toTree()</code> to get nested maps instead of dotted keys. The example lists a XINI file
+            whose key <code>log</code> holds a value and a section, and an INI file with a dotted header.</p>
+        <code-block lang="java" src="regions/facadeSectionMaps.java"/>
+        <p>The example returns <code>{log=true, log.level=info}</code>, then
+            <code>{log={$value=true, level=info}}</code>, then <code>["server.tls".cert]</code> and
+            <code>a.pem</code>. Notice two things:</p>
+        <list>
+            <li>In the tree, the value of a path that is also a section stands first, under <code>$value</code>.</li>
+            <li>In the INI file, <code>[server.tls]</code> is one section name, so its key is quoted.</li>
+        </list>
+        <p>A tree also tells an inline table apart from a section. The key <code>limits = {a = 1}</code> gives
+            <code>{s={limits={$map={a=1}}}}</code>, with the map wrapped under <code>$map</code>. A section
+            <code>[s.limits]</code> with <code>a = 1</code> gives <code>{s={limits={a=1}}}</code>.</p>
+    </chapter>
+    <chapter title="List computed keys without running them" id="list-computed-keys-without-running-them">
+        <p>Without an option, <code>toMap()</code> and <code>toTree()</code> follow the
+            <tooltip term="script mode">script mode</tooltip> in effect for the file. Under
+            <code>allow</code> they run the script of every computed key, and under <code>deny</code> they fail with
+            <a href="java-api-diagnostics.topic#XINI5004"><code>XINI5004</code></a> for every denied key. Pass an
+            option of <code>XiniExport.Computed</code> to choose instead.</p>
+        <code-block lang="java" src="regions/facadeComputedListings.java"/>
+        <p>The example returns <code>{base=2}</code> and <code>{base=2, d=${ self.base * 2 }}</code>. Neither call
+            runs the script. The three options differ in what a computed key becomes.</p>
+        <table>
+            <tr>
+                <td>Option</td>
+                <td>A computed key becomes</td>
+                <td>Script mode of the file</td>
+            </tr>
+            <tr>
+                <td><code>OMIT</code></td>
+                <td>Nothing: the key is left out</td>
+                <td>Any, <code>deny</code> included</td>
+            </tr>
+            <tr>
+                <td><code>SOURCE</code></td>
+                <td>Its script as a string, such as <code>${ self.base * 2 }</code>, or <code>***</code> when the
+                    load writes <code>secret</code></td>
+                <td><code>text</code> or <code>allow</code>; <code>deny</code> fails with <code>XINI5004</code></td>
+            </tr>
+            <tr>
+                <td><code>EVALUATE</code></td>
+                <td>What <code>toMap()</code> gives: the result, or a <code>ScriptText</code> under <code>text</code></td>
+                <td><code>text</code> or <code>allow</code>; <code>deny</code> fails with <code>XINI5004</code></td>
+            </tr>
+        </table>
+        <p>Only <code>OMIT</code> and <code>SOURCE</code> guarantee that a listing runs no script. Under
+            <code>SOURCE</code>, once any file of the load writes <code>secret</code>, before a key, a function or a
+            field, a computed key can show <code>***</code>. This holds for every computed key of a file not in
+            <code>allow</code> mode, because such a script was never checked for what it reads.</p>
+        <p>A <code>secret</code> computed key stays masked as <code>***</code> under <code>SOURCE</code> and
+            <code>EVALUATE</code>. Other computed keys are not masked under <code>EVALUATE</code>: in
+            <code>text</code> mode each gives a <code>ScriptText</code> that holds the script as the file writes
+            it.</p>
     </chapter>
     <chapter title="XINI5000: the section does not exist" id="section-does-not-exist">
         <p>The most likely failure is a section that no header of the file names.

@@ -138,7 +138,7 @@ final class ScriptTypesParseTest {
         final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("script { const K: fn(int = 1; }\n");
 
         assertThat(parsed.reported()).anySatisfy(diagnostic -> assertThat(diagnostic.message()
-                .toPlainString()).isEqualTo("expected a closing `)`, found `(`"));
+                .toPlainString()).isEqualTo("expected `,` or `)`, found `=`"));
     }
 
     /**

@@ -57,7 +57,9 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
- * <h2>Closed value set</h2>
+ * <h2>Value set</h2>
+ * The permitted subtypes are the value carriers of this version. A later minor release may add permitted subtypes, so
+ * a {@code switch} over a value keeps a {@code default} branch.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=valueSwitch :
  * return switch (value) {
@@ -78,7 +80,25 @@ import java.util.Objects;
  *     case XiniValue.Typed item -> item.value();
  *     case XiniValue.Script item -> item.text();
  *     case XiniValue.Secret item -> item.text();
+ *     default -> value.text();
  * };
+ * }
+ * <!-- @formatter:on -->
+ *
+ * <h2>Display</h2>
+ * {@link Object#toString()} of every value is the text the value would have in a XINI file: {@code 50},
+ * {@code "a"}, {@code [1, 2]}, {@code {a = 1}}, {@code 5s}, {@code 64MiB}, {@code 2026-12-17}. A value read from a
+ * file shows its source spelling. A masked value is {@code ***}. A script never shows its
+ * source, because the script of a {@code secret} key is itself secret: it is
+ * {@code ${ <n characters at file:line:column> }}. The text is cut after 256 UTF-16 units and then ends with
+ * {@code ...}. The form is meant for people and logs; {@link #text()}, {@link #toJava()} and the record accessors are
+ * the views to compute with.
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=valueDisplay :
+ * final XiniValue list = XiniValue.of(List.of(XiniValue.of(1), XiniValue.of(2)));
+ * final XiniValue script = new XiniValue.Script(ScriptText.of(" self.base * 2 ", "app.xini", 4, 12));
+ * final XiniValue secret = XiniValue.secret(XiniValue.of("hunter2"));
+ * return List.of(XiniValue.of(50).toString(), list.toString(), secret.toString(), script.toString());
  * }
  * <!-- @formatter:on -->
  *
@@ -488,13 +508,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -565,13 +585,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -645,13 +665,13 @@ public sealed interface XiniValue
             return Double.valueOf(this.value);
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -717,13 +737,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -790,13 +810,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description of decoded text.
-         * @return the description
+         * Returns the bounded XINI literal of this value, quoted and escaped.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -868,13 +888,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -962,13 +982,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1029,6 +1049,26 @@ public sealed interface XiniValue
             return this.sourceText != null ? this.sourceText : UnitTable.SIZE.print(this.bytes);
         }
         /**
+         * Returns the size as one exact amount in one unit.
+         *
+         * <p>The unit is chosen as {@link XiniQuantity#amount()} chooses it: the largest unit of the source spelling in
+         * which the amount is readable, at least one, or below one when the spelling is, with at most three fraction
+         * digits or as many as the spelling had, and otherwise the largest unit that divides the count, as
+         * {@link #text()} prints a size without source spelling. {@code 10MB} is 10 {@code MB}, {@code 1.5KiB} is 1.5
+         * {@code KiB}, {@code 0MB} is 0 {@code MB} and a computed 2000 bytes is 2 {@code kB}. The unit is one the
+         * canonical literal of the size names, so that literal read again gives the same amount.
+         *
+         * @return the exact amount and the name of its unit
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(pure = true)
+        public XiniQuantity.Amount amount() {
+            final int index = UnitTable.SIZE.amountIndex(this.bytes, UnitTable.writtenUnits(this.sourceText),
+                    UnitTable.amountStyle(this.sourceText));
+            return new XiniQuantity.Amount(UnitTable.SIZE.amount(this.bytes, index), UnitTable.SIZE.name(index));
+        }
+        /**
          * Returns the primitive byte count.
          * @return a boxed Long
          */
@@ -1038,13 +1078,13 @@ public sealed interface XiniValue
             return this.bytes.longValueExact();
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1058,12 +1098,15 @@ public sealed interface XiniValue
      */
     record Quantity(@NotNull XiniQuantity value, @Nullable String sourceText) implements XiniValue {
         /**
-         * Rejects a null quantity.
+         * Rejects a null quantity and lets the quantity remember the units of its source spelling.
          * @throws NullPointerException when {@code value} is null
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Quantity {
             Objects.requireNonNull(value, "value");
+            if (sourceText != null) {
+                value = value.writtenAs(sourceText);
+            }
         }
         /**
          * Returns the quantity category.
@@ -1110,13 +1153,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1197,13 +1240,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1365,13 +1408,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded list summary without elements.
-         * @return the summary
+         * Returns the bounded XINI literal of this list.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "ListValue[" + this.type.name() + ", " + this.elements.size() + " elements]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1545,13 +1588,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded map summary without entries.
-         * @return the summary
+         * Returns the bounded XINI literal of this map.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "MapValue[" + this.type.name() + ", " + this.entries.size() + " entries]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1727,13 +1770,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded variant summary without fields.
-         * @return the summary
+         * Returns the bounded XINI literal of this structure.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "Struct[" + preview(this.variant) + ", " + this.fields.size() + " fields]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1803,13 +1846,13 @@ public sealed interface XiniValue
             return this;
         }
         /**
-         * Returns a bounded scalar description using validated text.
-         * @return the description
+         * Returns the bounded XINI literal of this value, quoted as text.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1883,13 +1926,13 @@ public sealed interface XiniValue
             return this;
         }
         /**
-         * Returns a bounded location description without script source.
-         * @return the description
+         * Returns the length and location of the script in place of its source.
+         * @return {@code ${ <n characters at file:line:column> }}
          */
         @NotNull
         @Override
         public String toString() {
-            return "Script[" + this.script + "]";
+            return ValueTrees.display(this);
         }
     }
 
@@ -1942,7 +1985,7 @@ public sealed interface XiniValue
         }
 
         /**
-         * Returns the real payload within the value package; other modules go through {@link SecretPayloads}.
+         * Returns the real payload within the value package; other modules go through {@link SecretValues}.
          *
          * @return the non-secret payload
          */

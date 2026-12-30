@@ -16,12 +16,18 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.lexer.Lexer;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.options.colors.AttributesDescriptor;
+import com.intellij.psi.tree.IElementType;
+import de.splatgames.aether.xini.intellij.lang.XiniColorLexer;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -101,6 +107,41 @@ class XiniColorSettingsPageTest {
                 "match mode {")) {
             assertTrue(text.contains(part), part);
         }
+    }
+
+    @Test
+    @DisplayName("the preview gives each part the colour that it has in an editor")
+    void previewLooksLikeAnEditor() {
+        final String demo = this.page.getDemoText();
+        final String text = TAG.matcher(demo).replaceAll("");
+        final TextAttributesKey[] tagged = new TextAttributesKey[text.length()];
+        final Matcher matcher = TAG.matcher(demo);
+        int offset = 0;
+        int last = 0;
+        TextAttributesKey key = null;
+        while (matcher.find()) {
+            final int length = matcher.start() - last;
+            Arrays.fill(tagged, offset, offset + length, key);
+            offset += length;
+            last = matcher.end();
+            key = matcher.group().startsWith("</") ? null
+                    : this.page.getAdditionalHighlightingTagToDescriptorMap().get(matcher.group(1));
+        }
+        final Lexer lexer = new XiniColorLexer("demo.xini", false);
+        final List<String> wrong = new ArrayList<>();
+        lexer.start(text);
+        for (IElementType type = lexer.getTokenType(); type != null; type = lexer.getTokenType()) {
+            final TextAttributesKey[] colours = XiniLexerColors.of(type);
+            final TextAttributesKey shown = tagged[lexer.getTokenStart()];
+            // The lexer leaves names to the server, which the preview shows as if it had answered.
+            final boolean name = type == XiniElementTypes.of(XiniKind.IDENT.kind())
+                    || type == XiniElementTypes.of(XiniKind.UNDERSCORE.kind());
+            if (!name && shown != (colours.length == 0 ? null : colours[0])) {
+                wrong.add(type + " " + lexer.getTokenText() + " " + shown);
+            }
+            lexer.advance();
+        }
+        assertEquals(List.of(), wrong);
     }
 
     @Test

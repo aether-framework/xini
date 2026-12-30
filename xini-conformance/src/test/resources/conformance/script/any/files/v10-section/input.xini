@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[s]
+v = 1
+[t]
+a = ${ root.s.to_string() }

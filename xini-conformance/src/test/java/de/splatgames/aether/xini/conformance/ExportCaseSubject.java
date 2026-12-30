@@ -20,31 +20,37 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.read.XiniEntry;
+import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniExportException;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.function.UnaryOperator;
 
 /**
@@ -56,7 +62,8 @@ import java.util.function.UnaryOperator;
  *
  * <p>The check requires that the flattened XINI of the case, written with secrets revealed and computed keys omitted,
  * loads to the same values, types and kept modifiers, that every JSON text parses, and - for a case holding the secret
- * marker - that no masked export shows it while a revealing one does. Unless the case omits computed keys or writes
+ * marker - that no masked export shows it while a revealing one does, and that its masked flattened XINI does not
+ * load, with one {@code XINI1033} per placeholder. Unless the case omits computed keys or writes
  * their source, the flattened XINI with computed keys evaluated reloads every computed key as its evaluated value.
  * A host may set the script ceiling and nothing else.
  *
@@ -85,6 +92,12 @@ final class ExportCaseSubject implements CaseSubject {
     private static final String FLAT_NAME = "flat.xini";
 
     /**
+     * A key line whose value is the placeholder of a masked key, with or without an origin comment.
+     */
+    @NotNull
+    private static final Pattern PLACEHOLDER_LINE = Pattern.compile(".* = <redacted>( # .*)?");
+
+    /**
      * Prevents subjects other than the shared instance.
      */
     private ExportCaseSubject() {
@@ -103,20 +116,87 @@ final class ExportCaseSubject implements CaseSubject {
     /**
      * Exports the case in one format.
      *
+     * <p>Besides the two export formats a case may expect {@code tree}, one line per top-level entry of
+     * {@link XiniSnapshot#toTree(XiniExport.Computed)} under the manifest's {@code computed} option, and
+     * {@code values}, one line per listed key with the {@code toString()} of its {@link XiniSnapshot#getValue(String)}.
+     * A refused view is {@code refused <code>} lines; a refused value is {@code <key> refused <code>}.
+     *
      * @param subject case and parsed manifest
-     * @param kind {@code json} or {@code flat}
+     * @param kind {@code json}, {@code flat}, {@code tree} or {@code values}
      * @return the exported text, or the refusal lines
      * @throws AssertionError if the kind is not produced by export cases or the input does not load
      */
     @NotNull
     @Override
     public String snapshot(@NotNull final ConformanceCase subject, @NotNull final String kind) {
-        final XiniExport base = switch (kind) {
-            case "json" -> XiniExport.json();
-            case "flat" -> XiniExport.flatXini();
+        return switch (kind) {
+            case "json" -> export(config(subject), options(XiniExport.json(), subject.manifest().export()));
+            case "flat" -> export(config(subject), options(XiniExport.flatXini(), subject.manifest().export()));
+            case "tree" -> tree(config(subject), subject.manifest().export());
+            case "values" -> values(config(subject));
             default -> throw new AssertionError(subject.name() + ": export cases do not produce kind '" + kind + "'");
         };
-        return export(config(subject), options(base, subject.manifest().export()));
+    }
+
+    /**
+     * Renders the tree view of a snapshot, one line per top-level entry.
+     *
+     * @param snapshot loaded snapshot
+     * @param options the manifest's export options, of which only {@code computed} applies
+     * @return the lines, or the refusal lines of the view
+     */
+    @NotNull
+    private static String tree(@NotNull final XiniSnapshot snapshot, @NotNull final Map<String, String> options) {
+        final String computed = options.get("computed");
+        final XiniExport.Computed policy = computed == null ? XiniExport.Computed.EVALUATE
+                : XiniExport.Computed.valueOf(computed.toUpperCase(Locale.ROOT));
+        final Map<String, Object> tree;
+        try {
+            tree = snapshot.toTree(policy);
+        } catch (final XiniException exception) {
+            return refusals("", exception);
+        }
+        final StringBuilder text = new StringBuilder();
+        for (final Map.Entry<String, Object> entry : tree.entrySet()) {
+            text.append(entry.getKey()).append(" = ").append(entry.getValue()).append('\n');
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the display text of every listed value of a snapshot.
+     *
+     * @param snapshot loaded snapshot
+     * @return one line per key
+     */
+    @NotNull
+    private static String values(@NotNull final XiniSnapshot snapshot) {
+        final StringBuilder text = new StringBuilder();
+        for (final String key : snapshot.keys()) {
+            try {
+                final String shown = snapshot.getValue(key).toString();
+                text.append(key).append(" = ").append(shown).append('\n');
+            } catch (final XiniException exception) {
+                text.append(refusals(key + " ", exception));
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the codes of a refusal, one line per diagnostic.
+     *
+     * @param prefix text before each line
+     * @param exception the refusal
+     * @return the lines
+     */
+    @NotNull
+    private static String refusals(@NotNull final String prefix, @NotNull final XiniException exception) {
+        final StringBuilder text = new StringBuilder();
+        for (final XiniDiagnostic diagnostic : exception.diagnostics()) {
+            text.append(prefix).append("refused ").append(diagnostic.code()).append('\n');
+        }
+        return text.toString();
     }
 
     /**
@@ -152,9 +232,11 @@ final class ExportCaseSubject implements CaseSubject {
             return;
         }
         final XiniSnapshot snapshot = config(subject);
-        final String json = export(snapshot, options(XiniExport.json(), subject.manifest().export()));
-        if (!json.startsWith("refused ")) {
-            Json.parse(json);
+        if (!"source".equals(subject.manifest().export().get("computed"))) {
+            final String json = export(snapshot, options(XiniExport.json(), subject.manifest().export()));
+            if (!json.startsWith("refused ")) {
+                Json.parse(json);
+            }
         }
         final String flat = export(snapshot, reloadable(subject.manifest().export()));
         assertReloads(subject, flat);
@@ -187,7 +269,69 @@ final class ExportCaseSubject implements CaseSubject {
                 throw new AssertionError(subject.name() + ": no positive control - the revealing export lacks the "
                         + "marker");
             }
+            assertRedactedRefused(subject.name(), export(snapshot, XiniExport.flatXini()
+                    .withComputed(XiniExport.Computed.OMIT)));
+            assertRedactedRefused(subject.name() + " with origins", export(snapshot, XiniExport.flatXini()
+                    .withComputed(XiniExport.Computed.OMIT).withOrigins(true)));
         }
+    }
+
+    /**
+     * Requires that a flattened export with masked keys does not load, with one {@code XINI1033} on each placeholder
+     * line and no other error.
+     *
+     * @param name case name
+     * @param masked flattened XINI written with secrets redacted
+     * @throws AssertionError if the text holds no placeholder, its load reports another error, or the lines of the
+     *                        code differ from the lines of the placeholders
+     */
+    private static void assertRedactedRefused(@NotNull final String name, @NotNull final String masked) {
+        final List<String> lines = masked.lines().toList();
+        final Set<Integer> placeholders = new TreeSet<>();
+        for (int index = 0; index < lines.size(); index++) {
+            if (PLACEHOLDER_LINE.matcher(lines.get(index)).matches()) {
+                placeholders.add(index + 1);
+            }
+        }
+        if (placeholders.isEmpty()) {
+            throw new AssertionError(name + ": no positive control - the masked export holds no placeholder");
+        }
+        final UnchangedSave.Loaded loaded = UnchangedSave.load(
+                Map.of(FLAT_NAME, masked.getBytes(StandardCharsets.UTF_8)), FLAT_NAME, UnaryOperator.identity());
+        final List<Integer> refused = new ArrayList<>();
+        for (final Diagnostic diagnostic : loaded.evaluator().accumulated(XiniModelQueries.MODEL_CHECK, loaded.key(),
+                Accumulator.DIAGNOSTICS)) {
+            final boolean redacted = "XINI1033".equals(diagnostic.code().id());
+            if (!redacted && diagnostic.severity().isError()) {
+                throw new AssertionError(name + ": the load of the masked export reports "
+                        + diagnostic.code().id() + " besides the placeholders");
+            }
+            if (redacted) {
+                refused.add(lineOf(masked, diagnostic.anchorSpan().start()));
+            }
+        }
+        refused.sort(null);
+        if (!refused.equals(List.copyOf(placeholders))) {
+            throw new AssertionError(name + ": the masked export holds placeholders on lines " + placeholders
+                    + ", but its load reports XINI1033 on lines " + refused);
+        }
+    }
+
+    /**
+     * Returns the 1-based line of an offset.
+     *
+     * @param text   the text
+     * @param offset the offset into the text
+     * @return the line that holds the offset
+     */
+    private static int lineOf(@NotNull final String text, final int offset) {
+        int line = 1;
+        for (int index = 0; index < offset && index < text.length(); index++) {
+            if (text.charAt(index) == '\n') {
+                line++;
+            }
+        }
+        return line;
     }
 
     /**
@@ -341,7 +485,7 @@ final class ExportCaseSubject implements CaseSubject {
      */
     @Nullable
     private static XiniValue unwrap(@Nullable final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**

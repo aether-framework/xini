@@ -1,0 +1,9 @@
+#xini 1
+#module app.lib
+#scripts allow
+script {
+    pub fn helper(x: int) -> int = x * 2;
+    pub const LIMIT: int = 5;
+    pub enum Mode { Fast, Slow }
+    pub struct Pt { width: int }
+}

@@ -1,0 +1,4 @@
+#xini 1
+fast: boolean = yes
+safe: boolean = 1
+sure: boolean = True

@@ -27,9 +27,11 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.ConditionResult;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
@@ -77,7 +79,8 @@ public final class ConditionReader {
             XiniPreprocessSyntaxCodes.UNCLOSED_GROUP.id(),
             XiniPreprocessSyntaxCodes.GROUPS_TOO_DEEP.id(),
             XiniPreprocessSyntaxCodes.UNDETERMINED_SECTION.id(),
-            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id());
+            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id(),
+            XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.id());
 
     /**
      * Prevents construction of the static reader.
@@ -88,6 +91,8 @@ public final class ConditionReader {
 
     /**
      * Evaluates one supported XINI document and forwards conditional parse diagnostics.
+     *
+     * <p>The symbol {@code xini.minor} has the minor version of the document's own marker.
      *
      * @param document parsed XINI document
      * @param options immutable load options
@@ -105,7 +110,9 @@ public final class ConditionReader {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         final ConditionReports reports = new ConditionReports(diagnostics, document.unit().name());
-        final SymbolDirectives symbols = new SymbolDirectives(options.symbols(), options.limits(), reports);
+        // a marker that names no version has the minor -1
+        final XiniSymbols versioned = options.symbols().withMinor(Math.max(0, document.detection().markerMinor()));
+        final SymbolDirectives symbols = new SymbolDirectives(versioned, options.limits(), reports);
         final int[] misplaced = misplacedKeywords(document, cancellation);
         final List<ConditionResult> results = new ArrayList<>();
         final ArrayDeque<Frame> stack = new ArrayDeque<>();
@@ -235,6 +242,18 @@ public final class ConditionReader {
     }
 
     /**
+     * Tells whether a directive form tests one symbol instead of a condition.
+     *
+     * @param form directive form
+     * @return whether the form is {@code #ifdef}, {@code #ifndef}, {@code #elifdef} or {@code #elifndef}
+     * @since 0.2.0
+     */
+    private static boolean isSymbolForm(@NotNull final ConditionalDirectiveView.Form form) {
+        return form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF
+                || form == ConditionalDirectiveView.Form.ELIFDEF || form == ConditionalDirectiveView.Form.ELIFNDEF;
+    }
+
+    /**
      * Decides every branch of one group before any branch body is visited.
      *
      * <p>Static validation uses the symbols present at the group's opener for every condition. A definition in a branch
@@ -268,7 +287,7 @@ public final class ConditionReader {
             cancellation.checkCancelled();
             final ConditionalDirectiveView directive = Objects.requireNonNull(branch.directive(), "directive");
             final ConditionalDirectiveView.Form form = Objects.requireNonNull(directive.form(), "form");
-            if (form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF) {
+            if (isSymbolForm(form)) {
                 final SyntaxToken token = directive.symbol();
                 if (token == null || !token.kind().equals(XiniKind.DIRECTIVE_ARGUMENT.kind())
                         || !de.splatgames.aether.xini.model.condition.XiniSymbols.isValidName(token.text())) {
@@ -300,10 +319,11 @@ public final class ConditionReader {
             final ConditionalDirectiveView directive = Objects.requireNonNull(branch.directive(), "directive");
             final ConditionalDirectiveView.Form form = Objects.requireNonNull(directive.form(), "form");
             final ConditionEvaluator.Verdict verdict;
-            if (form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF) {
+            if (isSymbolForm(form)) {
                 final String name = Objects.requireNonNull(directive.symbol(), "symbol").text();
                 final boolean defined = symbols.isDefined(name);
-                verdict = defined == (form == ConditionalDirectiveView.Form.IFDEF)
+                verdict = defined == (form == ConditionalDirectiveView.Form.IFDEF
+                        || form == ConditionalDirectiveView.Form.ELIFDEF)
                         ? ConditionEvaluator.Verdict.TRUE : ConditionEvaluator.Verdict.FALSE;
             } else if (form == ConditionalDirectiveView.Form.ELSE) {
                 verdict = ConditionEvaluator.Verdict.TRUE;
@@ -383,7 +403,7 @@ public final class ConditionReader {
                 ? TextRange.empty(branch.syntax().range().start()) : directive.syntax().range();
         return ConditionResult.of(directiveRange,
                 TextRange.of(ConditionalRegions.bodyStart(document, branch, directive, cancellation),
-                        branch.syntax().range().end()), branch.branchKind(), outcome, group, parent);
+                        ConditionalRegions.bodyEnd(branch)), branch.branchKind(), outcome, group, parent);
     }
 
     /**
@@ -397,6 +417,7 @@ public final class ConditionReader {
     private static void forward(@NotNull final XiniDocument document, @NotNull final ConditionReports reports,
                                 @NotNull final Cancellation cancellation, @NotNull final ActiveItems active) {
         final ConditionalRegions regions = ConditionalRegions.of(document, cancellation);
+        final String text = document.unit().text().asString();
         int index = 0;
         for (final Diagnostic diagnostic : document.diagnostics()) {
             if (index == ModelProviders.MAX_FORWARDED) {
@@ -405,9 +426,8 @@ public final class ConditionReader {
             if ((index & 1_023) == 0) {
                 cancellation.checkCancelled();
             }
-            final Span anchor = diagnostic.anchorSpan();
             if (regions.withholds(diagnostic)) {
-                if (anchor == null || active.isActive(anchor.start()) || !isDemotable(diagnostic)) {
+                if (MissingPieces.counts(diagnostic, active::isActive) || !isDemotable(diagnostic, text)) {
                     reports.unchanged(diagnostic);
                 } else {
                     reports.demoted(diagnostic);
@@ -421,12 +441,31 @@ public final class ConditionReader {
      * Reports whether an inactive syntax error may become the inactive-branch warning.
      *
      * @param diagnostic original diagnostic
+     * @param text text of the document
      * @return whether demotion is permitted
      */
-    private static boolean isDemotable(@NotNull final Diagnostic diagnostic) {
+    private static boolean isDemotable(@NotNull final Diagnostic diagnostic, @NotNull final String text) {
         return diagnostic.severity() == Severity.ERROR && diagnostic.code() != null
                 && diagnostic.code().id().startsWith("XINI")
-                && !NOT_DEMOTABLE.contains(diagnostic.code().id());
+                && !NOT_DEMOTABLE.contains(diagnostic.code().id())
+                && !isLaterBranch(diagnostic, text);
+    }
+
+    /**
+     * Reports whether a diagnostic refuses {@code #elifdef} or {@code #elifndef} in a file of version 1.0.
+     *
+     * <p>Such a line divides a group from version 1.1 on. Skipping it in a left-out branch would add the lines behind
+     * it to that branch and drop them without an error.
+     *
+     * @param diagnostic original diagnostic
+     * @param text text of the document
+     * @return whether the diagnostic reports one of the two names
+     * @since 0.2.0
+     */
+    private static boolean isLaterBranch(@NotNull final Diagnostic diagnostic, @NotNull final String text) {
+        final Span anchor = diagnostic.anchorSpan();
+        return diagnostic.code() == XiniDirectiveCodes.RESERVED_DIRECTIVE && anchor != null
+                && (text.startsWith("#elifdef", anchor.start()) || text.startsWith("#elifndef", anchor.start()));
     }
 
     /**

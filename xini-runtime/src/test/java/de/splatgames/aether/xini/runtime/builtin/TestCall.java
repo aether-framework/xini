@@ -27,9 +27,15 @@ import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
 import de.splatgames.aether.xini.runtime.value.Charges;
+import de.splatgames.aether.xini.runtime.value.StructuralText;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,6 +63,25 @@ final class TestCall implements BuiltinCall {
      * Length limit of a call that has no other one.
      */
     static final int MAX_LENGTH = 1_000_000;
+
+    /**
+     * Declarations of a program that declares no types.
+     */
+    @NotNull
+    private static final ValueShapes NO_TYPES = new ValueShapes() {
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<TypeTable.Variant> variants(@NotNull final XiniSymbol.Item declaration) {
+            throw new IllegalArgumentException(declaration.name().text());
+        }
+
+        @Nullable
+        @Override
+        public String moduleOf(@NotNull final CheckType type) {
+            return null;
+        }
+    };
 
     /**
      * Types of the arguments.
@@ -403,5 +428,27 @@ final class TestCall implements BuiltinCall {
             throw failure;
         }
         return value;
+    }
+
+    /**
+     * Returns the writer of the first argument, whose type uses no declared type.
+     *
+     * @return the writer
+     */
+    @NotNull
+    @Override
+    public StructuralText text() {
+        return new StructuralTexts().of(this.types.getFirst(), NO_TYPES);
+    }
+
+    /**
+     * Returns the name of the type of the first argument.
+     *
+     * @return the name
+     */
+    @NotNull
+    @Override
+    public String typeName() {
+        return this.types.getFirst().name();
     }
 }

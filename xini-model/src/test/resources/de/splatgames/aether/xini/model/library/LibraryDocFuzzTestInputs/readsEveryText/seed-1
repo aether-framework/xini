@@ -1,0 +1,8 @@
+/// Text.
+///
+/// ```xini
+/// #xini 1
+/// ```
+/// @param a b
+#[intrinsic]
+fn f(a: int);

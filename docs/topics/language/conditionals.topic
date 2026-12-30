@@ -4,7 +4,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="conditionals" title="Conditionals">
     <show-structure for="chapter" depth="2"/>
-    <link-summary>The conditional directives of a XINI file, its symbols, conditions and symbol references, and what each mistake reports.</link-summary>
+    <link-summary id="summary">The conditional directives of a XINI file, its symbols, conditions and symbol references, and what each mistake reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>A conditional group keeps or drops lines of a XINI file by symbols. Each entry gives a form and what it
         does; each table row gives a form and its result.</p>
 
@@ -22,6 +23,11 @@
             </def>
             <def title="#elif CONDITION" id="elif">
                 <p>Adds a branch that is tested only when no earlier branch of the group was taken.</p>
+            </def>
+            <def title="#elifdef NAME, #elifndef NAME" id="elifdef">
+                <p>Add a branch like <code>#elif defined(NAME)</code> and <code>#elif !defined(NAME)</code>. They need
+                    <code>#xini 1.1</code>; in a <code>#xini 1</code> file they are
+                    <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a>.</p>
             </def>
             <def title="#else" id="else">
                 <p>Adds the last branch, active when no earlier branch was taken. It takes no argument.</p>
@@ -64,14 +70,23 @@
                 <td><a href="syntax-diagnostics.topic" anchor="XINI1713"><code>XINI1713</code></a></td>
             </tr>
             <tr>
-                <td><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code> or <code>#elif</code> without its argument</td>
+                <td><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#elifdef</code> or <code>#elifndef</code> without its argument</td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI1714"><code>XINI1714</code></a></td>
             </tr>
             <tr>
                 <td>Text after <code>#else</code> or <code>#endif</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a></td>
             </tr>
+            <tr>
+                <td>A conditional directive at the start of a line between the brackets of a list, map or unit declaration</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1717"><code>XINI1717</code></a></td>
+            </tr>
         </table>
+        <p>A list or map in a group that lacks its closing bracket ends before the next <code>#elif</code>,
+            <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code> line, also when that line
+            belongs to a group that was opened inside the list. The errors behind it can then be a consequence of the
+            missing bracket, so repair the first one. The missing bracket is an error in a branch that is left out too,
+            and so is a conditional directive between brackets.</p>
     </chapter>
 
     <chapter title="Where a group can stand" id="placement">
@@ -205,7 +220,7 @@
                 </tr>
                 <tr>
                     <td><code>xini.minor</code></td>
-                    <td>The minor language version, <code>0</code></td>
+                    <td>The minor language version that the header of the file names: <code>0</code> for <code>#xini 1</code> and <code>#xini 1.0</code>, <code>1</code> for <code>#xini 1.1</code></td>
                 </tr>
                 <tr>
                     <td><code>xini.impl</code></td>
@@ -394,7 +409,8 @@
                 <td>Result</td>
             </tr>
             <tr>
-                <td>Syntax error, malformed nested condition, reserved directive name</td>
+                <td>Syntax error, malformed nested condition, reserved directive name other than <code>#elifdef</code> and
+                    <code>#elifndef</code></td>
                 <td>Warning <code>XINI1716</code></td>
             </tr>
             <tr>
@@ -415,9 +431,11 @@
             </tr>
             <tr>
                 <td>Group structure, header directive placement and repetition, the section rule, a unit declaration
-                    after a section, a limit</td>
+                    after a section, a limit, <code>#elifdef</code> and <code>#elifndef</code> in a
+                    <code>#xini 1</code> file</td>
                 <td>Still an error: <code>XINI1710</code> to <code>XINI1713</code>, <code>XINI0210</code> to
-                    <code>XINI0212</code>, <code>XINI1715</code>, <code>XINI1131</code>, <code>XINI0040</code></td>
+                    <code>XINI0212</code>, <code>XINI0221</code>, <code>XINI1715</code>, <code>XINI1131</code>,
+                    <code>XINI0040</code></td>
             </tr>
         </table>
         <p>The same key in two exclusive branches of one group is not a duplicate. The same key in two active places

@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    fn q(n: int) -> int = match n { limit if limit > 5 => limit, _ => 0 };
+    fn r() -> int = <|>limit;
+}
+a = ${ q(7) + r() }

@@ -1,0 +1,21 @@
+#xini 1
+#scripts allow
+script {
+    fn wide(x: long) -> long = x;
+    fn real(x: double) -> double = x;
+    fn text(x: string) -> string = x;
+    fn small(x: int) -> int = x;
+    fn block(n: int) -> long {
+        let m = n + 1;
+        m.to<long>()
+    }
+}
+n: int = 3
+a = ${ wide(self.n.to<long>()) }
+b = ${ wide((self.n + 1).to<long>()) }
+c = ${ real(self.n.to<double>()) }
+d = ${ text(self.n.to_string()) }
+e = ${ text((-self.n).to_string()) }
+f = ${ text(5.to_string()) }
+g = ${ small(wide(7).to<int>()) }
+h = ${ block(1) }

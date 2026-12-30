@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
@@ -50,12 +51,12 @@ import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
-import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -105,6 +106,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Plans policy-controlled source changes against one successfully loaded model state.
@@ -141,6 +143,12 @@ import java.util.Set;
  * or an inconsistent loaded model. At INI level, equality and spelling use INI-compatible value text, so a numeric
  * caller value is unchanged when it produces the loaded token. A planned secret value remains accessible only through
  * the change value and source spelling; summaries and diagnostics omit it.
+ *
+ * <h2>Missing includes</h2>
+ * Nothing is planned while an include of the load, at any depth, could not be loaded: the missing file may define the
+ * changed key or protect it with a modifier. A change that would otherwise be planned is refused with
+ * {@code XINI4013}, and {@link #writability(XiniPath)} answers {@link XiniWritability#SOURCE_NOT_WRITABLE} instead of
+ * {@link XiniWritability#WRITABLE}. An optional include of a file that does not exist is not missing in this sense.
  *
  * <h2>Performance</h2>
  * A planning operation is linear in the loaded files and declarations it must inspect. Loaded-model limits bound those
@@ -323,8 +331,8 @@ public final class EditPlanner {
                             null, null));
         }
         final KeyFacts entry = this.keyFacts(path, cancellation);
-        return entry == null ? this.planInsertion(path, value, log, into, cancellation)
-                : this.planUpdate(path, value, log, entry, cancellation);
+        return this.withIncludes(path, entry == null ? this.planInsertion(path, value, log, into, cancellation)
+                : this.planUpdate(path, value, log, entry, cancellation));
     }
 
     /**
@@ -453,7 +461,7 @@ public final class EditPlanner {
         }
         final PendingChange change = new PendingChange(XiniWriteRequest.Kind.REMOVE, path, null, targets, null,
                 comments, notes, entry.isSecret());
-        return PlanResult.planned(change, notes);
+        return this.withIncludes(path, PlanResult.planned(change, notes));
     }
 
     /**
@@ -515,7 +523,7 @@ public final class EditPlanner {
             if (!hasCompatibleKind(revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
-            final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
+            final XiniConversion.Outcome conversion = SecretValues.convert(revealed, expected);
             if (!(conversion instanceof final XiniConversion.Converted converted)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
@@ -544,8 +552,9 @@ public final class EditPlanner {
             return this.notWritable(path, target, targetVerdict, declaration.keySpan());
         }
         if (!target.equals(declaration.resource())) {
-            return this.planRenderedInsertion(XiniWriteRequest.Kind.REPLACE_SCRIPT, path, value, rendered,
-                    entry.isSecret(), modifiers, this.image(target), entry.declaredType(), log, cancellation);
+            return this.withIncludes(path, this.planRenderedInsertion(XiniWriteRequest.Kind.REPLACE_SCRIPT, path,
+                    value, rendered, entry.isSecret(), modifiers, this.image(target), entry.declaredType(), log,
+                    cancellation));
         }
         final XiniDocument document = this.document(target);
         final Spelling spelling = LiteralRespeller.respell(null, rendered,
@@ -566,7 +575,7 @@ public final class EditPlanner {
         final PendingChange change = new PendingChange(XiniWriteRequest.Kind.REPLACE_SCRIPT, path, stored,
                 List.of(writeTarget), spelling.text(), null, notes,
                 entry.isSecret() || value instanceof XiniValue.Secret);
-        return PlanResult.planned(change, notes);
+        return this.withIncludes(path, PlanResult.planned(change, notes));
     }
 
     /**
@@ -597,6 +606,24 @@ public final class EditPlanner {
     @NotNull
     public XiniWritability writability(@NotNull final XiniPath path,
                                        @NotNull final Cancellation cancellation) {
+        final XiniWritability verdict = this.declaredWritability(path, cancellation);
+        return verdict == XiniWritability.WRITABLE && this.missingInclude() != null
+                ? XiniWritability.SOURCE_NOT_WRITABLE : verdict;
+    }
+
+    /**
+     * Returns the set verdict from what the loaded files declare, whether or not every include was loaded.
+     *
+     * @param path non-root key path
+     * @param cancellation cooperative token
+     * @return the verdict
+     * @throws NullPointerException if an argument is {@code null} or the policy returns {@code null}
+     * @throws RuntimeException if the host policy cannot decide
+     * @since 0.2.0
+     */
+    @NotNull
+    private XiniWritability declaredWritability(@NotNull final XiniPath path,
+                                                @NotNull final Cancellation cancellation) {
         requirePath(path);
         Objects.requireNonNull(cancellation, "cancellation").checkCancelled();
         if (this.scriptItems.contains(path)) {
@@ -735,7 +762,7 @@ public final class EditPlanner {
             if (!hasCompatibleKind(revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
-            final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
+            final XiniConversion.Outcome conversion = SecretValues.convert(revealed, expected);
             if (!(conversion instanceof final XiniConversion.Converted converted)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
@@ -953,7 +980,8 @@ public final class EditPlanner {
                 return refused(path, XiniWritability.WRITABLE,
                         diagnostic(XiniWriteCodes.QUANTITY_TYPE_UNNAMED, arguments, null, null, null));
             }
-            quantityAnnotation = TypeSpelling.spell(revealed.type(), ignored -> name);
+            quantityAnnotation = TypeSpelling.spell(revealed.type(), ignored -> name,
+                    this.hiddenTypes(target.resource()));
             spellingType = revealed.type();
         }
         final Spelling spelling = LiteralRespeller.respell(null,
@@ -1190,7 +1218,7 @@ public final class EditPlanner {
     /**
      * Reports whether an effective {@code open} modifier permits an overriding target.
      *
-     * <p>A bare {@code open} permits every target. Restricted module targets compare through the loaded module table;
+     * <p>A bare {@code open} permits every target. A restricted module target permits every file of the module;
      * restricted file targets are resolved by the same memoizing resource snapshot and lower-file base that loaded the
      * source graph.
      *
@@ -1214,7 +1242,7 @@ public final class EditPlanner {
         for (final OpenTarget restriction : restrictions) {
             if (restriction.isModule()) {
                 if (ModuleName.check(restriction.text()) == null
-                        && target.equals(modules.find(ModuleName.of(restriction.text())))) {
+                        && modules.isMember(ModuleName.of(restriction.text()), target)) {
                     return true;
                 }
             } else {
@@ -1887,17 +1915,64 @@ public final class EditPlanner {
             return type.name();
         }
         final ModuleTable modules = this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load);
-        for (final ResourceId visible : this.graph.visibleFrom(target)) {
+        final ModuleName own = modules.nameOf(target);
+        if (local == null && own != null && modules.isMember(own, target)) {
+            // The files of a module share one namespace: a type of another file of it needs no qualifier.
+            for (final ResourceId file : modules.filesOf(own)) {
+                cancellation.checkCancelled();
+                final QuantityDeclaration sibling = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
+                        new FileKey(this.load, file)).find(type.name());
+                if (sibling != null && type.equals(sibling.type())) {
+                    return type.name();
+                }
+            }
+        }
+        // The same files as the load: what the target sees, and for a part also what its door sees; a module is
+        // named only through its door, and its public type may come from any of its files.
+        final List<ResourceId> visible = new ArrayList<>(this.graph.visibleFrom(target));
+        if (own != null && modules.isMember(own, target)) {
+            final ResourceId door = modules.find(own);
+            if (door != null && !door.equals(target)) {
+                visible.addAll(this.graph.visibleFrom(door));
+            }
+        }
+        for (final ResourceId door : visible) {
             cancellation.checkCancelled();
-            final QuantityTypes quantities = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
-                    new FileKey(this.load, visible));
-            final QuantityDeclaration declaration = quantities.find(type.name());
-            final ModuleName module = modules.nameOf(visible);
-            if (declaration != null && declaration.isPublic() && type.equals(declaration.type()) && module != null) {
-                return module.text() + "::" + type.name();
+            final ModuleName module = modules.nameOf(door);
+            if (module == null || module.equals(own) || !door.equals(modules.find(module))) {
+                continue;
+            }
+            for (final ResourceId file : modules.filesOf(module)) {
+                cancellation.checkCancelled();
+                final QuantityDeclaration declaration = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
+                        new FileKey(this.load, file)).find(type.name());
+                if (declaration != null && declaration.isPublic()) {
+                    if (type.equals(declaration.type())) {
+                        return module.text() + "::" + type.name();
+                    }
+                    break;
+                }
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the names of built-in types that mean another type in one target file.
+     *
+     * @param target target resource
+     * @return test for a name that the file declares or imports
+     * @since 0.2.0
+     */
+    @NotNull
+    private Predicate<String> hiddenTypes(@NotNull final ResourceId target) {
+        final AnnotationNames names = this.evaluator.get(XiniModelQueries.ANNOTATION_NAMES,
+                new FileKey(this.load, target));
+        return name -> {
+            final AnnotationNames.Meaning meaning = names.find(name);
+            return meaning != null
+                    && !(AnnotationNames.PRELUDE.equals(meaning.module()) && name.equals(meaning.name()));
+        };
     }
 
     /**
@@ -2041,7 +2116,8 @@ public final class EditPlanner {
         }
         final XiniFileImage image = this.image(resource);
         final XiniWritability measured;
-        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST) {
+        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST
+                || image.origin() == OriginKind.LIBRARY) {
             measured = XiniWritability.SOURCE_IS_RESOURCE;
         } else if (!image.isReproducible()) {
             measured = XiniWritability.SOURCE_NOT_REPRODUCIBLE;
@@ -2225,6 +2301,46 @@ public final class EditPlanner {
     }
 
     /**
+     * Turns a planned change into a refusal when a file of the load could not be included.
+     *
+     * <p>Every other outcome changes no file and passes through.
+     *
+     * @param path changed path
+     * @param result result planned from the loaded files
+     * @return the result, or the refusal
+     * @since 0.2.0
+     */
+    @NotNull
+    private PlanResult withIncludes(@NotNull final XiniPath path, @NotNull final PlanResult result) {
+        final IncludeEdgeInfo missing = result.outcome() == PlanResult.Outcome.PLANNED ? this.missingInclude() : null;
+        if (missing == null) {
+            return result;
+        }
+        final Arg[] arguments = {
+                Arg.code("path", Bounded.path(path.toString())),
+                Arg.code("request", bounded(missing.written(), MAX_HOST_TEXT))
+        };
+        return refused(path, XiniWritability.SOURCE_NOT_WRITABLE,
+                diagnostic(XiniWriteCodes.INCLUDE_UNRESOLVED, arguments, missing.directive(), "not loaded", null));
+    }
+
+    /**
+     * Returns the first include of the load that failed.
+     *
+     * @return its edge, or {@code null} when every include was loaded or left out on purpose
+     * @since 0.2.0
+     */
+    @Nullable
+    private IncludeEdgeInfo missingInclude() {
+        for (final IncludeEdgeInfo edge : this.graph.edges()) {
+            if (edge.outcome() == IncludeEdgeInfo.Outcome.FAILED) {
+                return edge;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Creates a policy refusal.
      *
      * @param path changed path
@@ -2315,7 +2431,8 @@ public final class EditPlanner {
                 Diagnostic.builder(XiniWriteCodes.TYPE_MISMATCH, XiniWriteCodes.TYPE_MISMATCH.message(arguments))
                         .help(name == null ? advice : advice + ": `"
                                 + bounded(ItemNames.key(path.last(), XiniLevel.XINI), MAX_FILE_DISPLAY) + ": "
-                                + bounded(TypeSpelling.spell(type, ignored -> name), MAX_HOST_TEXT) + " = ...`")
+                                + bounded(TypeSpelling.spell(type, ignored -> name, this.hiddenTypes(resource)),
+                                        MAX_HOST_TEXT) + " = ...`")
                         .build());
     }
 

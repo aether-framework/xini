@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script { enum Color { RED, GREEN } }
+value: <|>

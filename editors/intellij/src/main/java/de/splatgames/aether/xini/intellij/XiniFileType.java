@@ -16,27 +16,26 @@
 
 package de.splatgames.aether.xini.intellij;
 
-import com.intellij.openapi.fileTypes.FileType;
+import com.intellij.openapi.fileTypes.LanguageFileType;
 import com.intellij.openapi.util.IconLoader;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.Icon;
 
 /**
- * Associates {@code *.xini} files with XINI while retaining the plain-text language.
+ * Associates {@code *.xini} files with XINI and its language.
  *
- * <p>The IntelliJ Platform requests LSP semantic tokens for plain-text and TextMate files. Implementing
- * {@code LanguageFileType} would give the file a custom language and disable that default request, so the file type
- * stays a plain {@link FileType}. A user who maps further names to this type, for example {@code *.ini}, has those
- * files served by the language server too.
+ * <p>A user who maps further names to this type, for example {@code *.ini}, has those files read by the plugin and
+ * served by the language server too.
  *
  * <p>The single instance is immutable and thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
- * @see FileType
+ * @see XiniPsiLanguage
  */
-public final class XiniFileType implements FileType {
+public final class XiniFileType extends LanguageFileType {
 
     /**
      * Icon of XINI files; the IDE loads {@code xini_dark.svg} beside it for dark themes.
@@ -54,6 +53,7 @@ public final class XiniFileType implements FileType {
      * Prevents creation of additional immutable file-type instances.
      */
     private XiniFileType() {
+        super(XiniPsiLanguage.INSTANCE);
     }
 
     /**
@@ -98,15 +98,5 @@ public final class XiniFileType implements FileType {
     @NotNull
     public Icon getIcon() {
         return ICON;
-    }
-
-    /**
-     * Reports that XINI files contain text.
-     *
-     * @return {@code false}
-     */
-    @Override
-    public boolean isBinary() {
-        return false;
     }
 }

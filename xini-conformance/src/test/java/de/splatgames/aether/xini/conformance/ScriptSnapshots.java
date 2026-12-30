@@ -43,6 +43,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Produces the four snapshot kinds of the static script groups: {@code tokens}, {@code tree}, {@code diagnostics}
@@ -81,6 +82,11 @@ final class ScriptSnapshots {
      * Name of the source unit that token and tree snapshots read.
      */
     private static final String UNIT_NAME = "input.xini";
+
+    /**
+     * The truth type as a script message writes it, as a whole word.
+     */
+    private static final Pattern SCRIPT_TRUTH = Pattern.compile("\\bbool\\b");
 
     /**
      * Prevents instantiation of the snapshot utility.
@@ -255,7 +261,8 @@ final class ScriptSnapshots {
      * Lists the static type of every key of the resolved snapshot in snapshot order.
      *
      * <p>A line is {@code path = type form} followed by {@code declared}, {@code secret} and {@code runs} where the
-     * facts say so. The type is the canonical script spelling and the form one of {@code data}, {@code computed},
+     * facts say so. The type is the spelling of key types, in which the truth type is {@code boolean} where a script
+     * message writes {@code bool}, and the form one of {@code data}, {@code computed},
      * {@code function} and {@code mut-function}. {@code runs} is printed for a key with a script only, since plain
      * data always counts as running; a computed key without it belongs to a file whose scripts do not run. No value
      * is read into the snapshot.
@@ -272,7 +279,7 @@ final class ScriptSnapshots {
             final KeyFacts facts = load.evaluator().get(
                     XiniScriptQueries.KEY_TYPE, new KeyRef(load.key(), entry.path()));
             result.append(CoreSnapshots.escape(entry.path().toString())).append(" = ")
-                    .append(facts.type().name()).append(' ')
+                    .append(SCRIPT_TRUTH.matcher(facts.type().name()).replaceAll("boolean")).append(' ')
                     .append(facts.form().name().toLowerCase(Locale.ROOT).replace('_', '-'));
             if (facts.declared()) {
                 result.append(" declared");

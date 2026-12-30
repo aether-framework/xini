@@ -29,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Identifiers, severities, summaries and templates are stable API. Constants are immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -40,7 +43,7 @@ public enum XiniPathSyntaxCodes implements CodeDeclaration {
      * Reports a path with a leading, doubled, trailing or empty quoted segment.
      */
     EMPTY_PATH_SEGMENT(CodeSpec.of("XINI1200", Severity.ERROR, "empty path segment",
-            "empty path segment")),
+            "a name is missing here")),
 
     /**
      * Reports an explicit bidirectional text-flow control in a name.

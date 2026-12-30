@@ -42,11 +42,11 @@ class TypeCheckerUnitTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = ';', value = {
             "d + e; duration", "d - e; duration", "d % e; duration", "d +% e; duration", "d -| e; duration",
-            "d / e; long", "d < e; boolean", "d == e; boolean",
+            "d / e; long", "d < e; bool", "d == e; bool",
             "d * 2; duration", "2 * d; duration", "d / 2; duration", "d * m; duration", "m * d; duration",
             "d *% 2; duration", "2 *| d; duration", "d * 2 + e; duration", "1h / 1min; long",
             "s + t; size", "s / t; long", "s * 2; size", "2 *| s; size", "s / m; size", "s % t; size",
-            "-d; duration", "-30s; duration", "-(30s); duration", "- -30s; duration", "-(1KB / 1B); long"
+            "-d; duration", "-30s; duration", "-(30s); duration", "- -30s; duration", "-(1kB / 1B); long"
     })
     @DisplayName("durations and sizes add, scale, divide and compare")
     void typesValidOperations(@NotNull final String expression, @NotNull final String result) {
@@ -65,8 +65,8 @@ class TypeCheckerUnitTest {
             "d * d; XINI2307", "d *| e; XINI2307", "5 / d; XINI2307", "n / d; XINI2307", "m / d; XINI2307",
             "x / d; XINI2307", "d & e; XINI2307", "d & 2; XINI2307", "d << 1; XINI2307", "s *% 2; XINI2307",
             "2 *% s; XINI2307", "s +% t; XINI2307", "s -% 2; XINI2307",
-            "d + \"a\"; XINI2307", "!d; XINI2307", "-s; XINI2314", "-(1KB); XINI2314", "- -1KB; XINI2303",
-            "-1KB; XINI2303", "-0B; XINI2303", "-(9223372036854775808ns); XINI2303",
+            "d + \"a\"; XINI2307", "!d; XINI2307", "-s; XINI2314", "-(1kB); XINI2314", "- -1kB; XINI2303",
+            "-1kB; XINI2303", "-0B; XINI2303", "-(9223372036854775808ns); XINI2303",
             "9223372036854775808ns; XINI2303", "-9223372036854775809ns; XINI2303"
     })
     @DisplayName("an operation that does not exist is one report")
@@ -79,7 +79,7 @@ class TypeCheckerUnitTest {
     @DisplayName("the reports say what to write instead")
     void helps() {
         assertThat(help("d + 2", "XINI2302")).isEqualTo("give the number a unit, as in `5s`");
-        assertThat(help("s < 2", "XINI2302")).isEqualTo("give the number a unit, as in `5KB`");
+        assertThat(help("s < 2", "XINI2302")).isEqualTo("give the number a unit, as in `5kB`");
         assertThat(help("d * n", "XINI2302"))
                 .isEqualTo("the factor of a `duration` is a `long`; convert it with `.to<long>()`");
         assertThat(help("d * 1.5", "XINI2302")).isEqualTo("the factor of a `duration` is a `long`");
@@ -98,7 +98,7 @@ class TypeCheckerUnitTest {
         assertThat(smallest.codes()).isEmpty();
         assertThat(CheckSupport.show(CheckSupport.tail(smallest))).isEqualTo("duration:PT-2562047H-47M-16.854775808S");
         assertThat(CheckSupport.body("", "size", "-1KB").first("XINI2303").message())
-                .isEqualTo("literal `-1KB` does not fit `size`");
+                .isEqualTo("`-1KB` does not fit `size`");
         assertThat(CheckSupport.tail(CheckSupport.body("", "duration", "- -30s")))
                 .isInstanceOfSatisfying(HirExpr.Unary.class, negation ->
                         assertThat(CheckSupport.show(negation.operand())).isEqualTo("duration:PT-30S"));
@@ -167,7 +167,7 @@ class TypeCheckerUnitTest {
     @CsvSource(delimiter = ';', value = {
             "d / (return 1L); duration", "s / (return 1L); size", "(return 1L) / d; long", "d * (return 1L); duration",
             "(return 1L) * s; size", "d + (return 1L); duration", "d % (return 1L); duration",
-            "d == (return 1L); boolean", "d / fail(`a`); duration"
+            "d == (return 1L); bool", "d / fail(`a`); duration"
     })
     @DisplayName("an operation with an operand that never yields has the type of the other side")
     void typesOperationsThatNeverYield(@NotNull final String expression, @NotNull final String type) {

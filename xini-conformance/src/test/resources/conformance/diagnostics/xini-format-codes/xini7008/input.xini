@@ -1,0 +1,5 @@
+#xini 1
+unit T: long {
+  t = # one tick
+    1
+}

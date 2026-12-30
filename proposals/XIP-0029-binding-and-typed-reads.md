@@ -6,7 +6,7 @@
 | Title | Binding and typed reads |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -125,17 +125,22 @@ public abstract class XiniTypeToken<T> {
 List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() {});
 ```
 
-Accepted types: every class the `Class` getters accept, and `List<E>`, `Map<String, V>` and `Optional<E>` of
-accepted types, nested to a depth of 16 collections. A type variable or wildcard is
-`IllegalArgumentException` when the token is made. Record binding accepts the same nested components, so the record
-`S` above binds. Each element is checked against the declared element type with the rules of the flat getters; a
+Accepted types: every class the `Class` getters accept, and `List<E>` and `Map<String, V>` of accepted types, nested
+to a depth of 16 collections, with `Optional<E>` allowed only as the outermost type, where an absent key reads as
+`Optional.empty()`. A record inside a token collection is read only when its quantity type is registered; any other
+record is read through `get(path, Class)` or binding. A type variable, a wildcard, a raw type, a map key other than
+`String` or a deeper nesting is `IllegalArgumentException` when the token is made. Record binding accepts the same
+nested `List` and `Map` components (a `List<List<E>>` component already bound in 0.1.0), so the record `S` above
+binds. Each element is checked against the declared element type with the rules of the flat getters; a
 mismatch is `XINI5001` naming the element's path (`s.matrix[1][0]`).
 
 ### B. `size` to `long`
 
 A key of type `size` binds to a component of type `long` or `Long` and to an element of `List<Long>`, with the value
-in bytes, exactly as `getSize` returns it. A value above `Long.MAX_VALUE` bytes is `XINI5001` with the note "does not
-fit in `long`". `duration` does not get the same rule: a `long` has no unit, and milliseconds against nanoseconds is
+in bytes, exactly as `getSize` returns it. Every `size` fits: the largest size that loads is `9223372036854775807B`,
+which is `Long.MAX_VALUE`. The widening is tried only after the strict conversion failed, so no binding that succeeded
+before changes its result.
+`duration` does not get the same rule: a `long` has no unit, and milliseconds against nanoseconds is
 a choice the application makes with a codec. `getDuration` and `Duration` components stay the way to read it.
 
 ### C. Relaxed enums in binding
@@ -154,7 +159,9 @@ public BindOptions relaxedEnums();
 ```
 
 The rule is the one of `lenient().getEnum`, unchanged: `very-fast`, `Very_Fast` and `VERY_FAST` match `VERY_FAST`;
-`veryfast` does not (probed). Two constants that match one text are `XINI5007` with both named. The help of
+`veryfast` does not (probed). The copy reports the option through `BindOptions.relaxesEnums()`, and its `toString`
+adds `enums=relaxed`; the `toString` of options without it is unchanged. The lenient rule is tried only after the
+strict match failed. Two constants that match one text are `XINI5007` with both named. The help of
 `XINI5007` depends on the read: for a getter it stays "the lenient accessor reads this value: `lenient()`", for a
 binding it becomes "`BindOptions.relaxedEnums()` accepts this spelling".
 
@@ -201,7 +208,9 @@ XiniSchema schema = XiniSchema.of(XiniKey.ofInt("s.n")).scope("s");
 // other.x and other.y are no longer XINI5063
 ```
 
-A schema without a scope behaves as in 0.1.0. `allowAnyBelow` keeps its meaning inside a scope.
+A schema without a scope behaves as in 0.1.0. `allowAnyBelow` keeps its meaning inside a scope. A key is in scope
+when it lies strictly below a prefix. Keys that a later `and` or `nest` adds must lie in the scope too, a schema with a
+scope cannot be nested into another, a later `scope` call replaces the scope, and `scopePrefixes()` returns it.
 
 ### F. Interface binding (sketch)
 
@@ -227,9 +236,9 @@ None.
 
 ### Diagnostics
 
-No new codes. Changed text only: `XINI5007` gets the help per read kind (part C), and `XINI5001` gains the notes
-"does not fit in `long`" (part B) and "`strictStrings()` is set; read it with `getInt` or `lenient().getString`"
-(part D). `XINI5054` is no longer raised for nested `List` and `Map` components.
+No new codes. Changed text only: `XINI5007` gets the help per read kind (part C), and `XINI5001` gains the note
+"`strictStrings()` is set; read it with `getInt` or `lenient().getString`" (part D). `XINI5054` is no longer raised
+for nested `List` and `Map` components.
 
 ## Versioning
 
@@ -252,7 +261,7 @@ No file can see the change. The API is new in 0.2.0 and stable from its first re
 - **Secrets.** A `secret` key bound through a nested type delivers its value, as a flat one does; it is masked in
   every diagnostic, element paths included.
 - **Limits.** Collection nesting is bounded at 16 levels, below the binder's record depth of 64 (`XINI5057`); a
-  deeper token is refused when the read starts.
+  deeper token is refused when the token is made.
 - **Supply chain.** None.
 
 ## Conformance
@@ -263,7 +272,7 @@ The parts are Java API; the facade's tests specify them, and one conformance gro
 |---|---|
 | `TypeTokenReadTest` | `List<List<Integer>>`, `Map<String, List<Long>>` and `Optional<List<String>>` read; a wildcard token is refused at creation; an element mismatch names `s.matrix[1][0]` |
 | `RecordBindingTest#nestedCollections` | the record `S` above binds |
-| `RecordBindingTest#sizeToLong` | `64MiB` binds as 67108864; a size above `Long.MAX_VALUE` bytes is `XINI5001` |
+| `RecordBindingTest#sizeToLong` | `64MiB` binds as 67108864; the largest size binds as `Long.MAX_VALUE` |
 | `RecordBindingTest#relaxedEnums` | `very-fast` binds with `relaxedEnums()`, fails without it with the binding help |
 | `StrictStringsTest` | `port: int` is `XINI5001` under `strictStrings()`; undeclared text and INI-level files read as before |
 | `SchemaScopeTest` | `scope("s")` silences `XINI5063` outside `s`; a declared key outside the scope is refused |
@@ -297,9 +306,11 @@ The parts are Java API; the facade's tests specify them, and one conformance gro
 
 ## Open questions
 
-1. **`duration` to `long`.** Default: no; a codec chooses the unit. Spring binds `Duration` only to `Duration`.
-2. **Strict strings by default in 1.0.** Default: keep opt-in in 0.x and decide with the API review before 1.0.
-3. **Interface binding.** Default: not in 0.2.0. If wanted, an annotation processor is preferred, because it needs
-   no reflection at run time; it would be a module of its own with its own proposal.
-4. **Map keys other than `String`.** Default: `Map<String, V>` only, as today; enum keys could follow.
-5. **Fold B into `size` getters.** `getSize` already returns `long`; nothing else is needed. Default: as designed.
+None. The questions of the draft are settled:
+
+- **`duration` to `long`.** No; a codec chooses the unit. Spring binds `Duration` only to `Duration`.
+- **Strict strings by default in 1.0.** Opt-in in 0.x; the API review before 1.0 decides the default.
+- **Interface binding.** Not in 0.2.0. If wanted, an annotation processor is preferred, because it needs no reflection
+  at run time; it would be a module of its own with its own proposal.
+- **Map keys other than `String`.** `Map<String, V>` only, as today; enum keys could follow.
+- **Fold B into `size` getters.** As designed: `getSize` already returns `long`; nothing else is needed.

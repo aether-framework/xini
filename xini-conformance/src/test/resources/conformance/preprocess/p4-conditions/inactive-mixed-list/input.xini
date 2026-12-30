@@ -1,0 +1,6 @@
+#xini 1
+#if false
+mixed = [1, 5sec]
+after = 1
+#endif
+kept = 2

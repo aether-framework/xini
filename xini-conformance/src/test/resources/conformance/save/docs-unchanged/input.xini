@@ -1,0 +1,13 @@
+﻿#xini 1.1
+//! The shop.
+//!
+//! @author A
+
+; note
+	/// The  port. 
+/// @since 1.0
+port  =  0x1f90
+/// The server.
+[server]
+/// The host.
+host=a

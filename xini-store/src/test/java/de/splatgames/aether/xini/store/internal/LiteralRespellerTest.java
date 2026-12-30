@@ -92,7 +92,7 @@ class LiteralRespellerTest {
                 kept("'old'", XiniValue.of("plain"), "'plain'"),
                 canonical("'old'", XiniValue.of("can't"), "\"can't\""),
                 kept("[1,2]", ints(3, 4), "[3, 4]"),
-                kept("{a=1,b=2}", intMap(3, 4), "{a = 3, b = 4}"),
+                kept("{a=1,b=2}", intMap(3, 4), "{ a = 3, b = 4 }"),
                 new StyleCase(null, XiniValue.of(7), null, "7", SpellingStyle.CANONICAL),
                 canonical("${x + 1}", XiniValue.of(8), "8"),
                 new StyleCase("plain", XiniValue.of("other"), null, "other", SpellingStyle.KEPT,
@@ -134,6 +134,18 @@ class LiteralRespellerTest {
     }
 
     /**
+     * Never keeps a bare old style for the string that spells the placeholder of a redacted export.
+     */
+    @Test
+    void redactedSpellingIsNeverBare() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.xini())
+                        .text()).isEqualTo("\"<redacted>\""),
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "<redacted>")));
+    }
+
+    /**
      * Respells decimal elements inside XINI composites through their exact decimal magnitude.
      */
     @Test
@@ -145,7 +157,7 @@ class LiteralRespellerTest {
                 () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(List.of(decimal)), XiniLanguage.xini()))
                         .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "[1.5]")),
                 () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(map), XiniLanguage.xini()))
-                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "{rate = 1.5}")));
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "{ rate = 1.5 }")));
     }
 
     /**
@@ -176,7 +188,7 @@ class LiteralRespellerTest {
                         TypeResolver.NONE, Cancellation.NONE)).isEqualTo(new Spelling(SpellingStyle.KEPT, "80t")),
                 () -> assertThat(LiteralRespeller.respell("1minute30sec", twoThousand, XiniLanguage.xini(), ticks,
                         TypeResolver.NONE, Cancellation.NONE))
-                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "100sec")));
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "1minute40sec")));
         final XiniType wide = XiniType.quantity("Wide", XiniType.sized(64, false), List.of(XiniUnit.of("t", 1)));
         assertAll(
                 () -> assertThat(inTicks("10minute", 13_200)).isEqualTo("11minute"),
@@ -185,15 +197,15 @@ class LiteralRespellerTest {
                 () -> assertThat(inTicks("60t", -40)).isEqualTo("-40t"),
                 () -> assertThat(inTicks("60t", Long.MIN_VALUE)).isEqualTo("-9223372036854775808t"),
                 () -> assertThat(inTicks("2.5sec", 1_200)).isEqualTo("60sec"),
-                () -> assertThat(inTicks("2.5sec", 1_201)).isEqualTo("1201t"),
+                () -> assertThat(inTicks("2.5sec", 1_201)).isEqualTo("60.05sec"),
                 () -> assertThat(inTicks("1_000t", 2_000)).isEqualTo("2_000t"),
                 () -> assertThat(inTicks("10_00t", 2_000)).isEqualTo("2000t"),
                 () -> assertThat(inTicks("1000_000t", 2_000)).isEqualTo("2000t"),
                 () -> assertThat(inTicks("1_000t", 999)).isEqualTo("999t"),
                 () -> assertThat(inTicks("1_000t", -1_234_567)).isEqualTo("-1_234_567t"),
                 () -> assertThat(inTicks("1_000.5sec", 40_000)).isEqualTo("2_000sec"),
-                () -> assertThat(inTicks("1_000minute", 1_234_560)).isEqualTo("61_728sec"),
-                () -> assertThat(inTicks("1_000sec30t", 40_000)).isEqualTo("2000sec"),
+                () -> assertThat(inTicks("1_000minute", 1_234_560)).isEqualTo("1_028.8minute"),
+                () -> assertThat(inTicks("1_000sec30t", 40_000)).isEqualTo("2_000sec"),
                 () -> assertThat(inTicks("5hp", 80)).isEqualTo("4sec"),
                 () -> assertThat(inTicks("60", 80)).isEqualTo("4sec"),
                 () -> assertThat(inTicks("\"60t\"", 80)).isEqualTo("4sec"),
@@ -215,6 +227,262 @@ class LiteralRespellerTest {
                         XiniLanguage.xini()).text()).isEqualTo("48h"),
                 () -> assertThat(LiteralRespeller.respell("1_024KiB", XiniValue.ofSize(4_096_000),
                         XiniLanguage.xini()).text()).isEqualTo("4_000KiB"));
+    }
+
+    /**
+     * Writes a value in the unit it carries when the unit of the old literal does not fit, also in a list.
+     */
+    @Test
+    void theUnitOfTheValueIsWritten() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("ug", 1),
+                XiniUnit.of("g", 1_000_000), XiniUnit.of("kg", 1_000_000_000),
+                XiniUnit.of("lb", 453_592_370)));
+        final XiniValue grams = XiniValue.of(XiniQuantity.of(mass, 3_000, "g"));
+        final XiniType list = XiniType.listOf(mass);
+        final XiniValue two = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2, "kg")), grams),
+                list, null);
+
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("2lb", grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell(null, grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell("[1kg]", two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"),
+                () -> assertThat(LiteralRespeller.respell(null, two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"));
+    }
+
+    /**
+     * Keeps the unit of the old literal for a changed quantity or size whose amount is a finite decimal in it, and
+     * leaves durations to whole amounts.
+     */
+    @Test
+    void aChangedAmountKeepsTheUnitAsADecimal() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("g", 1),
+                XiniUnit.of("kg", 1_000), XiniUnit.of("lb", 453_592)));
+        assertAll(
+                () -> assertThat(inMass(mass, "1.5kg", 2_500)).isEqualTo("2.5kg"),
+                () -> assertThat(inMass(mass, "1kg", 2_000)).isEqualTo("2kg"),
+                () -> assertThat(inMass(mass, "1kg", 1)).isEqualTo("1g"),
+                () -> assertThat(inMass(mass, "-1kg", -1_500)).isEqualTo("-1.5kg"),
+                () -> assertThat(inMass(mass, "1.5kg", 0)).isEqualTo("0kg"),
+                () -> assertThat(inMass(mass, "1_000kg", 1_234_500)).isEqualTo("1_234.5kg"),
+                () -> assertThat(inMass(mass, "1lb", 1_000)).isEqualTo("1kg"),
+                () -> assertThat(inMass(mass, "1kg500g", 2_750)).isEqualTo("2kg750g"),
+                () -> assertThat(inMass(mass, "1kg500g", 2_000)).isEqualTo("2kg"),
+                () -> assertThat(inMass(mass, "1_000kg500g", 2_000_750)).isEqualTo("2_000kg750g"),
+                () -> assertThat(inMass(mass, "1_000kg", 1_234_567)).isEqualTo("1_234.567kg"),
+                () -> assertThat(inMass(mass, "1lb500g", 2_750)).isEqualTo("2750g"),
+                () -> assertThat(LiteralRespeller.respell("10MB", XiniValue.ofSize(2_500_000),
+                        XiniLanguage.xini())).isEqualTo(new Spelling(SpellingStyle.KEPT, "2.5MB")),
+                () -> assertThat(LiteralRespeller.respell("1KiB", XiniValue.ofSize(1_536),
+                        XiniLanguage.xini()).text()).isEqualTo("1.5KiB"),
+                () -> assertThat(LiteralRespeller.respell("1KiB", XiniValue.ofSize(1_000),
+                        XiniLanguage.xini()).text()).isEqualTo("1kB"),
+                () -> assertThat(LiteralRespeller.respell("1GiB", XiniValue.ofSize(3),
+                        XiniLanguage.xini()).text()).isEqualTo("3B"),
+                () -> assertThat(LiteralRespeller.respell("1MB", XiniValue.ofSize(1_234_567),
+                        XiniLanguage.xini()).text()).isEqualTo("1234567B"),
+                () -> assertThat(LiteralRespeller.respell("1.234567MB", XiniValue.ofSize(2_345_678),
+                        XiniLanguage.xini()).text()).isEqualTo("2.345678MB"),
+                () -> assertThat(LiteralRespeller.respell("1MB512KiB", XiniValue.ofSize(1_500_000),
+                        XiniLanguage.xini()).text()).isEqualTo("1.5MB"),
+                () -> assertThat(LiteralRespeller.respell("1GB", new XiniValue.Size(BigInteger.valueOf(3_000_000),
+                        "3MB"), XiniLanguage.xini()).text()).isEqualTo("3MB"),
+                () -> assertThat(LiteralRespeller.respell("1KiB", XiniValue.ofSize(0),
+                        XiniLanguage.xini()).text()).isEqualTo("0KiB"),
+                () -> assertThat(LiteralRespeller.respell("90s", XiniValue.of(Duration.ofSeconds(150)),
+                        XiniLanguage.xini()).text()).isEqualTo("150s"),
+                () -> assertThat(LiteralRespeller.respell("1min", XiniValue.of(Duration.ofSeconds(90)),
+                        XiniLanguage.xini()).text()).isEqualTo("90s"),
+                () -> assertThat(LiteralRespeller.respell("-1min", XiniValue.of(Duration.ofSeconds(-90)),
+                        XiniLanguage.xini()).text()).isEqualTo("-90s"),
+                () -> assertThat(LiteralRespeller.respell("1h30min", XiniValue.of(Duration.ofMinutes(150)),
+                        XiniLanguage.xini()).text()).isEqualTo("150min"));
+    }
+
+    /**
+     * Writes a quantity that names a unit of its own in that unit, and a quantity that names the old unit like a count.
+     */
+    @Test
+    void aQuantityWithItsOwnUnitKeepsIt() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("g", 1),
+                XiniUnit.of("kg", 1_000), XiniUnit.of("lb", 453_592)));
+        final XiniValue pounds = XiniValue.of(XiniQuantity.of(mass, 3, "lb"));
+        assertAll(
+                () -> assertThat(respellIn(mass, "1kg", pounds, XiniLanguage.xini())).isEqualTo("3lb"),
+                () -> assertThat(respellIn(mass, "1kg", XiniValue.of(XiniQuantity.of(mass, 1, "g")),
+                        XiniLanguage.xini())).isEqualTo("1g"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.of(mass, 2_000, "kg")),
+                        XiniLanguage.xini())).isEqualTo("2_000kg"),
+                () -> assertThat(respellIn(mass, "1kg", XiniValue.of(XiniQuantity.parse(mass, "1500g")),
+                        XiniLanguage.xini())).isEqualTo("1500g"),
+                () -> assertThat(respellIn(mass, "1kg", pounds, XiniLanguage.ini())).isEqualTo("3lb"),
+                () -> assertThat(respellIn(XiniType.listOf(mass), "[1kg]", new XiniValue.ListValue(List.of(pounds),
+                        XiniType.listOf(mass), null), XiniLanguage.xini())).isEqualTo("[3lb]"));
+    }
+
+    /**
+     * Keeps the old unit with a fraction at INI level too, also out of old quotes, and falls back to the value's text.
+     */
+    @Test
+    void anIniQuantityKeepsTheUnitAsADecimal() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("g", 1),
+                XiniUnit.of("kg", 1_000)));
+        assertAll(
+                () -> assertThat(respellIn(mass, "1.5kg", XiniValue.of(XiniQuantity.of(mass, 2_500)),
+                        XiniLanguage.ini())).isEqualTo("2.5kg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.of(mass, 1_500_500)),
+                        XiniLanguage.ini())).isEqualTo("1_500.5kg"),
+                () -> assertThat(respellIn(mass, "1kg", XiniValue.of(XiniQuantity.of(mass, 1)),
+                        XiniLanguage.ini())).isEqualTo("1g"),
+                () -> assertThat(respellIn(mass, "\"1kg\"", XiniValue.of(XiniQuantity.of(mass, 1_500)),
+                        XiniLanguage.ini())).isEqualTo("1.5kg"),
+                () -> assertThat(respellIn(mass, "soon", XiniValue.of(XiniQuantity.of(mass, 2_500)),
+                        XiniLanguage.ini())).isEqualTo("2500g"));
+    }
+
+    /**
+     * Lets a quantity or size that names a unit of its own keep it, whatever digit groups the old literal has, and
+     * applies the old groups only to a literal in the old units.
+     */
+    @Test
+    void digitGroupsOfTheOldLiteralNeverOverrideTheUnitOfTheValue() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("mg", 1),
+                XiniUnit.of("g", 1_000), XiniUnit.of("kg", 1_000_000)));
+        assertAll(
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.parse(mass, "1.2345kg")),
+                        XiniLanguage.xini())).isEqualTo("1.2345kg"),
+                () -> assertThat(respellIn(mass, "1000kg", XiniValue.of(XiniQuantity.parse(mass, "1.2345kg")),
+                        XiniLanguage.xini())).isEqualTo("1.2345kg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.parse(mass, "0.0005kg")),
+                        XiniLanguage.xini())).isEqualTo("0.0005kg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.parse(mass, "1.2345kg")),
+                        XiniLanguage.ini())).isEqualTo("1.2345kg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.parse(mass, "2000kg")),
+                        XiniLanguage.xini())).isEqualTo("2_000kg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.of(mass, 1_234_500)),
+                        XiniLanguage.xini())).isEqualTo("1234500mg"),
+                () -> assertThat(respellIn(mass, "1_000kg", XiniValue.of(XiniQuantity.of(mass, 1_234_500_000)),
+                        XiniLanguage.xini())).isEqualTo("1_234.5kg"),
+                () -> assertThat(LiteralRespeller.respell("1_000MB", new XiniValue.Size(
+                        BigInteger.valueOf(1_234_500), "1.2345MB"), XiniLanguage.xini()).text())
+                        .isEqualTo("1.2345MB"),
+                () -> assertThat(LiteralRespeller.respell("1_000MB", XiniValue.ofSize(1_234_567),
+                        XiniLanguage.xini()).text()).isEqualTo("1234567B"),
+                () -> assertThat(LiteralRespeller.respell("1_000MB", XiniValue.ofSize(2_500_000_000L),
+                        XiniLanguage.xini()).text()).isEqualTo("2_500MB"));
+    }
+
+    /**
+     * Applies the unit rule of a single literal to every direct element of a list and every direct value of a map,
+     * whatever the layout of the old literal, and to sizes as to quantities.
+     */
+    @Test
+    void elementsOfAListOrMapFollowTheUnitRuleInEveryLayout() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("g", 1),
+                XiniUnit.of("kg", 1_000), XiniUnit.of("lb", 453_592)));
+        final XiniType masses = XiniType.listOf(mass);
+        final XiniValue two = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2_500)),
+                XiniValue.of(XiniQuantity.of(mass, 3_000))), masses, null);
+        final XiniValue three = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2_500)),
+                XiniValue.of(XiniQuantity.of(mass, 3_000)), XiniValue.of(XiniQuantity.of(mass, 4_000))), masses,
+                null);
+        final XiniValue own = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 3, "lb")),
+                XiniValue.of(XiniQuantity.of(mass, 3_000))), masses, null);
+        final XiniType byName = XiniType.mapOf(mass);
+        final Map<String, XiniValue> entries = new LinkedHashMap<>();
+        entries.put("a", XiniValue.of(XiniQuantity.of(mass, 2_500)));
+        entries.put("b c", XiniValue.of(XiniQuantity.of(mass, 3_000)));
+        final XiniValue map = new XiniValue.MapValue(entries, byName, null);
+        final XiniType sizes = XiniType.listOf(XiniType.SIZE);
+        final XiniValue sizeList = new XiniValue.ListValue(List.of(XiniValue.ofSize(2_500_000),
+                XiniValue.ofSize(1_536)), sizes, null);
+        final XiniValue nested = new XiniValue.ListValue(List.of(two), XiniType.listOf(masses), null);
+        assertAll(
+                () -> assertThat(respellIn(masses, "[1.5kg, 1kg]", two, XiniLanguage.xini()))
+                        .isEqualTo("[2.5kg, 3kg]"),
+                () -> assertThat(respellIn(masses, "[\n    1.5kg,\n    1kg\n]", two, XiniLanguage.xini()))
+                        .isEqualTo("[\n    2.5kg,\n    3kg\n]"),
+                () -> assertThat(respellIn(masses, "[\r\n\t1.5kg,\r\n\t1kg,\r\n]", two, XiniLanguage.xini()))
+                        .isEqualTo("[\r\n\t2.5kg,\r\n\t3kg,\r\n]"),
+                () -> assertThat(respellIn(masses, "[1.5kg, 1kg,]", two, XiniLanguage.xini()))
+                        .isEqualTo("[2.5kg, 3kg]"),
+                () -> assertThat(respellIn(masses, "[ 1.5kg ,1kg ]", two, XiniLanguage.xini()))
+                        .isEqualTo("[2.5kg, 3kg]"),
+                () -> assertThat(respellIn(masses, "[1.5kg, 1kg]", three, XiniLanguage.xini()))
+                        .isEqualTo("[2.5kg, 3kg, 4kg]"),
+                () -> assertThat(respellIn(masses, "[1.5kg, 1lb, 7g]", two, XiniLanguage.xini()))
+                        .isEqualTo("[2.5kg, 3kg]"),
+                () -> assertThat(respellIn(masses, "[1.5kg, 1.5kg]", own, XiniLanguage.xini()))
+                        .isEqualTo("[3lb, 3kg]"),
+                () -> assertThat(respellIn(masses, "[\n  1.5kg,\n  1.5kg\n]", own, XiniLanguage.xini()))
+                        .isEqualTo("[\n  3lb,\n  3kg\n]"),
+                () -> assertThat(respellIn(byName, "{ \"a\" = 1.5kg, \"b c\" = 1_000kg }", map, XiniLanguage.xini()))
+                        .isEqualTo("{ a = 2.5kg, \"b c\" = 3kg }"),
+                () -> assertThat(respellIn(byName, "{\n    \"b c\" = 1.5kg,\n    a = 1.5kg,\n}", map,
+                        XiniLanguage.xini())).isEqualTo("{\n    a = 2.5kg,\n    \"b c\" = 3kg,\n}"),
+                () -> assertThat(respellIn(byName, "{ other = 1.5kg }", map, XiniLanguage.xini()))
+                        .isEqualTo("{ a = 2500g, \"b c\" = 3kg }"),
+                () -> assertThat(respellIn(sizes, "[10MB, 1KiB]", sizeList, XiniLanguage.xini()))
+                        .isEqualTo("[2.5MB, 1.5KiB]"),
+                () -> assertThat(respellIn(sizes, "[\n    10MB,\n    1KiB\n]", sizeList, XiniLanguage.xini()))
+                        .isEqualTo("[\n    2.5MB,\n    1.5KiB\n]"),
+                () -> assertThat(respellIn(XiniType.mapOf(XiniType.SIZE), "{a = 10MB}", new XiniValue.MapValue(
+                        Map.of("a", XiniValue.ofSize(2_500_000)), XiniType.mapOf(XiniType.SIZE), null),
+                        XiniLanguage.xini())).isEqualTo("{ a = 2.5MB }"),
+                () -> assertThat(respellIn(XiniType.listOf(masses), "[[1.5kg, 1kg]]", nested, XiniLanguage.xini()))
+                        .isEqualTo("[[2500g, 3kg]]"));
+    }
+
+    /**
+     * Keeps the unit of an old size at INI level as at XINI level, in and out of quotes.
+     */
+    @Test
+    void anIniSizeKeepsTheUnitAsADecimal() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("10MB", XiniValue.ofSize(2_500_000), XiniLanguage.ini(),
+                        XiniType.SIZE, TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("2.5MB"),
+                () -> assertThat(LiteralRespeller.respell("1KiB", XiniValue.ofSize(1_536), XiniLanguage.ini(),
+                        XiniType.SIZE, TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("1.5KiB"),
+                () -> assertThat(LiteralRespeller.respell("\"10MB\"", XiniValue.ofSize(2_500_000),
+                        XiniLanguage.ini(), XiniType.SIZE, TypeResolver.NONE, Cancellation.NONE).text())
+                        .isEqualTo("2.5MB"),
+                () -> assertThat(LiteralRespeller.respell("10MB", new XiniValue.Size(BigInteger.valueOf(3_000),
+                        "3kB"), XiniLanguage.ini(), XiniType.SIZE, TypeResolver.NONE, Cancellation.NONE).text())
+                        .isEqualTo("3kB"),
+                () -> assertThat(LiteralRespeller.respell("10MB", XiniValue.ofSize(1), XiniLanguage.ini(),
+                        XiniType.SIZE, TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("1B"));
+    }
+
+    /**
+     * Respells an old literal to a value under a declared type.
+     *
+     * @param type the declared type
+     * @param old prior literal
+     * @param value requested value
+     * @param language the language of the file
+     * @return written literal
+     */
+    @NotNull
+    private static String respellIn(@NotNull final XiniType type, @NotNull final String old,
+                                    @NotNull final XiniValue value, @NotNull final XiniLanguage language) {
+        return LiteralRespeller.respell(old, value, language, type, TypeResolver.NONE, Cancellation.NONE).text();
+    }
+
+    /**
+     * Respells an old literal to a count of a mass type.
+     *
+     * @param mass the mass type
+     * @param old prior literal
+     * @param grams requested count in grams
+     * @return written literal
+     */
+    @NotNull
+    private static String inMass(@NotNull final XiniType mass, @NotNull final String old, final long grams) {
+        return LiteralRespeller.respell(old, XiniValue.of(XiniQuantity.of(mass, grams)), XiniLanguage.xini(), mass,
+                TypeResolver.NONE, Cancellation.NONE).text();
     }
 
     /**
@@ -250,7 +518,7 @@ class LiteralRespellerTest {
                         XiniType.listOf(ticks).optional(), TypeResolver.NONE, Cancellation.NONE).text())
                         .isEqualTo("[1sec, 45t]"),
                 () -> assertThat(LiteralRespeller.respell(null, map, XiniLanguage.xini(), XiniType.mapOf(ticks),
-                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("{a = 1minute}"),
+                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("{ a = 1minute }"),
                 () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini()).isRepresentable())
                         .isFalse(),
                 () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini(), null, resolver,
@@ -275,7 +543,7 @@ class LiteralRespellerTest {
         cases.put("P2D", XiniValue.of(Period.ofDays(2)));
         cases.put("2024-01-02", XiniValue.of(LocalDate.of(2024, 1, 2)));
         cases.put("[1, 2]", ints(1, 2));
-        cases.put("{a = 1, b = 2}", intMap(1, 2));
+        cases.put("{ a = 1, b = 2 }", intMap(1, 2));
         for (final Map.Entry<String, XiniValue> item : cases.entrySet()) {
             assertThat(LiteralRespeller.respell(null, item.getValue(), XiniLanguage.xini()))
                     .as(item.getKey()).isEqualTo(new Spelling(SpellingStyle.CANONICAL, item.getKey()));

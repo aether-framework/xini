@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="compute-a-value-with-a-script" title="Compute a value with a script">
-    <link-summary>Compute a key from other keys with ${ }, ask for scripts, and load the result.</link-summary>
+    <link-summary id="summary">Compute a key from other keys with ${ }, ask for scripts, and load the result.</link-summary>
+    <web-summary rel="summary"/>
     <p>Compute the player limit of a game server from its slots, so that one change updates both. The script runs
         only when the file asks for scripts and the application that loads it grants them.</p>
     <p>Before you start, make sure you have the following:</p>

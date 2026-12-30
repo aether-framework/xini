@@ -18,6 +18,7 @@ import argparse
 from collections import Counter
 from functools import cache
 import importlib.util
+import json
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 import re
@@ -44,9 +45,11 @@ BRANDED_PROFILE_FORMS = {
     "primary-color": COLOR_RE,
     "link-color": COLOR_RE,
     "link-color-dark": COLOR_RE,
+    "web-root": re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*"),
     "download-page": re.compile(r"https://[A-Za-z0-9.-]+/\S*"),
     "download-title": re.compile(r"\S.*"),
     "custom-banner": re.compile(r"\S.*"),
+    "versions-switcher": re.compile(r"https://[A-Za-z0-9.-]+/\S*\.json"),
 }
 PROJECT_MODULES = "xini*"
 BOM_POM = "xini-bom/pom.xml"
@@ -101,6 +104,7 @@ FULL_RULE_IDS = {
     "code-tabs", "diagram-language", "diagram-layout", "diagram-nodes", "diagram-label", "diagram-skin",
     "image-alt", "image-place", "markup-format", "markup-name", "markup-ids", "markup-banned",
     "markup-schema", "markup-entity", "label-experimental", "profile", "variables", "undefined-variable",
+    "web-description",
 }
 WARNING_RULES = {
     "title-form", "tree-breadth", "size-lower", "sentence-median", "word-address", "word-passive",
@@ -109,8 +113,10 @@ WARNING_RULES = {
 }
 GLOBAL_RULE_IDS = {
     "kind-one", "markup-format", "profile", "tree-breadth", "tree-depth", "tree-order", "tree-reachable",
-    "tree-sections", "variables",
+    "tree-sections", "variables", "web-description",
 }
+# What a search engine shows below the title: shorter says too little, longer is cut off.
+WEB_DESCRIPTION_LENGTH = (70, 160)
 UNSUPPRESSIBLE_PREFIXES = ("markup", "code-src", "planning", "site-")
 
 
@@ -264,6 +270,7 @@ class TopicParser:
 
 # The path below the documentation host where the JavaDoc of XINI is published.
 API_PATH = "/java/aether/xini"
+VERSIONS_FILE = "build-config/docsite/versions.json"
 
 def repository_root() -> Path:
     """Return the repository root containing this script."""
@@ -397,7 +404,7 @@ def sentences(text: str) -> list[str]:
 
 
 PROSE_BARE_CONTAINERS = {"li", "step", "def", "td", "th", "note", "tip", "warning", "chapter"}
-PROSE_EXCLUDED_CONTAINERS = {"code-block", "seealso", "section-starting-page", "link-summary", "card-summary", "title"}
+PROSE_EXCLUDED_CONTAINERS = {"code-block", "seealso", "section-starting-page", "link-summary", "card-summary", "web-summary", "title"}
 PROSE_BLOCK_CHILDREN = {"p", "list", "deflist", "table", "procedure", "code-block", "compare", "tabs", "chapter", "img"}
 
 
@@ -897,7 +904,7 @@ def lead_nodes(document: Document) -> list[Node]:
     """Return direct lead paragraphs before the first payload-like block."""
     lead: list[Node] = []
     for node in document.root.children:
-        if node.tag in {"link-summary", "card-summary", "primary-label", "secondary-label", "show-structure"}:
+        if node.tag in {"link-summary", "card-summary", "web-summary", "primary-label", "secondary-label", "show-structure"}:
             continue
         if node.tag == "p":
             lead.append(node)
@@ -1263,7 +1270,7 @@ def validate_lists_tables_boxes(document: Document) -> list[Finding]:
             if len(sentences(text)) > 2 or len(words(text)) > 50 or any(child.tag in {"list", "procedure", "code-block"} for child in walk(node)):
                 found.append(finding(document, node, "box-size", "box exceeds two sentences or contains a block", False))
             previous = preceding_element(node)
-            while previous is not None and previous.tag in {"link-summary", "show-structure", "primary-label", "secondary-label"}:
+            while previous is not None and previous.tag in {"link-summary", "web-summary", "show-structure", "primary-label", "secondary-label"}:
                 previous = preceding_element(previous)
             if previous is None:
                 found.append(finding(document, node, "box-position", "box cannot be the first block", False))
@@ -1766,6 +1773,68 @@ def validate_tree_reachability(documents: list[Document], root: Path) -> list[Fi
     return found
 
 
+def web_description_findings(documents: list[Document]) -> list[Finding]:
+    """Require a search description of its own on every page: present, of a useful length, and used once."""
+    found: list[Finding] = []
+    shortest, longest = WEB_DESCRIPTION_LENGTH
+    seen: dict[str, str] = {}
+    for document in documents:
+        if document.page is None or document.path.name == "lib.topic":
+            continue
+        root = document.root
+        summaries = find_children(root, "web-summary")
+        if len(summaries) != 1:
+            found.append(finding(document, root, "web-description", "page needs one <web-summary>", False))
+            continue
+        summary = source = summaries[0]
+        reference = summary.attrs.get("rel")
+        if reference is not None:
+            targets = [node for node in walk(root) if node.attrs.get("id") == reference]
+            if len(targets) != 1:
+                found.append(finding(document, summary, "web-description", f"no single element has the id {reference!r}", False))
+                continue
+            source = targets[0]
+        text = " ".join(raw_text(source).split())
+        if not shortest <= len(text) <= longest:
+            found.append(finding(
+                document, source, "web-description",
+                f"description has {len(text)} characters, expected {shortest} to {longest}", False,
+            ))
+        # The builder escapes an ampersand twice in the description and leaves a variable as it is.
+        if any(character in text for character in "&<>") or VARIABLE_RE.search(text):
+            found.append(finding(document, source, "web-description", "description must be plain text", False))
+        key = text.casefold()
+        if key in seen:
+            found.append(finding(document, source, "web-description", f"description is also that of {seen[key]}", False))
+        seen.setdefault(key, document.path.name)
+    return found
+
+
+def javadoc_footer_findings(root: Path, pom_text: str, api: str) -> list[Finding]:
+    """Require the JavaDoc footer to link the archived API of every older version in the version list, newest first.
+
+    JavaDoc has no version switcher, so its footer is the only way from the current API to an older one. It is kept in
+    the root POM and drifts from the version list of the site unless the two are compared.
+    """
+    versions_path = root / VERSIONS_FILE
+    try:
+        entries = json.loads(versions_path.read_text(encoding="utf-8"))
+        older = [entry["version"] for entry in entries if not entry["isCurrent"]]
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return [Finding(versions_path, 1, "variables", f"cannot read the version list: {error}")]
+    footer = re.search(r"<xini\.javadoc\.bottom>(.*?)</xini\.javadoc\.bottom>", pom_text, flags=re.DOTALL)
+    if footer is None:
+        return [Finding(root / "pom.xml", 1, "variables", "pom.xml has no xini.javadoc.bottom property")]
+    links = re.findall(r'<a href="([^"]*)">([^<]*)</a>', footer.group(1))
+    expected = [(f"{api}/archive/{version}/", version) for version in reversed(older)]
+    if links != expected:
+        return [Finding(
+            root / "pom.xml", 1, "variables",
+            f"the JavaDoc footer links {links}, expected the older versions of {VERSIONS_FILE}: {expected}",
+        )]
+    return []
+
+
 def profile_and_variable_findings(root: Path, documents: list[Document]) -> list[Finding]:
     """Check fixed Writerside profile settings and build-coordinate variables."""
     found: list[Finding] = []
@@ -1790,11 +1859,13 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
         "snippets": {"src": "codeSnippets"},
         "vars": {"src": "v.list"},
         "categories": {"src": "c.list"},
-        "instance": {"src": "xini.tree", "web-path": "/", "version": "0.1.1", "keymaps-mode": "none"},
+        "instance": {"id": "xini", "src": "xini.tree", "web-path": "/", "keymaps-mode": "none"},
     }
     for tag, attrs in expected_config.items():
         element = config.find(tag)
-        if element is None or element.attrib != attrs:
+        # The instance version follows the build: it has to equal the version variable, checked with the variables.
+        fixed = {} if element is None else {name: value for name, value in element.attrib.items() if (tag, name) != ("instance", "version")}
+        if element is None or fixed != attrs or (tag == "instance" and "version" not in element.attrib):
             found.append(Finding(writerside, 1, "profile", f"<{tag}> must have attributes {attrs}"))
     settings = config.find("settings")
     if settings is None or settings.findtext("smart-ignore-vars") != "true" or (
@@ -1813,7 +1884,8 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     expected_profile = {
         "offline-docs": "true",
         "feedback-widget": "false",
-        "noindex-content": "true",
+        "noindex-content": "false",
+        "generate-canonicals": "true",
         "enable-contribution": "false",
         "include-in-head": "head.html",
         "include-before-body": "before-body.html",
@@ -1830,12 +1902,18 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     for key, form in BRANDED_PROFILE_FORMS.items():
         if key not in actual_profile or not form.fullmatch(actual_profile[key]):
             found.append(Finding(profile_path, 1, "profile", f"profile variable {key} is missing or malformed"))
+    # Every published version fetches the version list from this address, so it stays on the host of the site.
+    switcher_host = urlsplit(actual_profile.get("versions-switcher", "")).netloc
+    if switcher_host != urlsplit(actual_profile.get("web-root", "")).netloc:
+        found.append(Finding(profile_path, 1, "profile", f"versions-switcher must be on the host of web-root, not {switcher_host!r}"))
+    if profile.find("sitemap") is None:
+        found.append(Finding(profile_path, 1, "profile", "profile needs a <sitemap>, or the builder writes none"))
     footer = profile.find("footer")
     if footer is None or footer.findtext("copyright") != "Splatgames.de Software and Contributors":
         found.append(Finding(profile_path, 1, "profile", "profile copyright differs"))
     forbidden = {
         "algolia-app-id", "algolia-api-key", "algolia-index-name", "search-endpoint", "feedback-url",
-        "analytics-id", "analytics-code", "versions-switcher", "contribute-url", "web-root", "og-image",
+        "analytics-id", "analytics-code", "contribute-url", "og-image",
         "ignore-problems",
     }
     for element in profile.iter():
@@ -1902,6 +1980,7 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     instance = config.find("instance")
     if instance is None or instance.attrib.get("version") != variables.get("version"):
         found.append(Finding(writerside, 1, "variables", "instance version must equal the version variable"))
+    found.extend(javadoc_footer_findings(root, root_text, variables.get("api", "")))
     for document in documents:
         for include in [node for node in walk(document.root) if node.tag == "include" and node.attrs.get("element-id") == "add-module"]:
             artifact_values = [node.attrs.get("value") for node in find_children(include, "var") if node.attrs.get("name") == "artifact"]
@@ -2362,6 +2441,8 @@ def self_test() -> int:
         pass_findings = validate_document(passed, [passed], root, schema)
         if pass_findings:
             raise AssertionError(f"{rule}: pass.topic produced findings: {pass_findings}")
+        if rule == "web-description" and web_description_findings([passed]):
+            raise AssertionError(f"{rule}: pass.topic produced findings: {web_description_findings([passed])}")
         if rule in GLOBAL_RULE_IDS:
             continue
         fail_path = fixture_root / rule / "fail.topic"
@@ -2409,13 +2490,35 @@ def self_test() -> int:
         unreachable = validate_tree_reachability([orphan], miniature)
         if {item.rule for item in unreachable} != {"tree-reachable"}:
             raise AssertionError(f"tree reachability fixture produced {unreachable}")
+        described: list[Document] = []
+        good = "Read one tested value of a sample file and see which type the reader gives to it."
+        for name, markup in (
+            ("good", f'<link-summary id="summary">{good}</link-summary><web-summary rel="summary"/>'),
+            ("missing", f'<link-summary id="summary">{good}</link-summary>'),
+            ("dangling", '<web-summary rel="summary"/>'),
+            ("short", "<web-summary>Read one value.</web-summary>"),
+            ("long", f"<web-summary>{good} {good}</web-summary>"),
+            ("markup", f"<web-summary>{good} Sections &amp; keys.</web-summary>"),
+            ("repeated", f"<web-summary>{good}</web-summary>"),
+        ):
+            described_path = topic_root / f"{name}.topic"
+            described_path.write_text(f'<topic id="{name}" title="Sample">{markup}</topic>', encoding="utf-8")
+            described_root, described_comments, described_entities = parser.parse(described_path)
+            described_page = Page(f"SELF-{name}", "reference", "-", 1, f"{name}.topic", "reference", "Sample", "DOC0", "done", "-", None, None, "-", "-", "-", 1)
+            described.append(Document(described_path, described_root, described_comments, described_entities, described_page, False))
+            described_path.unlink()
+        description_findings = web_description_findings(described)
+        if [(item.path.stem, item.rule) for item in description_findings] != [
+            (name, "web-description") for name in ("missing", "dangling", "short", "long", "markup", "repeated")
+        ]:
+            raise AssertionError(f"web-description fixture produced {description_findings}")
         (topic_root / "orphan.md").write_text("# not a topic\n", encoding="utf-8")
         format_findings = validate_tree_reachability([], miniature)
         if {item.rule for item in format_findings} != {"markup-format"}:
             raise AssertionError(f"markup-format fixture produced {format_findings}")
         for relative in (
             "docs/writerside.cfg", "docs/cfg/buildprofiles.xml", "docs/v.list", "pom.xml", BOM_POM,
-            "build-config/docsite/link-hosts.txt",
+            "build-config/docsite/link-hosts.txt", VERSIONS_FILE,
         ):
             destination = miniature / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -2432,6 +2535,36 @@ def self_test() -> int:
         if {item.rule for item in profile_findings} != {"profile"}:
             raise AssertionError(f"profile fixture produced {profile_findings}")
         profile_path.write_bytes((root / "docs/cfg/buildprofiles.xml").read_bytes())
+        if profile_and_variable_findings(miniature, []):
+            raise AssertionError(f"the copied profile produced {profile_and_variable_findings(miniature, [])}")
+        profile_text = profile_path.read_text(encoding="utf-8")
+        switcher_start = profile_text.index("<versions-switcher>https://") + len("<versions-switcher>https://")
+        switcher_end = profile_text.index("/", switcher_start)
+        profile_path.write_text(
+            profile_text[:switcher_start] + "versions.example.org" + profile_text[switcher_end:], encoding="utf-8",
+        )
+        foreign_findings = profile_and_variable_findings(miniature, [])
+        if [(item.rule, "host of web-root" in item.message) for item in foreign_findings] != [("profile", True)]:
+            raise AssertionError(f"a version list on a foreign host produced {foreign_findings}")
+        profile_path.write_bytes((root / "docs/cfg/buildprofiles.xml").read_bytes())
+        # The JavaDoc footer follows the version list: an older version it does not link is a finding.
+        versions_path = miniature / VERSIONS_FILE
+        tracked_versions = versions_path.read_text(encoding="utf-8")
+        versions_path.write_text(json.dumps([
+            {"version": "0.0.9", "url": "/user/aether/xini/archive/0.0.9/", "isCurrent": False}, *json.loads(tracked_versions),
+        ]), encoding="utf-8")
+        footer_findings = profile_and_variable_findings(miniature, [])
+        if [(item.rule, "JavaDoc footer" in item.message) for item in footer_findings] != [("variables", True)]:
+            raise AssertionError(f"a version missing from the JavaDoc footer produced {footer_findings}")
+        versions_path.write_text(tracked_versions, encoding="utf-8")
+        # The instance version is not pinned: it follows the version variable, which follows the POM.
+        config_path = miniature / "docs/writerside.cfg"
+        config_text = config_path.read_text(encoding="utf-8")
+        config_path.write_text(re.sub(r'(<instance\b[^>]*\sversion=")[^"]+"', r'\g<1>9.9.9"', config_text), encoding="utf-8")
+        version_findings = profile_and_variable_findings(miniature, [])
+        if [(item.rule, item.message) for item in version_findings] != [("variables", "instance version must equal the version variable")]:
+            raise AssertionError(f"an instance version other than the version variable produced {version_findings}")
+        config_path.write_text(config_text, encoding="utf-8")
         variables_path = miniature / "docs/v.list"
         variables_root = ET.parse(variables_path).getroot()
         first_variable = variables_root.findall("var")[0]
@@ -2543,6 +2676,7 @@ def main(arguments: list[str]) -> int:
         findings: list[Finding] = []
         findings.extend(validate_tree_reachability(documents, root))
         findings.extend(profile_and_variable_findings(root, documents))
+        findings.extend(web_description_findings(documents))
         experimental_targets = experimental_api_targets(root)
         for document in selected:
             findings.extend(validate_document(document, documents, root, schema, experimental_targets))

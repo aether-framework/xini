@@ -1,0 +1,10 @@
+===
+defined-symbol
+:ok
+===
+#xini 1.1
+/// The port.
+#define PORT 80
+k = ${PORT}
+---
+k = int 80

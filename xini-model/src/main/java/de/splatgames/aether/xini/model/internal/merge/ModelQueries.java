@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.internal.merge;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.xini.model.internal.header.FileGrants;
 import de.splatgames.aether.xini.model.internal.modifier.LoadProtection;
+import de.splatgames.aether.xini.model.internal.entry.ScriptTypeNames;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -34,11 +35,12 @@ import org.jetbrains.annotations.NotNull;
 public final class ModelQueries {
 
     /**
-     * Quantity types one file can name: its own and the public ones of the uniquely named files it includes.
+     * Quantity types one file can name: its own, those of the other files of its module, and the public ones of the
+     * modules it includes.
      *
-     * <p>The provider demands {@link XiniModelQueries#QUANTITY_TYPES} for the file and for every uniquely named file
-     * of its visible set, and the source graph and the module table for the visible set. It never demands the script
-     * mode and reports nothing itself.
+     * <p>The provider demands {@link XiniModelQueries#QUANTITY_TYPES} for the file, for the files of its module and
+     * for the files of every module of its visible set, and the source graph and the module table. It never demands the
+     * script mode. It reports a type name that an earlier file of the file's module already declares.
      */
     @NotNull
     public static final QueryDef<FileKey, NameableQuantities> NAMEABLE_QUANTITIES =
@@ -67,6 +69,19 @@ public final class ModelQueries {
     @NotNull
     public static final QueryDef<FileKey, FileGrants> GRANTS =
             QueryDef.of("xini.model.grants", ModelProviders::grants);
+
+    /**
+     * Names of the types that the script blocks of one file declare, export and import.
+     *
+     * <p>The provider demands the document, the header and the active items, and never the script mode, because the
+     * names mean the same in every mode. It reports nothing. Only an annotation with a name that is no primitive type
+     * demands the query, so a file of plain data never does.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, ScriptTypeNames> SCRIPT_TYPE_NAMES =
+            QueryDef.of("xini.model.scriptTypeNames", ModelProviders::scriptTypeNames);
 
     /**
      * Prevents construction.

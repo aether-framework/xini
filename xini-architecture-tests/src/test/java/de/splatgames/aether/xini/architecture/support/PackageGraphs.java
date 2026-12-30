@@ -94,26 +94,27 @@ public final class PackageGraphs {
     private static List<PackageGraph> createGraphs() {
         final List<PackageGraph> graphs = new ArrayList<>();
         graphs.add(graph("xini-syntax", true,
-                List.of(".", "parse", "lex", "profile", "kind", "diagnostic", "view", "view.script", "internal"),
+                List.of(".", "parse", "lex", "profile", "kind", "diagnostic", "view", "view.script", "lifecycle",
+                        "internal"),
                 edges(
-                        edge(".", "parse", "lex", "profile", "kind", "diagnostic", "internal"),
-                        edge("parse", "lex", "kind", "profile", "diagnostic", "internal"),
+                        edge(".", "parse", "lex", "profile", "kind", "diagnostic", "lifecycle", "internal"),
+                        edge("parse", "lex", "kind", "profile", "diagnostic", "lifecycle", "internal"),
                         edge("lex", "kind", "profile", "diagnostic", "internal"),
                         edge("view.script", "view", "kind", "internal"),
-                        edge("view", "kind", "internal"),
+                        edge("view", "kind", "lifecycle", "internal"), edge("lifecycle", "internal"),
                         edge("profile", "internal"), edge("kind", "internal"), edge("diagnostic", "internal"))));
         graphs.add(graph("xini-model", true,
                 List.of(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
-                        "diagnostic"),
+                        "diagnostic", "library"),
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
-                                "diagnostic"),
-                        edge("load", "source", "header", "condition", "path"),
+                                "diagnostic", "library"),
+                        edge("load", "source", "header", "condition", "path", "library"),
                         edge("modifier", "value", "type", "path", "header"),
                         edge("value", "type", "path"), edge("header", "path"),
                         edge("condition", "diagnostic"), edge("type", "diagnostic"),
                         edge("path", "diagnostic"), edge("source", "diagnostic")),
-                "query", "document", "entry", "secret"));
+                "query", "document", "entry", "secret", "doc"));
         graphs.add(graph("xini-script", true,
                 List.of(".", "name", "type", "check", "hir", "audit", "diagnostic"),
                 edges(
@@ -150,9 +151,13 @@ public final class PackageGraphs {
                 edges(edge(".", "wire", "diagnostic", "internal"), edge("wire", "diagnostic"),
                         edge("internal", "wire", "diagnostic"))));
         graphs.add(graph("xini-cli", false, List.of(".", "diagnostic", "internal"), Map.of()));
-        graphs.add(graph("xini-lsp", true, List.of(".", "analysis", "diagnostic", "internal", "navigation"),
-                edges(edge(".", "analysis", "diagnostic", "internal", "navigation"), edge("analysis", "diagnostic"),
-                        edge("internal", "diagnostic"), edge("navigation", "analysis", "internal"))));
+        graphs.add(graph("xini-lsp", true,
+                List.of(".", "analysis", "completion", "diagnostic", "hint", "internal", "navigation", "rename"),
+                edges(edge(".", "analysis", "completion", "diagnostic", "hint", "internal", "navigation", "rename"),
+                        edge("completion", "analysis", "internal", "navigation"),
+                        edge("analysis", "diagnostic", "internal"), edge("internal", "diagnostic"),
+                        edge("navigation", "analysis", "internal"), edge("hint", "navigation"),
+                        edge("rename", "navigation"))));
         return List.copyOf(graphs);
     }
 

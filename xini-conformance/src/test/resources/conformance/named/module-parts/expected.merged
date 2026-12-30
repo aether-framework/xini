@@ -1,0 +1,5 @@
+open	true	mem:/input.xini:3:1	[]	1
+name	corner shop	mem:/shop/module.xini:5:1	[]	1
+stock.shelves	4	mem:/shop/stock/limits.xini:4:1	[]	1
+prices.most	20	mem:/shop/stock/limits.xini:6:1	[]	2
+prices.tea	3	mem:/shop/prices.xini:4:1	[]	1

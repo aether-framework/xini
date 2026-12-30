@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+script {
+    enum Mode {
+        Fast // the fast one
+    }
+}
+a: int = ${ let m = Mode::<|>Slow; 1 }

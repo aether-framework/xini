@@ -1,0 +1,6 @@
+#xini 1.1
+#include 'geo/module.xini'
+#scripts allow
+[t]
+p: geo::Point = ${ geo::origin() }
+x = ${ self.p.x }

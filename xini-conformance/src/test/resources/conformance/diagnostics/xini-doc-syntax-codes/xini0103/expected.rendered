@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0103]: this doc comment in script code documents nothing
+ --> input.xini:6:5
+  |
+6 |     /// Nothing follows that this could document.
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  | = help: `///` documents an item, a method, a field or a variant
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0103`

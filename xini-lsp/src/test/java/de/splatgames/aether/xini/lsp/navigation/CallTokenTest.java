@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
@@ -99,8 +100,8 @@ final class CallTokenTest {
             final List<HighlightToken> tokens = highlights(fixture);
             final String text = HARBOR;
             assertThat(on(tokens, text, "departures.push", 0)).isEqualTo("variable");
-            assertThat(on(tokens, text, "push", 0)).isEqualTo("method");
-            assertThat(on(tokens, text, "len()", 0)).isEqualTo("method");
+            assertThat(on(tokens, text, "push", 0)).isEqualTo("method+defaultLibrary");
+            assertThat(on(tokens, text, "len()", 0)).isEqualTo("method+defaultLibrary");
             assertThat(on(tokens, text, "departures.len", 0)).isEqualTo("variable");
             assertThat(on(tokens, text, "ferry_departures(match_length);", 0)).isEqualTo("function");
             assertThat(on(tokens, text, "use", 0)).isEqualTo("keyword");
@@ -111,6 +112,29 @@ final class CallTokenTest {
             assertThat(on(tokens, text, "units::Ticks =", 0)).isEqualTo("module");
             assertThat(on(tokens, text, "Ticks =", 0)).isEqualTo("type");
             assertThat(on(tokens, text, "_ =>", 0)).isEqualTo("wildcard");
+        }
+    }
+
+    /**
+     * Verifies the tokens of paths into the library, of imports from it and of a function that hides one of it.
+     */
+    @Test
+    @DisplayName("paths into the library and names that hide one of its functions carry their own tokens")
+    void libraryPaths() {
+        final String text = "#xini 1.1\n#scripts allow\nscript {\n use xini.prelude::max as larger;\n"
+                + " fn clamp(n: int) -> int = n;\n fn f() -> int = larger(clamp(1), xini.prelude::min(2, 3));\n"
+                + " fn g() -> xini.prelude::u16 = xini.prelude::u16::MAX;\n}\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "xini.prelude::max", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "prelude::max", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "max as", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "larger(", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "clamp(1", 0)).isEqualTo("function");
+            assertThat(on(tokens, text, "prelude::min", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "min(2", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "u16 =", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "u16::MAX", 0)).isEqualTo("type+defaultLibrary");
         }
     }
 
@@ -215,19 +239,80 @@ final class CallTokenTest {
     }
 
     /**
+     * Verifies the tokens of a path into the library and of an own function with the name of a library function.
+     */
+    @Test
+    @DisplayName("a path into the library is a module and a built-in name, an own function of that name is not")
+    void libraryPathBesideOwnName() {
+        final String text = "#xini 1.1\n#scripts allow\nscript { fn clamp(v: int) -> int = v; }\n"
+                + "a = ${ xini.prelude::clamp(5, 1, 3) }\nb = ${ clamp(5) }\nc = ${ xini.prelude::u16::MAX }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "xini.prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "clamp(5, 1", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "clamp(5) ", 0)).isEqualTo("function");
+            assertThat(on(tokens, text, "u16", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "MAX", 0)).isEqualTo("variable+readonly+defaultLibrary");
+        }
+    }
+
+    /**
+     * Verifies the tokens of the names that the standard library declares, one for each kind of name.
+     */
+    @Test
+    @DisplayName("a built-in function, method, constant and constructor carry the mark of the standard library")
+    void builtInNames() {
+        final String text = "#xini 1\n#scripts allow\nscript { extern clock; }\na = ${ max(1, 2) }\n"
+                + "b = ${ \"ab\".len() }\nc = ${ int::MAX }\nd: int? = ${ Some(1) }\ne: int? = ${ None }\n"
+                + "f = ${ match [1].first() { Some(v) => v, None => 0 } }\ng = ${ clock::now() }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "max", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "len", 0)).isEqualTo("method+defaultLibrary");
+            assertThat(on(tokens, text, "int::", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "MAX", 0)).isEqualTo("variable+readonly+defaultLibrary");
+            assertThat(on(tokens, text, "Some", 0)).isEqualTo("enumMember+defaultLibrary");
+            assertThat(on(tokens, text, "None", 0)).isEqualTo("enumMember+defaultLibrary");
+            assertThat(on(tokens, text, "Some", 1)).isEqualTo("enumMember+defaultLibrary");
+            assertThat(on(tokens, text, "None", 1)).isEqualTo("enumMember+defaultLibrary");
+            assertThat(on(tokens, text, "now", 0)).isEqualTo("function+defaultLibrary");
+        }
+    }
+
+    /**
+     * Verifies that names which the file declares itself carry no mark of the standard library.
+     */
+    @Test
+    @DisplayName("an own function and an own variant named like a built-in carry no library mark")
+    void ownNamesLikeBuiltIns() {
+        final String text = "#xini 1\n#scripts allow\nscript { enum Mine { Some(int), Other } "
+                + "fn max(a: int, b: int) -> int = a; fn f() -> Mine? { Mine::Some(max(1, 2)) } }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "max", 1)).isEqualTo("function");
+            assertThat(on(tokens, text, "Some", 1)).isEqualTo("enumMember");
+        }
+    }
+
+    /**
      * Verifies that no call, module or wildcard token lies in an inactive branch.
      */
     @Test
     @DisplayName("no call, module or wildcard token lies in an inactive branch")
     void noTokenInInactiveBranch() {
         final String text = "#xini 1\n#scripts allow\n#if false\nscript { fn g(v: List<int>) -> int "
-                + "{ match v.len() { 0 => g(v), _ => 1 } } }\n#endif\nc = 1\n";
+                + "{ match v.len() { 0 => g(v), _ => max(1, int::MAX) } } }\np: u16 = 1\n#endif\nc = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final int from = text.indexOf("#if false");
             final int to = text.indexOf("#endif");
             assertThat(highlights(fixture)).filteredOn(token -> token.start() > from && token.start() < to
                     && List.of("method", "function", "module", "wildcard").contains(token.kind().name()))
                     .as("call tokens in the inactive branch").isEmpty();
+            for (final String name : List.of("len", "max", "MAX", "u16")) {
+                assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), text.indexOf(name)),
+                        Cancellation.none())).as(name).isNull();
+            }
         }
     }
 

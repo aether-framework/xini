@@ -1,0 +1,7 @@
+#xini 1
+#module m
+#scripts allow
+script { fn clamp(a: int) -> int = a; }
+[u]
+b = ${ max(1, 2) }
+c = ${ xini.prelude::max(1, 2) }

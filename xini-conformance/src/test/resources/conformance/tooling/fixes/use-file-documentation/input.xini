@@ -1,0 +1,7 @@
+#xini 1.1
+#scripts allow
+#include 'lib.xini'
+//! About this file.
+//! More.
+
+a = ${ helper(2) }

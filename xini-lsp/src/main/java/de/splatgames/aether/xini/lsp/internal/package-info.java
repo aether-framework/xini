@@ -15,10 +15,11 @@
  */
 
 /**
- * Implements syntax parsing, highlighting, folding and document outlines for the XINI language server.
+ * Implements syntax parsing, highlighting, folding, document outlines and access to the library
+ * texts for the XINI language server.
  *
  * <p>Types are public only so the neighboring registration package can compose them. They are implementation details of
- * the experimental language-server API.
+ * the language server.
  *
  * @author Erik Pförtner
  * @since 0.1.0

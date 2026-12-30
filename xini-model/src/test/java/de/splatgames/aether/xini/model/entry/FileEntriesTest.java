@@ -56,6 +56,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("section lists participate in file-entry equality and constructor validation")
+    @SuppressWarnings("removal")
     void sectionListsAreStructuralAndValidated() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "[a]\nk = 1\n");
         final FileEntries read = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -122,6 +123,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("inactive ordinals and conditional bits are validated independently")
+    @SuppressWarnings("removal")
     void activityMetadataIsValidated() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", """
                 #xini 1
@@ -158,7 +160,41 @@ class FileEntriesTest {
     }
 
     @Test
+    @DisplayName("the definitions of one key share its path and equal annotations")
+    void equalPathsAndAnnotationsAreKeptOnce() {
+        final ModelLoads.Load load = ModelLoads.load("app.xini",
+                "#xini 1\n[server]\nport: List<int> = [1]\nport: List<int> = [2]\nhosts: List<int> = [3]\n");
+        final List<Declaration> declarations = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                new FileKey(load.key(), load.key().root())).declarations();
+
+        assertThat(declarations).extracting(Declaration::path).containsExactly(XiniPath.of("server", "port"),
+                XiniPath.of("server", "port"), XiniPath.of("server", "hosts"));
+        assertThat(declarations.get(1).path()).isSameAs(declarations.get(0).path());
+        assertThat(declarations.get(1).typeRef()).isNotNull().isSameAs(declarations.get(0).typeRef());
+        assertThat(declarations.get(2).typeRef()).isSameAs(declarations.get(0).typeRef());
+        assertThat(declarations.get(1).typeSpan()).isNotEqualTo(declarations.get(0).typeSpan());
+    }
+
+    @Test
+    @DisplayName("a declaration behind a withheld value is found by its ordinal")
+    void declarationsBehindAGapAreFound() {
+        final ModelLoads.Load load = ModelLoads.load("app.xini",
+                "#xini 1\n#define PORT 8080\nwaves = [20t]\n#if true\nport = ${PORT}\n#endif\nlast = 1\n");
+        final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                new FileKey(load.key(), load.key().root()));
+        final Declaration port = entries.declarations().getFirst();
+        final Declaration last = entries.declarations().getLast();
+
+        assertThat(entries.declarations()).extracting(Declaration::ordinal).containsExactly(1, 2);
+        assertThat(entries.symbolReference(port)).isNotNull();
+        assertThat(entries.symbolReference(last)).isNull();
+        assertThat(entries.isConditional(port)).isTrue();
+        assertThat(entries.isConditional(last)).isFalse();
+    }
+
+    @Test
     @DisplayName("symbol references are looked up only for declarations belonging to the result")
+    @SuppressWarnings("removal")
     void symbolReferenceLookup() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\n#define PORT 8080\nport = ${PORT}\n");
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -184,6 +220,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("symbol-reference classification participates in structural equality")
+    @SuppressWarnings("removal")
     void equalityIncludesSymbolReferences() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\n#define PORT 8080\nport = ${PORT}\n");
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -199,8 +236,9 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("deferred unit elements are retained without becoming file declarations")
+    @SuppressWarnings("removal")
     void deferredUnitElementsAreIndexed() {
-        final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\nplain = [1]\nwaves = [20t]\n");
+        final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\nplain = [1]\nwaves = [20t]\nlast = 1\n");
         final FileKey file = new FileKey(load.key(), load.key().root());
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file);
         final Declaration plain = entries.declarations().getFirst();
@@ -210,7 +248,7 @@ class FileEntriesTest {
                 FileEntries.WalkTermination.COMPLETE, entries.maskedRanges(), entries.maskedRangesComplete(),
                 Map.of(), List.of());
 
-        assertThat(entries.declarations()).containsExactly(plain);
+        assertThat(entries.declarations()).containsExactly(plain, entries.declarations().getLast());
         assertThat(entries.find(XiniPath.of("waves"))).isEmpty();
         assertThat(entries.chainFind(XiniPath.of("waves"))).isEmpty();
         assertThat(entries.deferredFind(XiniPath.of("waves"))).containsExactly(deferred);
@@ -221,8 +259,11 @@ class FileEntriesTest {
         });
         assertThat(entries.findWithheld(XiniPath.of("plain"))).isEmpty();
         assertThat(entries.find(XiniPath.of("waves"))).isEmpty();
-        assertThat(entries.paths()).containsExactly(XiniPath.of("plain"));
-        assertThat(entries.chainPaths()).containsExactly(XiniPath.of("plain"), XiniPath.of("waves"));
+        assertThat(entries.writtenKeys()).extracting(Declaration::path)
+                .containsExactly(XiniPath.of("plain"), XiniPath.of("waves"), XiniPath.of("last"));
+        assertThat(entries.paths()).containsExactly(XiniPath.of("plain"), XiniPath.of("last"));
+        assertThat(entries.chainPaths()).containsExactly(XiniPath.of("plain"), XiniPath.of("waves"),
+                XiniPath.of("last"));
         assertThat(load.evaluator().accumulated(
                 XiniModelQueries.FILE_ENTRIES, file, Accumulator.DIAGNOSTICS)).isEmpty();
         assertThat(withoutDeferred).isNotEqualTo(entries);

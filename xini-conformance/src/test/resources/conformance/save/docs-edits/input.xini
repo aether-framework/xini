@@ -1,0 +1,11 @@
+#xini 1.1
+//! The shop.
+/// The port.
+port = 1
+; note
+/// The name.
+name = a
+/// The server.
+[server]
+/// The host.
+host = b

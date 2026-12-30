@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script {
+    fn f() -> int = 1;
+}
+a = ${ helper(2) }

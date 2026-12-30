@@ -181,3 +181,73 @@ range-on-string-only-literals
 v = ${ match 5 { "a" => 1, _ => 0 } }
 ---
 error XINI2405 4:18
+===
+value-without-catch-all
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 } }
+---
+warning XINI2409 4:14
+===
+value-with-catch-all
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, Some(_) => 12, None => 0 } }
+---
+===
+value-catch-all-silenced
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    @allow("missing-catch-all")
+    fn kind(v: Value?) -> int = match v { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 };
+}
+[a]
+v = ${ kind(self.get("x")) }
+---
+===
+value-missing-variant
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, None => 0 } }
+---
+error XINI2401 4:14
+===
+value-let-and-for-every-alternative
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn first(v: Value) -> int { let Value::Bool(_) | Value::Int(_) | Value::UInt(_) | Value::Float(_) | Value::Char(_) | Value::Text(_) | Value::Duration(_) | Value::Size(_) | Value::List(_) | Value::Map(_) | Value::Other(_) = v; 1 }
+    fn each(v: Value) -> int { for Value::Bool(_) | Value::Int(_) | Value::UInt(_) | Value::Float(_) | Value::Char(_) | Value::Text(_) | Value::Duration(_) | Value::Size(_) | Value::List(_) | Value::Map(_) | Value::Other(_) in [v] { } 1 }
+}
+[a]
+x = 1
+l = ${ first(self.get("x").unwrap()) }
+f = ${ each(self.get("x").unwrap()) }
+---
+warning XINI2409 4:37
+warning XINI2409 5:36
+===
+value-allow-not-in-interpolation
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ @allow("missing-catch-all") match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 } }
+---
+error XINI2115 4:8
+error XINI2100 4:36

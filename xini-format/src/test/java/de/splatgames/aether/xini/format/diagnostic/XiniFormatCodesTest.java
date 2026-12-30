@@ -42,7 +42,7 @@ final class XiniFormatCodesTest {
     void matchesLockFile() {
         CodeSpaceVerifier.assertValid(XiniFormatCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniFormatCodes.codes"),
-                new CodeRange(7000, 7007, "formatter"));
+                new CodeRange(7000, 7008, "formatter"));
     }
 
     @Test
@@ -51,10 +51,10 @@ final class XiniFormatCodesTest {
         assertAll(
                 () -> assertThat(XiniFormatCodes.values()).extracting(XiniFormatCodes::id).containsExactly(
                         "XINI7000", "XINI7001", "XINI7002", "XINI7003", "XINI7004", "XINI7005", "XINI7006",
-                        "XINI7007"),
+                        "XINI7007", "XINI7008"),
                 () -> assertThat(XiniFormatCodes.values()).extracting(XiniFormatCodes::defaultSeverity).containsExactly(
                         Severity.INFO, Severity.BUG, Severity.BUG, Severity.BUG, Severity.BUG, Severity.WARNING,
-                        Severity.INFO, Severity.BUG),
+                        Severity.INFO, Severity.BUG, Severity.INFO),
                 () -> assertThat(XiniFormatCodes.values()).allSatisfy(code -> {
                     assertThat(code.space()).isSameAs(XiniCodeSpace.SPACE);
                     assertThat(code.lint()).isNull();
@@ -83,7 +83,9 @@ final class XiniFormatCodesTest {
                 () -> assertThat(XiniFormatCodes.INI_LEVEL_KEPT.message().toPlainString())
                         .isEqualTo("the file is at INI level and was left unchanged"),
                 () -> assertThat(XiniFormatCodes.DIAGNOSTICS_CHANGED.message().toPlainString())
-                        .isEqualTo("the formatter would change what the parser reports; the file was left unchanged"));
+                        .isEqualTo("the formatter would change what the parser reports; the file was left unchanged"),
+                () -> assertThat(XiniFormatCodes.DECLARATION_KEPT.message().toPlainString())
+                        .isEqualTo("formatting kept a declaration without a safe layout unchanged"));
     }
 
     @Test

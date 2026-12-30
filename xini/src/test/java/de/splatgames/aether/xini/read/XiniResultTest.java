@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.read;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
@@ -88,7 +89,7 @@ class XiniResultTest {
                 [s]
                 value = visible
                 extra = 1
-                """).section("s").tryBind(ExampleRecord.class);
+                """).section("s").tryBind(ExampleRecord.class, BindOptions.defaults().warnUnknownKeys());
         assertAll(
                 () -> assertThat(result.hasErrors()).isFalse(),
                 () -> assertThat(result.valueOrThrow()).isEqualTo(new ExampleRecord("visible")),

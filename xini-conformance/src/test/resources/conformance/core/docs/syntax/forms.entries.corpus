@@ -1,0 +1,78 @@
+===
+bare-markers
+:ok
+===
+#xini 1.1
+//!
+///
+k = 1
+---
+k = int 1
+===
+no-blank-after-the-marker
+:ok
+===
+#xini 1.1
+//!f
+///d
+k = 1
+---
+k = int 1
+===
+indented
+:ok
+===
+#xini 1.1
+  //! f
+	/// d
+  k = 1
+---
+k = int 1
+===
+text-like-code
+:ok
+===
+#xini 1.1
+//! #include "x.ini"
+/// k = 2
+/// [s]
+k = 1
+---
+k = int 1
+===
+only-a-file-doc
+:ok
+===
+#xini 1.1
+//! f
+---
+===
+value-on-the-line-of-the-key
+:ok
+===
+#xini 1.1
+k = /// d
+---
+k = string /// d
+===
+quoted-text-that-looks-like-a-doc
+:ok
+===
+#xini 1.1
+k = [
+"///host",
+'//!x'
+]
+---
+k = List<string> [\u{000A}"///host",\u{000A}'//!x'\u{000A}]
+===
+text-block
+:ok
+===
+#xini 1.1
+k = """
+  /// d
+  //! f
+  """
+---
+k = string /// d\u{000A}//! f\u{000A}

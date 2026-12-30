@@ -43,6 +43,7 @@ class DeclaredTypeTest {
      * Factories expose exactly the fields permitted by their status.
      */
     @Test
+    @SuppressWarnings("removal")
     void factoriesPreserveStatusInvariants() {
         final XiniPath path = XiniPath.of("port");
         final Declaration site = declaration("port: int = 1\n");
@@ -67,6 +68,7 @@ class DeclaredTypeTest {
      * Equality includes state while display remains bounded.
      */
     @Test
+    @SuppressWarnings("removal")
     void equalityAndDisplayAreStructuralAndBounded() {
         final XiniPath path = XiniPath.of("port");
         final Declaration site = declaration("port: int = 1\n");
@@ -83,6 +85,7 @@ class DeclaredTypeTest {
      * Path identity contributes enough entropy for large same-type declared results.
      */
     @Test
+    @SuppressWarnings("removal")
     void hashesSameTypeAcrossPaths() {
         final StringBuilder source = new StringBuilder();
         for (int index = 0; index < 1_000; index++) {
@@ -104,6 +107,7 @@ class DeclaredTypeTest {
      * Dissenting annotations retain their public order and offer constant-time membership.
      */
     @Test
+    @SuppressWarnings("removal")
     void indexesDissentingOccurrences() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "k: int = 1\nk: long = 2\nk: long = 3\n");
         final List<Declaration> declarations = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -122,6 +126,7 @@ class DeclaredTypeTest {
      * A declaring site must belong to the queried path.
      */
     @Test
+    @SuppressWarnings("removal")
     void rejectsForeignSite() {
         final Declaration site = declaration("port: int = 1\n");
         assertThatThrownBy(() -> DeclaredType.declared(

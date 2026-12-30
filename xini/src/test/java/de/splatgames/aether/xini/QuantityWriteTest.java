@@ -135,9 +135,10 @@ class QuantityWriteTest {
 
     @ParameterizedTest
     @CsvSource({
-            "60t, 80, 80t", "10minute, 13200, 11minute", "10minute, 1210, 1210t", "1minute30sec, 2000, 100sec",
-            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t"})
-    @DisplayName("a changed quantity keeps its unit when whole in it, else takes the largest exact unit")
+            "60t, 80, 80t", "10minute, 13200, 11minute", "10minute, 1210, 1210t", "1minute30sec, 2000, 1minute40sec",
+            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t",
+            "2.5sec, 1201, 60.05sec", "10minute, 1800, 1.5minute", "2sec, 1, 1t"})
+    @DisplayName("a changed quantity keeps its units, with a short fraction if needed, else the largest exact unit")
     void aChangedQuantityPicksItsUnit(@NotNull final String literal, final long count,
                                       @NotNull final String written) {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS + "delay: Ticks = " + literal
@@ -152,6 +153,23 @@ class QuantityWriteTest {
                         + "\nrecord: Ticks = " + written + "\n"),
                 () -> assertThat(reloaded.getQuantity("delay").count()).isEqualTo(count),
                 () -> assertThat(reloaded.get("record", Ticks.class)).isEqualTo(new Ticks(count)));
+    }
+
+    @Test
+    @DisplayName("a new key of a type that a part of a module exports is written so that the file loads again")
+    void aTypeOfAPartIsWrittenWithItsModule() {
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of(
+                "app.xini", "#xini 1\n#include 'shop/module.xini'\n",
+                "shop/module.xini", "#xini 1\n#module shop\n#include 'money.xini'\n",
+                "shop/money.xini", "#xini 1\n#module shop\npub unit Money { cent = 1, eur = 100cent }\n"));
+        final XiniConfig config = Xini.load(XiniSource.memory(files, "app.xini"));
+        config.set("price", XiniQuantity.of(config.snapshot().findQuantityType("shop", "Money"), 300L));
+        config.save();
+        final XiniConfig reloaded = Xini.load(XiniSource.memory(files, "app.xini"));
+        assertAll(
+                () -> assertThat(files.text("app.xini"))
+                        .isEqualTo("#xini 1\n#include 'shop/module.xini'\nprice: shop::Money = 3eur\n"),
+                () -> assertThat(reloaded.getQuantity("price").count()).isEqualTo(300L));
     }
 
     @Test
@@ -222,7 +240,7 @@ class QuantityWriteTest {
     }
 
     @Test
-    @DisplayName("a list element keeps its own unit when the new count is whole in it, like a single literal")
+    @DisplayName("a list element keeps its own unit like a single literal")
     void aListElementKeepsItsUnit() {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS
                 + "lm: List<Ticks> = [5t]\nmixed: List<Ticks> = [3sec, 2sec, 1t]\n"));

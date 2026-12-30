@@ -43,6 +43,7 @@ class TypeTableTest {
 
     @Test
     @DisplayName("members and plain-enum checks use nominal declaration identity")
+    @SuppressWarnings("removal")
     void resolvesMembersByNominalIdentity() {
         final XiniSymbol.Item struct = item("Endpoint", ItemKind.STRUCT, FILE);
         final XiniSymbol.Item sameName = item("Endpoint", ItemKind.STRUCT, ResourceId.parse("mem:/other.xini"));
@@ -62,6 +63,7 @@ class TypeTableTest {
 
     @Test
     @DisplayName("method lookup normalizes names and unknown declarations return poison")
+    @SuppressWarnings("removal")
     void findsMethodsAndPoisonsUnknownDeclarations() {
         final XiniSymbol.Item struct = item("Endpoint", ItemKind.STRUCT, FILE);
         final FunctionSignature signature = FunctionSignature.of("café", List.of(), CheckType.UNIT);

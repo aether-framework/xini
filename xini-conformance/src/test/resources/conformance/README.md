@@ -9,8 +9,8 @@ each input with all three; see [Loader profiles](#loader-profiles).
 ## Groups
 
 The top-level groups, in runner order, are `ini-1`, `profile-windows`, `profile-configparser`, `profile-matrix`,
-`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `security`,
-`limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
+`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `prelude`,
+`security`, `limits`, `diagnostics`, `save`, `export`, `tooling`, and `lifecycle`. A populated group always has a runner.
 
 The `ini-1/ok` axes are `comments`, `delimiter`, `quoting`, `global-keys`, `duplicate-keys`, `empty-sections`,
 `section-names`, `byte-order-mark`, `line-endings`, `end-of-file-character`, `empty-values`, `blank-characters`,
@@ -150,8 +150,9 @@ difference is reported too. Diagnostics are XINI's own and are not compared.
 - `access` is an optional non-empty array of at most 64 typed reads for `diagnostics/` cases, each `{"get": "<kind>",
   "path": "<dotted path>"}` with the typed getter `bool`, `double`, `duration`, `int`, `list`, `long`, `size`,
   `string` or `enum` (as `TimeUnit`), `lenient-int` for the lenient view, `function` to look up a function, `call` to
-  call it without arguments, `snapshot-call` to call it on a snapshot, or `script-text` for a computed key's source. A
-  `host` with grants loads through a script policy whose granted host functions fail when called.
+  call it without arguments, `snapshot-call` to call it on a snapshot, `changed-call` to take a handle, reload the
+  configuration with the root replaced by the case's `changed.xini` and call the handle without arguments, or
+  `script-text` for a computed key's source. A `host` with grants loads through a script policy whose granted host functions fail when called.
 - `cli` is an optional non-empty array of at most 64 command-line arguments for `diagnostics/` cases.
 
 Available snapshot kinds depend on the runner. Reference-profile byte cases use `model` and `diagnostics` for ok cases
@@ -165,7 +166,9 @@ position; a diagnostic without a source position uses `-`. Graph cases may also 
 `merged`, `values`, or
 `rendered`. A `level` snapshot lists each graph document's detected level, selection reason, marker classification and
 marker version when available. A `modes` snapshot lists the request, host grant and effective script mode of every XINI
-document and marks explicit requests. Their `values` snapshot uses the core value-listing line format without diagnostic
+document and marks explicit requests. A `modules` snapshot lists every file with its module name or as `unnamed`, then
+`files <name> <file>...` for each module of several files with its `module.xini` first, then the conflicts with the file
+that stands for the name before the reported one. Their `values` snapshot uses the core value-listing line format without diagnostic
 lines.
 
 Language-level cases under `level/` use directory-form `level` and `diagnostics` snapshots, optionally followed by
@@ -259,6 +262,16 @@ loops with `break` values, `continue`, closures that capture by copy, and interp
 with the rejection of the others. `script/match` covers each pattern form, arm order and guards, the exhaustiveness
 rows with and without a catch-all, unreachable arms, and in its directory case the witnesses that `XINI2401` names.
 
+`script/any` covers `to_string()` and `type_name()`, which every value has in files of version 1.1: the structural text
+of each kind of value, an own method that wins, the name of a type with its module, the receivers whose type is open,
+what a call charges with the limits at and one below the cost, a `secret` result, and the help in a file of version 1.0,
+also when files of both versions include each other.
+
+The `prelude/` directory holds the same kinds of corpora as `script/`. `prelude/names` covers the names that a file
+shares with the library in files of version 1.1: own functions, constants and imports that win over the library, the
+path `xini.prelude::name`, the constructors in expressions and patterns, a name that is declared and imported, the
+warning for a hidden check function, the same texts in a file of version 1.0, and files of both versions in one load.
+
 `script/traps` covers each runtime trap with its code and key chain, `?` in its contexts, that no construct swallows a
 trap, and the masking of a trap in a `secret` body. `script/evaluation` covers laziness, memo hits, which outcomes are
 kept, and invalidation through static, dynamic and membership reads after a file is replaced. `script/budgets` covers
@@ -300,11 +313,15 @@ values and section declarations; `values` lists each value's kind, adaptability,
 strict and lenient outcomes for the fixed built-in type set, followed by every quantity type `Q` the file declares,
 `List<Q>` and `Map<string, Q>`; `diagnostics` lists only sorted severity, code and one-based
 line and code-point column; `ini` records the INI-1 mapping and diagnostics for reserved-syntax comparisons. Every XINI
-corpus input starts with `#xini 1`, while an `ini` input has no marker on line one. Every corpus case explicitly carries
+corpus input starts with the line `#xini 1` or with a minor version such as `#xini 1.1`, while an `ini` input has no
+marker on line one. A case is parsed with the forms of the version its marker names. Every corpus case explicitly carries
 `:ok` or `:error`; ordinary error cases use `diagnostics` so unspecified recovery values do not become expectations.
 Secret values are always masked and never appear in a snapshot. The `core/modifiers/files/` and
 `core/quantity/modes-and-files/` groups are directory-only and use graph-backed loading because their cases combine
 several files or set a script ceiling; all other core directory cases keep the core subject.
+`core/docs/` holds the documentation comments of version 1.1: what `///` and `//!` lines are, what they document, where
+they are errors, and that version 1.0 does not read them. Its subgroup `core/docs/includes/` is directory-only and uses
+graph-backed loading, because its cases mix files of two versions.
 `core/quantity/roundtrip/` is directory-only as well and uses the save runner described under [Save](#save): its cases
 set quantities by count and pin the saved bytes, or save unedited quantity literals and pin that nothing changed.
 
@@ -392,14 +409,18 @@ yet kept.
 ## Export
 
 Cases below `export/<case>/` export the loaded case with the manifest `export` options: kind `json` as JSON, kind
-`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Every case also requires that
+`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Kind `tree` writes one line
+`<key> = <value>` per top-level entry of `toTree` under the manifest's `computed` option, `evaluate` when it is absent;
+kind `values` writes one line `<key> = <value>` per listed key with the display text of its value, or
+`<key> refused <code>` when reading it fails. Every case also requires that, unless `computed` is `source`,
 the JSON parses, and that the flattened text written with the case's own export options, secrets revealed and computed
 keys omitted loads to the same paths, types, values and kept modifiers. A case holding the secret marker must show no window of it in either format
 under `redact` and `omit`, and must show it under `reveal`. Unless `computed` is `omit` or `source`, the flattened text
 with computed keys evaluated must also reload every computed key that is not secret as the value it evaluates to. An
 export case may name a `host`, and only its `ceiling`, which the load grants to every file.
 
-The directory-form files `expected.json` and `expected.flat` are snapshot kinds of export cases; the rule that a kind is
+The directory-form files `expected.json`, `expected.flat`, `expected.tree` and `expected.values` are snapshot kinds
+of export cases; the rule that a kind is
 never `json` concerns golden directories only.
 
 ## Migrate
@@ -427,7 +448,27 @@ kind `inactive` prints `[<set>]` and then one line `L:C-L:C` per inactive-branch
 UTF-16 columns and an exclusive end. `tooling/outline/<case>/` has kind `folding`, one line `L-L <kind>` per folding
 range from its first to its last line, sorted by start and then by end descending, and kind `outline`, one line
 `<name> <SymbolKind> L:C-L:C` per symbol in tree order, two blanks per depth, followed by ` inactive` for a symbol
-the editor marks inactive. Both take the first symbol set of the manifest, or none. No snapshot prints the text of a
+the editor marks inactive. Both take the first symbol set of the manifest, or none. `tooling/hover-sites/<case>/` has kind
+`hover`, one line `L:C-L:C <text>` per range that answers with a hover, ` | ` for a line break of the text, and
+`tooling/definition-sites/<case>/` has kind `definition`, one line `L:C-L:C -> <file> L:C-L:C` per run of neighbouring
+caret positions with the same targets, both ends of the run inclusive. Both use the symbols as the outline does.
+`tooling/completion/<case>/` has kind `completion`: the root holds the mark `<|>` where the caret stands, and the
+expectation one line `<label>`, tab, `<kind>` per offered item in the order an editor lists them, with a further tab and
+the detail where the item has one.
+`tooling/quick-fix/<case>/` has kind `actions`: the root holds the mark `<|>`, and the expectation one line `<title>`,
+tab, `<kind>` per action offered there, with a further tab and `preferred` for a preferred one, then the action that
+applies every certain change of the file. Below each action stands `  L:C-L:C "<new text>"` per edit, a line break as
+`\n`. An empty expectation means that nothing is offered.
+`tooling/overrides/<case>/` runs the language server with the case directory as its workspace. Kind `overrides` prints
+`[<file>]` for each file of the case, ` not complete` behind it when a bound cut the answer, then `<key> L:C-L:C` per key
+that overrides another occurrence or is overridden, with one line `  overrides <file> L:C-L:C` or
+`  overridden by <file> L:C-L:C` per occurrence, the nearest first. A file below `unsaved/` is the text the editor holds
+for the file of the same name; every other file is open only while the server is asked about it.
+`tooling/rename/<case>/` runs the language server in the same way with only the root open. The root holds the mark
+`<|name>` at the caret, which gives the new name. Kind `rename` prints `[<file>]` per changed file and
+`  L:C-L:C "<new text>"` per change, or `refused: ` and the message with the place in the way.
+`tooling/inlay/<case>/` has kind `inlay`: one line `L:C <kind> "<label>"` per hint that the editor shows in the root
+while its settings are unchanged, `parameter` or `type`. An empty expectation means that nothing is shown. No snapshot prints the text of a
 range, and a text expectation may hold neither a `secret` value of the input nor a window of the secret marker. A
 condition never reads a platform built-in (`os.`, `java.`, `file.`): the editor takes those from the machine.
 
@@ -438,6 +479,13 @@ tokens of input and output are equal apart from the formatter's own rewrites: in
 `N.0`, modifier order, a trailing comma of a unit list and a marker added on request. A case named `reserved-*` keeps
 every `#feature`, `#preview` and `#unsafe` line byte for byte. The `*.formatted.corpus` files map one input to its
 formatted text under the default options and run the same checks.
+
+`tooling/fixes/<case>/` holds the mistake in `input.xini`, with the files it includes beside it. Each diagnostic may
+carry changes that repair it: kind `fixes` lists them by position as `code certain|likely title`, `expected/<file>` is a
+file after the first change of every diagnostic, and kind `values` lists the keys of the repaired files with their
+values, scripts included. `certain` is a change that a tool may apply without a question; a similar name never is. Every
+change is also applied on its own and has to remove its mistake, add none and keep the value of every other key. The
+runner repeats each case with CRLF line ends, with a byte order mark and inside an included file.
 
 The runner lists a known defect by `<subgroup>/<case>/<kind>`: its expectation states the rule, and it passes only
 while the implementation still deviates from it. Formatting every UTF-8 input of the whole corpus must keep the

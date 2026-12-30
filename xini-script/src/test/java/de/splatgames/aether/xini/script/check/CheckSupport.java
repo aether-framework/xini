@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
@@ -88,11 +89,12 @@ final class CheckSupport {
      * @param column the one-based column
      * @param message the plain message
      * @param helps the plain texts of the help notes
+     * @param suggestions the offered changes
      * @author Erik Pförtner
      * @since 0.1.0
      */
     record Reported(@NotNull String code, @NotNull String severity, int line, int column, @NotNull String message,
-                    @NotNull List<String> helps) {
+                    @NotNull List<String> helps, @NotNull List<Suggestion> suggestions) {
     }
 
     /**
@@ -312,7 +314,7 @@ final class CheckSupport {
 
     /**
      * Counts the levels of a tree the way the stored invariant does: statements and conditional branches count as
-     * levels as well.
+     * levels as well, and a chain of binary operations counts as one.
      *
      * @param root the root expression
      * @return the number of nodes on the longest path, counting the root as one
@@ -328,8 +330,11 @@ final class CheckSupport {
             final int level = levels.pop();
             best = Math.max(best, level);
             for (final Object child : parts(current)) {
+                // a chain of operations along the left side is one level, as the checker counts it
+                final boolean link = current instanceof final HirExpr.Binary binary && child == binary.left()
+                        && child instanceof HirExpr.Binary;
                 nodes.push(child);
-                levels.push(level + 1);
+                levels.push(link ? level : level + 1);
             }
         }
         return best;
@@ -693,12 +698,30 @@ final class CheckSupport {
         final CheckEnvironment environment = CheckEnvironments.of(file,
                 load.evaluator().get(XiniScriptQueries.SCOPES, load.key()),
                 load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), symbols,
-                load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget)
-                .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey));
+                load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget,
+                () -> load.evaluator().get(XiniScriptQueries.USE_SITE, fileKey))
+                .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey))
+                .withMinor(load.evaluator().get(XiniModelQueries.HEADER, fileKey).versionMinor())
+                .withAllowances(items::isAllowed);
         return new Prepared(source, declaration.symbol(), view, diagnostics, environment,
                 load.evaluator().accumulated(XiniScriptQueries.SCRIPT_SYNTAX, fileKey, Accumulator.DIAGNOSTICS)
                         .stream().filter(item -> item.severity() == Severity.ERROR)
                         .map(item -> Objects.requireNonNull(item.code(), "code").id()).toList());
+    }
+
+    /**
+     * Checks a function of a file with the marker {@code #xini 1.1}.
+     *
+     * @param declarations item declarations placed before the function
+     * @param parameters the parameter list without parentheses
+     * @param result the result type
+     * @param body the statements and tail of the body
+     * @return the outcome
+     */
+    @NotNull
+    static Outcome newer(@NotNull final String declarations, @NotNull final String parameters,
+                         @NotNull final String result, @NotNull final String body) {
+        return run(wrap(declarations, parameters, result, body).replace("#xini 1\n", "#xini 1.1\n"), NAME);
     }
 
     /**
@@ -919,7 +942,7 @@ final class CheckSupport {
                     diagnostic.severity().name(), line, column,
                     diagnostic.message().toPlainString(),
                     diagnostic.notes().stream().filter(note -> note.kind() == NoteKind.HELP)
-                            .map(note -> note.message().toPlainString()).toList()));
+                            .map(note -> note.message().toPlainString()).toList(), diagnostic.suggestions()));
         }
         return result;
     }

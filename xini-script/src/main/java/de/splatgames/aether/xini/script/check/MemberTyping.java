@@ -17,16 +17,21 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
+import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
@@ -141,6 +146,7 @@ final class MemberTyping {
             return Draft.error(span);
         }
         final Draft receiver = this.checker.infer(receiverView);
+        this.receiver(span, receiver);
         if (isMalformed(view)) {
             this.inference.poison(receiver.type);
             return Draft.error(span);
@@ -252,7 +258,9 @@ final class MemberTyping {
                 case TUPLE_INDEX -> text;
                 case QUOTED, TEMPLATE -> "\"...\"";
             };
-            this.reports.noMember(token == null ? span : token.span(), name, this.inference.show(type));
+            this.reports.noMember(token == null ? span : token.span(), name, this.inference.show(type),
+                    form == FieldExprView.Form.NAME && token != null && this.reports.showsHelp()
+                            ? this.nearField(type, token.span(), name) : null);
             return false;
         }
         node.index = index;
@@ -260,6 +268,22 @@ final class MemberTyping {
                 : Objects.requireNonNull(this.types.struct(Objects.requireNonNull(type.declaration(),
                         "declaration")), "struct").fields().get(index).type();
         return true;
+    }
+
+    /**
+     * Finds the field of a struct that an unknown name most likely means.
+     *
+     * @param type the type of the receiver
+     * @param span the span of the name
+     * @param name the normalised name
+     * @return the help and the change, or {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    private Repair nearField(@NotNull final CheckType type, @NotNull final Span span, @NotNull final String name) {
+        final TypeTable.StructType struct = type.declaration() == null ? null : this.types.struct(type.declaration());
+        return struct == null ? null
+                : NearNames.closest(span, name, struct.fields().stream().map(TypeTable.Field::name).toList());
     }
 
     /**
@@ -349,10 +373,26 @@ final class MemberTyping {
         node.type = type.arguments().getLast();
     }
 
+    /**
+     * Notes the type of a receiver when the caret is behind it.
+     *
+     * @param span span of the field access or the method call
+     * @param value the value before the dot
+     * @since 0.2.0
+     */
+    private void receiver(@NotNull final Span span, @NotNull final Draft value) {
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.receiver(span, value.type, this.checker.builtins().isChangeable(value));
+        }
+    }
+
     // ---------------------------------------------------------------------------------------- method calls
 
     /**
-     * Types a method call. The methods of a struct or an enum are found here, those of other types are built in.
+     * Types a method call. The methods that a struct or an enum declares are found here, all others are built in.
+     *
+     * <p>A declared method hides a built-in one of the same name, also when it has no {@code self}.
      *
      * @param view the call
      * @param span its span
@@ -368,6 +408,7 @@ final class MemberTyping {
         final SyntaxToken token = view.nameToken();
         final List<ExprView> arguments = view.arguments();
         final Draft receiver = receiverView == null ? Draft.error(span) : this.checker.infer(receiverView);
+        this.receiver(span, receiver);
         if (token == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
@@ -388,10 +429,13 @@ final class MemberTyping {
         }
         final String name = ScriptIdentifiers.normalize(token.text());
         final TypeTable.MethodType method = this.types.method(owner, name);
+        if (method == null && this.checker.builtins().hasMethod(type, name)) {
+            return this.checker.builtins().method(this, view, token, receiver, type, span);
+        }
         if (method == null || !method.hasSelf()) {
             this.checker.inferAll(arguments, 0);
             if (method == null) {
-                this.reports.noMember(token.span(), name, this.inference.show(type));
+                this.checker.builtins().reportMissing(token, name, receiver, type);
             } else {
                 this.reports.wrongKind(token.span(), "method", "associated function", name);
             }
@@ -405,6 +449,10 @@ final class MemberTyping {
         final Draft node = Draft.with(Draft.Kind.CALL_METHOD, span, method.signature().result(), receiver);
         node.method = new MethodRef(owner, method.name());
         final List<CheckType> parameters = method.signature().parameterTypes();
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Method(owner, method.name()));
+        }
         return this.checker.arguments(node, name, parameters.subList(1, parameters.size()), arguments) ? node
                 : Draft.error(span);
     }
@@ -444,6 +492,9 @@ final class MemberTyping {
             }
             root = inner;
         }
+        if (root != place && root instanceof NameExprView) {
+            this.checker.paths().help().assigningPart(root.syntax().span());
+        }
         final LocalScopes.Binding local = this.root(root);
         if (root != null && local == null) {
             final Draft written = this.configuration.write(root, links, place, operator, valueView, span);
@@ -454,13 +505,22 @@ final class MemberTyping {
         if (root == null || local == null) {
             return this.notPlace(root, place, valueView, span);
         }
-        final boolean writable = this.isWritable(local, place.syntax().span());
+        final boolean lacksMut = this.lacksMut(local);
+        if (lacksMut) {
+            this.inference.poison(local.type());
+        }
+        final boolean writable = !lacksMut && this.isWritable(local, place.syntax().span());
         final Draft node = Draft.of(Draft.Kind.UPDATE, span, CheckType.UNIT);
         node.local = local.id();
         node.binary = operator;
+        final List<Diagnostic> outer = lacksMut ? this.reports.hold() : null;
         final CheckType type = this.path(node, local, links.reversed());
         if (type == null || !writable) {
             final Draft value = this.checker.infer(valueView);
+            if (lacksMut) {
+                this.reports.release(outer, () -> this.notMutable(local, place.syntax().span(),
+                        this.inference.accepts(type, value.type)));
+            }
             this.inference.poison(value.type);
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, value);
         }
@@ -511,13 +571,45 @@ final class MemberTyping {
             return false;
         }
         if (!local.mutable()) {
-            this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
-                    ? "a method cannot change its receiver; return the changed value"
-                    : "declare it `let mut " + name + "`");
+            this.notMutable(local, span, true);
             this.inference.poison(local.type());
             return false;
         }
+        // another name would have to change here as well
+        local.renamedAs(LocalScopes.Renaming.NONE);
         return true;
+    }
+
+    /**
+     * Reports whether a local could be assigned if its declaration had {@code mut}.
+     *
+     * @param local the local
+     * @return {@code true} if the word is all that is missing
+     * @since 0.2.0
+     */
+    boolean lacksMut(@NotNull final LocalScopes.Binding local) {
+        return !local.mutable() && local.changeable() && !this.scopes.isCaptured(local);
+    }
+
+    /**
+     * Reports an assignment to a local that is not declared {@code mut}.
+     *
+     * @param local the local
+     * @param span the span of the place
+     * @param fits whether the value has the type of the place, so that the word is all that is missing
+     * @since 0.2.0
+     */
+    void notMutable(@NotNull final LocalScopes.Binding local, @NotNull final Span span, final boolean fits) {
+        final String name = local.id().name();
+        final boolean receiver = name.equals(PathTyping.RECEIVER);
+        if (!receiver && !local.changeable()) {
+            this.reports.neverMutable(span, name, local.parameter());
+            return;
+        }
+        this.reports.notMutable(span, name, receiver
+                ? new Repair("a method cannot change its receiver; return the changed value")
+                : Repair.of("declare it `let mut " + name + "`", !fits ? null : TextFixes.likely(
+                "Declare with `let mut`", TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
     }
 
     /**
@@ -573,6 +665,10 @@ final class MemberTyping {
             final CheckType type = this.inference.known(current);
             final Draft step;
             if (link instanceof final FieldExprView field) {
+                final CaretRecorder caret = this.checker.caret();
+                if (caret != null) {
+                    caret.receiver(span, current.type, this.scopes.isAssignable(local));
+                }
                 step = Draft.of(Draft.Kind.STEP_FIELD, span, CheckType.ERROR);
                 // after a local that is never set there is no part to name, and nothing to report
                 if (!isMalformed(field) && !type.hasError() && type.form() != CheckType.Form.NEVER) {

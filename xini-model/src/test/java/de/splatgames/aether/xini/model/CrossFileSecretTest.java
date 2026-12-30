@@ -28,7 +28,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
@@ -104,7 +104,7 @@ final class CrossFileSecretTest {
 
         assertThat(entry).isNotNull();
         assertThat(entry.value()).isInstanceOf(XiniValue.Secret.class);
-        assertThat(SecretPayloads.reveal((XiniValue.Secret) entry.value())).isInstanceOf(XiniValue.Int.class);
+        assertThat(SecretValues.reveal((XiniValue.Secret) entry.value())).isInstanceOf(XiniValue.Int.class);
         assertThat(entries.maskedRanges()).anySatisfy(range -> {
             assertThat(range.start()).isLessThanOrEqualTo(valueStart);
             assertThat(range.end()).isGreaterThanOrEqualTo(valueStart + "5432".length());

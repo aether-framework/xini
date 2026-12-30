@@ -16,8 +16,16 @@
 
 package de.splatgames.aether.xini.script;
 
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
+import de.splatgames.aether.xini.script.name.KeyDefinition;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.BitSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Tells what running one script may do, through every function, method and section function that it calls.
@@ -50,9 +58,88 @@ import org.jetbrains.annotations.NotNull;
 public record EffectSet(boolean readsSecret, boolean readsDynamically, boolean usesHost, boolean isVolatile,
                         boolean writesOpen) {
 
+    static {
+        ScriptAccess.register(new Calls());
+    }
+
     /**
      * The effects of a script that does none of these things, and of a script that is not known.
      */
     @NotNull
     public static final EffectSet NONE = new EffectSet(false, false, false, false, false);
+
+    /**
+     * Gives the script implementation the factories of the package {@code script} that the public API does not show.
+     *
+     * <p>It lives here because reading {@link #NONE} initializes this type, which is how {@link ScriptAccess} makes
+     * sure of the registration without a reflection API.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal") // the factories leave the public API in 1.0, not this code
+    private static final class Calls implements ScriptAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link ScriptAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Creates the dependency graph of the script keys.
+         *
+         * @param definitions key definitions in node order
+         * @param values nodes whose definition has a value
+         * @param edges outgoing edges per node
+         * @param cyclic nodes on a cycle
+         * @return new immutable dependencies
+         * @throws IllegalArgumentException if the number of definitions differs from the number of nodes in {@code
+         *         edges}
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public KeyDependencies dependencies(@NotNull final List<KeyDefinition> definitions,
+                @NotNull final BitSet values, @NotNull final int[][] edges, @NotNull final BitSet cyclic) {
+            return KeyDependencies.create(definitions, values, edges, cyclic);
+        }
+
+        /**
+         * Creates the effects of the script keys and items.
+         *
+         * @param keys effects per key
+         * @param items effects per item
+         * @param declared keys declared {@code secret}
+         * @param writes paths each key writes
+         * @param writingCalls keys whose calls write
+         * @return new immutable effects
+         * @throws NullPointerException if an argument, a key, a value or an element is {@code null}
+         */
+        @Override
+        @NotNull
+        public ScriptEffects effects(@NotNull final Map<KeyDefinition, EffectSet> keys,
+                @NotNull final Map<ItemRef, EffectSet> items, @NotNull final Set<KeyDefinition> declared,
+                @NotNull final Map<KeyDefinition, List<XiniPath>> writes,
+                @NotNull final Map<KeyDefinition, List<KeyDefinition>> writingCalls) {
+            return ScriptEffects.create(keys, items, declared, writes, writingCalls);
+        }
+
+        /**
+         * Creates the forms of the script keys.
+         *
+         * @param forms forms in source order
+         * @param winners the deciding form per path
+         * @param readers readers per path
+         * @return new immutable forms
+         * @throws NullPointerException if an argument, a key or a value is {@code null}
+         */
+        @Override
+        @NotNull
+        public ScriptForms forms(@NotNull final List<ScriptForms.Form> forms,
+                @NotNull final Map<XiniPath, ScriptForms.Form> winners,
+                @NotNull final Map<XiniPath, List<ScriptForms.Reader>> readers) {
+            return ScriptForms.create(forms, winners, readers);
+        }
+    }
 }

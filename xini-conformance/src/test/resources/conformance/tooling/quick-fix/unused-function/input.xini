@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+script {
+    /// About it.
+    fn <|>idle() -> int = 1;
+
+    fn one() -> int = 1;
+}
+a = ${ one() }

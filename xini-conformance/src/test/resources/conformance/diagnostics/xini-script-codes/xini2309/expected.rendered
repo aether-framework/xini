@@ -1,4 +1,4 @@
-error[XINI2309]: ? cannot be used here: the body does not return `_?`
+error[XINI2309]: `?` needs a body that returns `_?`
  --> mem:/input.xini:3:26
   |
 3 | script { fn f() -> int { [1].get(0)? } }

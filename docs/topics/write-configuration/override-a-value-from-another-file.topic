@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="override-a-value-from-another-file" title="Override a value from another file">
-    <link-summary>Give one machine its own value for a shared key with an optional local.xini, and keep the shared file unchanged.</link-summary>
+    <link-summary id="summary">Give one machine its own value for a shared key with an optional local.xini, and keep the shared file unchanged.</link-summary>
+    <web-summary rel="summary"/>
     <p>Give one machine its own value for a shared key: the shared value stays in <path>defaults.xini</path>, and
         the value of the machine goes into <path>local.xini</path>. Use it when one installation needs another port
         or address than the rest.</p>

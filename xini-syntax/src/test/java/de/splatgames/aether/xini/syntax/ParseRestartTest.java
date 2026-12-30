@@ -75,6 +75,18 @@ final class ParseRestartTest {
             "#xini 1\n#if PROFILE == 'prod'\nworkers = 8\n#else\nworkers = 2\n#endif\n");
 
     /**
+     * Library corpora with header documentation, file attributes, attributes, type parameters and ordinary sections.
+     */
+    @NotNull
+    private static final List<String> LIBRARY_CORPORA = List.of(
+            "#xini 1.1\n#module m\n#![stable(version = \"1.0\")]\n//! Docs.\n//!\n[a]\nk = 1\n",
+            "#![x]\n//! One #![two] line.\nscript {\n  #[intrinsic] pub type List<T>;\n}\n[s]\nk = 2\n",
+            "script {\n  /// Doc.\n  #[stable(version = \"1\")]\n"
+                    + "  impl<T: ord> T? { fn f<U>(mut self) -> T where T: data; }\n}\n"
+                    + "[next]\nname = value\n",
+            "#xini 1.1\n[server]\nitems = [1, #[x]]\nscript { pub const C: int; }\n[after]\nz = 1\n");
+
+    /**
      * INI corpus valid across all three loader profiles.
      */
     private static final String INI_CORPUS = "[server]\nport = 1\nname: value\n[next]\nflag = yes\n";
@@ -87,6 +99,17 @@ final class ParseRestartTest {
         final XiniLexer lexer = XiniLexer.xini();
         for (int index = 0; index < XINI_CORPORA.size(); index++) {
             verify("ParseRestartTest.xini-" + index, language.language(), lexer, XINI_CORPORA.get(index));
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("library restart points produce the same tokens as full tokenization")
+    void libraryRestartsEqualFullTokenization() throws Exception {
+        final XiniLanguage language = XiniLanguage.library();
+        final XiniLexer lexer = XiniLexer.library();
+        for (int index = 0; index < LIBRARY_CORPORA.size(); index++) {
+            verify("ParseRestartTest.library-" + index, language.language(), lexer, LIBRARY_CORPORA.get(index));
         }
     }
 

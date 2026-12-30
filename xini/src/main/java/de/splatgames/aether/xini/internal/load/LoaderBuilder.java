@@ -16,17 +16,21 @@
 
 package de.splatgames.aether.xini.internal.load;
 
+import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.internal.access.LoadResults;
+import de.splatgames.aether.xini.internal.audit.DocumentationRun;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.script.ImageSettings;
 import de.splatgames.aether.xini.internal.session.ClasspathMember;
 import de.splatgames.aether.xini.internal.session.LoadSettings;
 import de.splatgames.aether.xini.internal.state.HostChanges;
 import de.splatgames.aether.xini.load.XiniLimits;
+import de.splatgames.aether.xini.load.XiniLintLevel;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
@@ -87,6 +91,14 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     private UnknownKeys unknownKeys;
 
     /**
+     * Whether and how loads check the documentation of their files.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private DocumentationRun documentation;
+
+    /**
      * Mutable host symbols kept separate so repeated definitions remain linearithmic rather than quadratic.
      */
     @NotNull
@@ -109,6 +121,22 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      */
     public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                   @NotNull final UnknownKeys unknownKeys) {
+        this(settings, schema, unknownKeys, DocumentationRun.OFF);
+    }
+
+    /**
+     * Creates a builder preset from a loader that may check documentation.
+     *
+     * @param settings immutable settings to retain
+     * @param schema optional schema, or {@code null}
+     * @param unknownKeys unknown-key handling retained with the schema
+     * @param documentation whether and how loads check the documentation of their files
+     * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
+     * @since 0.2.0
+     */
+    public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
+                         @NotNull final UnknownKeys unknownKeys, @NotNull final DocumentationRun documentation) {
+        this.documentation = Objects.requireNonNull(documentation, "documentation");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.schema = schema;
         this.unknownKeys = Objects.requireNonNull(unknownKeys, "unknownKeys");
@@ -259,7 +287,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader.Builder files(@NotNull final XiniMemoryFiles files) {
         Objects.requireNonNull(files, "files");
-        this.settings = this.settings.withMemorySet(files, files::stored);
+        this.settings = this.settings.withMemorySet(files, name -> LoadResults.stored(files, name));
         return this;
     }
 
@@ -465,7 +493,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      * Adds or replaces one module script grant.
      *
      * @param module module name
-     * @param ceiling maximum mode for its unique claimant
+     * @param ceiling maximum mode for the files of the module
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the name or grant count is invalid
@@ -535,7 +563,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     public XiniLoader.Builder host(@NotNull final XiniHostOptions options) {
         Objects.requireNonNull(options, "options");
         final Function<List<QuantityTypes>, Map<XiniPath, XiniValue>> values = options.liveValues();
-        LoadSettings next = this.settings.withHost(options.resolvers(), options.cancellation(),
+        LoadSettings next = this.settings.withHost(options.resolvers(), Cancellations.guarded(options.cancelledWhen()),
                 values == null ? null : new HostChanges(values, options.liveRemovals()));
         if (!options.settings().isEmpty()) {
             next = ImageSettings.apply(next, options.settings());
@@ -555,6 +583,19 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader.Builder lenientOverrides(final boolean lenient) {
         this.settings = this.settings.withLenientOverrides(lenient);
+        return this;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return this builder
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder strictStrings() {
+        this.settings = this.settings.withStrictStrings();
         return this;
     }
 
@@ -627,6 +668,43 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     }
 
     /**
+     * Selects whether subsequent builds check the documentation of their files.
+     *
+     * @param check whether to check the documentation
+     * @return this builder
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder checkDocumentation(final boolean check) {
+        this.documentation = this.documentation.withCheck(check);
+        return this;
+    }
+
+    /**
+     * Sets the level of one lint of the documentation check for subsequent builds.
+     *
+     * @param lint name or code of the lint
+     * @param level level to report it at
+     * @return this builder
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code lint} names no lint of the documentation check
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder lint(@NotNull final String lint, @NotNull final XiniLintLevel level) {
+        Objects.requireNonNull(level, "level");
+        this.documentation = this.documentation.withLevel(lint, switch (level) {
+            case ALLOW -> LintLevel.ALLOW;
+            case WARN -> LintLevel.WARN;
+            case DENY -> LintLevel.DENY;
+            case FORBID -> LintLevel.FORBID;
+        });
+        return this;
+    }
+
+    /**
      * Copies current settings and symbols into a reusable loader, adopting the policy of the executor factory.
      *
      * @return a new immutable loader
@@ -636,7 +714,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader build() {
         return new ConfiguredLoader(this.settings.withHostSymbols(this.symbols.build()).withAdoptedScriptPolicy(),
-                this.schema, this.unknownKeys);
+                this.schema, this.unknownKeys, this.documentation);
     }
 
     /**
@@ -751,6 +829,9 @@ public final class LoaderBuilder implements XiniLoader.Builder {
             case final String text -> target.define(name, text);
             case final Long integer -> target.define(name, integer.longValue());
             case final Integer integer -> target.define(name, integer.longValue());
+            case final Short integer -> target.define(name, integer.longValue());
+            case final Byte integer -> target.define(name, integer.longValue());
+            case final Character character -> target.define(name, String.valueOf(character.charValue()));
             case final Boolean bool -> target.define(name, bool.booleanValue());
             default -> throw new IllegalArgumentException("unsupported symbol value type: "
                     + value.getClass().getName());

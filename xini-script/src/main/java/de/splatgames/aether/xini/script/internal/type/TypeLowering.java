@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.internal.type;
 
+import de.splatgames.aether.nodes.analysis.NameSuggestions;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
@@ -23,18 +24,28 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ModuleHints;
+import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeNames;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.ParenTypeView;
@@ -51,6 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Lowers script type syntax to bounded checker terms without recursive syntax traversal.
@@ -100,6 +112,18 @@ final class TypeLowering {
      * Shared one-element diagnostic count.
      */
     @NotNull private final int[] reportCount;
+    /**
+     * Whether the types belong to a secret script, whose reports offer no name.
+     *
+     * @since 0.2.0
+     */
+    private final boolean masked;
+    /**
+     * Gives the place of the file for another import.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Supplier<List<UseSite>> useSite;
 
     /**
      * Stores one lowering environment.
@@ -111,6 +135,7 @@ final class TypeLowering {
      * @param diagnostics diagnostic sink
      * @param cancellation cancellation token
      * @param reportCount shared one-element diagnostic count
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code reportCount} does not contain exactly one element
      */
@@ -118,9 +143,10 @@ final class TypeLowering {
                  @NotNull final Function<XiniSymbol.Item, QuantityDeclaration> quantities,
                  @NotNull final Map<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                 @NotNull final int[] reportCount) {
+                 @NotNull final int[] reportCount,
+                 @NotNull final Supplier<List<UseSite>> useSite) {
         this(file, scopes, quantities, Objects.requireNonNull(aliases, "aliases")::get, diagnostics, cancellation,
-                reportCount);
+                reportCount, useSite);
     }
 
     /**
@@ -133,6 +159,7 @@ final class TypeLowering {
      * @param diagnostics diagnostic sink
      * @param cancellation cooperative cancellation token
      * @param reportCount shared one-element diagnostic count
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code reportCount} does not contain exactly one element
      */
@@ -140,7 +167,8 @@ final class TypeLowering {
                  @NotNull final Function<XiniSymbol.Item, QuantityDeclaration> quantities,
                  @NotNull final Function<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                 @NotNull final int[] reportCount) {
+                 @NotNull final int[] reportCount,
+                 @NotNull final Supplier<List<UseSite>> useSite) {
         this.file = Objects.requireNonNull(file, "file");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.quantities = Objects.requireNonNull(quantities, "quantities");
@@ -148,9 +176,40 @@ final class TypeLowering {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.cancellation = Objects.requireNonNull(cancellation, "cancellation");
         this.reportCount = Objects.requireNonNull(reportCount, "reportCount");
+        this.masked = false;
+        this.useSite = Objects.requireNonNull(useSite, "useSite");
         if (reportCount.length != 1) {
             throw new IllegalArgumentException("reportCount must have one element");
         }
+    }
+
+    /**
+     * Copies a lowering for a secret script.
+     *
+     * @param open the lowering of the same file
+     * @since 0.2.0
+     */
+    private TypeLowering(@NotNull final TypeLowering open) {
+        this.file = open.file;
+        this.scopes = open.scopes;
+        this.quantities = open.quantities;
+        this.aliases = open.aliases;
+        this.diagnostics = open.diagnostics;
+        this.cancellation = open.cancellation;
+        this.reportCount = open.reportCount;
+        this.masked = true;
+        this.useSite = open.useSite;
+    }
+
+    /**
+     * Returns a lowering whose reports offer no name.
+     *
+     * @return the lowering, which counts its reports together with this one
+     * @since 0.2.0
+     */
+    @NotNull
+    TypeLowering masked() {
+        return new TypeLowering(this);
     }
 
     /**
@@ -220,10 +279,17 @@ final class TypeLowering {
         }
         final FunctionTypeView function = (FunctionTypeView) view;
         final TypeView returnType = function.returnType();
-        if (returnType == null) {
-            return CheckType.ERROR;
+        // no `->` means a function without a result, like a declaration without one; a `->` without a type was
+        // already reported by the parser and stays silent here
+        final CheckType returned;
+        if (returnType != null) {
+            returned = result(returnType, lowered);
+        } else if (function.syntax().token(XiniKind.ARROW.kind()) != null) {
+            returned = CheckType.ERROR;
+        } else {
+            returned = CheckType.UNIT;
         }
-        return CheckType.functionOf(this.results(function.parameters(), lowered), result(returnType, lowered));
+        return CheckType.functionOf(this.results(function.parameters(), lowered), returned);
     }
 
     /**
@@ -244,66 +310,86 @@ final class TypeLowering {
         final List<CheckType> arguments = this.results(view.arguments(), lowered);
         final List<SyntaxToken> qualifier = view.qualifier();
         if (!qualifier.isEmpty()) {
-            if (!arguments.isEmpty()) {
-                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
+            if (this.needsVersion(view, name)) {
                 return CheckType.ERROR;
             }
             final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-            if (ModuleName.check(moduleText) != null || ScriptModuleNames.isReserved(moduleText)) {
-                this.moduleNotVisible(qualifier.getFirst().span().cover(qualifier.getLast().span()), moduleText);
+            if (ReservedModules.isPrelude(moduleText)) {
+                if (CheckType.isBuiltInName(name)) {
+                    return this.lowerBuiltIn(view.syntax().span(), name, arguments);
+                }
+                this.unknownType(view.syntax().span(), name, null);
                 return CheckType.ERROR;
             }
-            return this.resolved(view.syntax().span(), name,
-                    this.scopes.resolveQualified(this.file, ModuleName.of(moduleText), name, XiniNamespace.TYPE),
-                    ModuleName.of(moduleText));
+            if (!arguments.isEmpty()) {
+                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
+                return CheckType.ERROR;
+            }
+            final ModuleName module = ReservedModules.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+            if (module == null) {
+                final Span written = qualifier.getFirst().span().cover(qualifier.getLast().span());
+                this.moduleNotVisible(written, written, moduleText, null);
+                return CheckType.ERROR;
+            }
+            return this.resolved(view, name,
+                    this.scopes.resolveQualified(this.file, module, name, XiniNamespace.TYPE), module);
         }
-        final CheckType builtIn = CheckType.builtIn(name);
+        final String builtIn = PreludeNames.typeOf(this.scopes, this.file, name);
         if (builtIn != null) {
-            if (!arguments.isEmpty()) {
-                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
-                return CheckType.ERROR;
-            }
-            return builtIn;
-        }
-        if (name.equals("Section") || name.equals("Value")) {
-            if (!arguments.isEmpty()) {
-                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
-                return CheckType.ERROR;
-            }
-            return name.equals("Section") ? CheckType.SECTION : CheckType.VALUE;
-        }
-        if (name.equals("List") || name.equals("Map") || name.equals("Result")) {
-            final int expected = name.equals("List") ? 1 : 2;
-            if (arguments.size() != expected) {
-                this.wrongArguments(view.syntax().span(), name, expected, arguments.size());
-                return CheckType.ERROR;
-            }
-            return switch (name) {
-                case "List" -> CheckType.listOf(arguments.getFirst());
-                case "Map" -> CheckType.mapOf(arguments.get(0), arguments.get(1));
-                default -> CheckType.resultOf(arguments.get(0), arguments.get(1));
-            };
+            return this.lowerBuiltIn(view.syntax().span(), builtIn, arguments);
         }
         if (!arguments.isEmpty()) {
             this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
             return CheckType.ERROR;
         }
-        return this.resolved(view.syntax().span(), name,
+        return this.resolved(view, name,
                 this.scopes.resolve(this.file, name, XiniNamespace.TYPE), null);
+    }
+
+    /**
+     * Lowers a built-in type with its arguments.
+     *
+     * @param span span of the written type
+     * @param name name of the type in the library
+     * @param arguments lowered type arguments
+     * @return the type, or poison after a report of a wrong number of arguments
+     * @since 0.2.0
+     */
+    @NotNull
+    private CheckType lowerBuiltIn(@NotNull final Span span, @NotNull final String name,
+                                   @NotNull final List<CheckType> arguments) {
+        final int expected = switch (name) {
+            case "List" -> 1;
+            case "Map", "Result" -> 2;
+            default -> 0;
+        };
+        if (arguments.size() != expected) {
+            this.wrongArguments(span, name, expected, arguments.size());
+            return CheckType.ERROR;
+        }
+        return switch (name) {
+            case "List" -> CheckType.listOf(arguments.getFirst());
+            case "Map" -> CheckType.mapOf(arguments.get(0), arguments.get(1));
+            case "Result" -> CheckType.resultOf(arguments.get(0), arguments.get(1));
+            case "Section" -> CheckType.SECTION;
+            case "Value" -> CheckType.VALUE;
+            default -> Objects.requireNonNull(CheckType.builtIn(name), "builtIn");
+        };
     }
 
     /**
      * Converts one script name-resolution result to a checker type.
      *
-     * @param span referenced type span
+     * @param view referenced type, which has a name
      * @param name normalized type name
      * @param lookup lookup result
      * @param module qualified module, or {@code null}
      * @return lowered type or poison
      */
     @NotNull
-    private CheckType resolved(@NotNull final Span span, @NotNull final String name,
+    private CheckType resolved(@NotNull final NamedTypeView view, @NotNull final String name,
                                @NotNull final ScriptScopes.Lookup lookup, @Nullable final ModuleName module) {
+        final Span span = view.syntax().span();
         final Resolution<XiniSymbol> resolution = lookup.resolution();
         if (resolution instanceof final Resolution.Found<XiniSymbol> found) {
             final XiniSymbol symbol = found.symbol();
@@ -332,7 +418,8 @@ final class TypeLowering {
             return CheckType.ERROR;
         }
         if (module != null && this.scopes.module(this.file, module) == null) {
-            this.moduleNotVisible(span, module.toString());
+            this.moduleNotVisible(span, view.qualifier().getFirst().span().cover(view.qualifier().getLast().span()),
+                    module.toString(), name);
             return CheckType.ERROR;
         }
         if (module != null && !this.scopes.moduleAnalysed(this.file, module)) {
@@ -344,10 +431,50 @@ final class TypeLowering {
             this.wrongKind(span, "type", phraseOf(wrongKind), name);
             return CheckType.ERROR;
         }
-        final List<XiniSymbol> suggestions = resolution instanceof final Resolution.NotFound<XiniSymbol> missing
-                ? missing.suggestions() : List.of();
-        this.unknownType(span, name, suggestions);
+        // a lookup in a module ranks a bounded list; the file is searched through the names spelled like this one
+        final List<XiniSymbol> suggestions = !(resolution instanceof final Resolution.NotFound<XiniSymbol> missing)
+                ? List.of() : module != null ? missing.suggestions() : NameSuggestions.rank(missing.name(),
+                NameAccess.spelledLike(this.scopes, this.file, XiniNamespace.TYPE, missing.name().text()));
+        Repair repair = module == null && !this.masked
+                ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite, List::of) : null;
+        if (repair == null && !suggestions.isEmpty()) {
+            // the question and the changes name the same types: none that no change is offered for
+            repair = NearNames.closest(Objects.requireNonNull(view.nameToken(), "nameToken").span(), name,
+                    suggestions.stream().map(symbol -> symbol.name().text()).toList());
+        }
+        // the parser has refused the generic list already; its parameters are no further mistake
+        if (module != null || !isRefusedTypeParameter(view.syntax(), name)) {
+            this.unknownType(span, name, repair);
+        }
         return CheckType.ERROR;
+    }
+
+    /**
+     * Tells whether a name is a parameter of a generic list of a declaration around a reference. The parser has refused
+     * such a list and kept its tokens in an error node that opens with {@code <}.
+     *
+     * @param reference the node of the reference
+     * @param name normalized name
+     * @return {@code true} when an enclosing declaration writes the name as a type parameter
+     * @since 0.2.0
+     */
+    private static boolean isRefusedTypeParameter(@NotNull final SyntaxNode reference, @NotNull final String name) {
+        for (SyntaxNode node = reference.parent(); node != null; node = node.parent()) {
+            for (final SyntaxNode child : node.children()) {
+                final SyntaxToken opener = child.kind().equals(XiniKind.ERROR.kind()) ? child.firstToken() : null;
+                if (opener == null || !opener.kind().equals(XiniKind.LT.kind())) {
+                    continue;
+                }
+                for (int index = 0; index < child.elementCount(); index++) {
+                    if (child.element(index) instanceof final SyntaxToken token
+                            && token.kind().equals(XiniKind.IDENT.kind())
+                            && ScriptIdentifiers.normalize(token.text()).equals(name)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -495,22 +622,27 @@ final class TypeLowering {
      *
      * @param span reference span
      * @param name normalized name
-     * @param suggestions ranked script declarations
+     * @param repair the import of the name or a similar name, or {@code null}
      */
     @SuppressWarnings("CheckReturnValue")
     private void unknownType(@NotNull final Span span, @NotNull final String name,
-                             @NotNull final List<XiniSymbol> suggestions) {
+                             @Nullable final Repair repair) {
         if (!this.reserve()) {
             return;
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.UNKNOWN_TYPE,
                         XiniScriptCodes.UNKNOWN_TYPE.message(Arg.code("name", name)))
                 .primary(span, null);
-        final String builtInHint = TypeNames.hint(name);
+        final String builtInHint = switch (name) {
+            case "Any" ->
+                    "`Any` only declares what all types share; use `Value` for a value whose type is not known";
+            case "Option" -> "write `T?` for a value that may be missing";
+            default -> TypeNames.hint(name);
+        };
         if (builtInHint != null) {
             builder.help(builtInHint);
-        } else if (!suggestions.isEmpty()) {
-            builder.help("did you mean `" + suggestions.getFirst().name().text() + "`?");
+        } else if (repair != null) {
+            repair.addTo(builder);
         }
         this.diagnostics.emit(builder.build());
     }
@@ -547,11 +679,7 @@ final class TypeLowering {
     private void wrongArguments(@NotNull final Span span, @NotNull final String name, final int expected,
                                 final int found) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.WRONG_ARGUMENT_COUNT,
-                            XiniScriptCodes.WRONG_ARGUMENT_COUNT.message(Arg.code("name", name),
-                                    Arg.number("expected", expected), Arg.number("found", found)))
-                    .primary(span, null)
-                    .build());
+            this.diagnostics.emit(ArgumentReports.wrongCount(span, name, expected, found));
         }
     }
 
@@ -565,26 +693,70 @@ final class TypeLowering {
     private void nestedOptional(@NotNull final Span span, @NotNull final String type) {
         if (this.reserve()) {
             this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NESTED_OPTIONAL,
-                            XiniScriptCodes.NESTED_OPTIONAL.message(Arg.code("type", type)))
+                            XiniScriptCodes.NESTED_OPTIONAL.message(Arg.code("type", type),
+                                    Arg.code("optional", "(" + type + "?)?")))
                     .primary(span, null)
                     .build());
         }
     }
 
     /**
+     * Reports a path into the library module in a file whose version has no such path.
+     *
+     * @param view the type, which has a qualifier
+     * @param name normalized type name
+     * @return whether the type was such a path
+     * @since 0.2.0
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private boolean needsVersion(@NotNull final NamedTypeView view, @NotNull final String name) {
+        final int minor = this.scopes.minor(this.file);
+        if (minor >= PreludeNames.RANKED_SINCE || !ReservedModules.isPrelude(
+                String.join(".", view.qualifier().stream().map(SyntaxToken::text).toList()))) {
+            return false;
+        }
+        if (this.reserve()) {
+            this.diagnostics.emit(PreludeReports.needsVersion(view.syntax().span(), PreludeNames.path(name),
+                    PreludeNames.RANKED_SINCE, minor).build());
+        }
+        return true;
+    }
+
+    /**
      * Emits an invisible-module diagnostic.
      *
      * @param span module or qualified type span
+     * @param written span of the module spelling
      * @param module module spelling
+     * @param name normalized name of the type, or {@code null} for a spelling that no module can have
      */
     @SuppressWarnings("CheckReturnValue")
-    private void moduleNotVisible(@NotNull final Span span, @NotNull final String module) {
-        if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
-                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.code("module", module)))
-                    .primary(span, null)
-                    .build());
+    private void moduleNotVisible(@NotNull final Span span, @NotNull final Span written,
+                                  @NotNull final String module, @Nullable final String name) {
+        if (!this.reserve()) {
+            return;
         }
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
+                        XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", ModuleHints.MODULE),
+                                Arg.code("module", module)))
+                .primary(span, null);
+        if (!this.masked) {
+            ModuleHints.moduleRepair(written, name == null ? List.of()
+                    : ModuleHints.modules(this.scopes, this.file, module, need(name))).addTo(builder);
+        }
+        this.diagnostics.emit(builder.build());
+    }
+
+    /**
+     * Describes the export that a type position needs.
+     *
+     * @param name normalized name
+     * @return a type of any kind with this name
+     * @since 0.2.0
+     */
+    @NotNull
+    private static ModuleHints.Need need(@NotNull final String name) {
+        return new ModuleHints.Need(name, XiniNamespace.TYPE, item -> true);
     }
 
     /**

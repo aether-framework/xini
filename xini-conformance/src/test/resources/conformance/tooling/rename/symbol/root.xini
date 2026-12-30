@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+#define SL<|TICK>OW 3
+#ifdef SLOW
+delay = ${SLOW}
+#endif
+SLOW = 5
+twice = ${ SLOW * 2 }
+text = "${SLOW}"

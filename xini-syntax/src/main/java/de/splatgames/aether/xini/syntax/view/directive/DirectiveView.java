@@ -50,7 +50,8 @@ import java.util.List;
  */
 public sealed interface DirectiveView extends AstView
         permits XiniDirectiveView, ModuleDirectiveView, IncludeDirectiveView, ScriptsDirectiveView,
-        DefineDirectiveView, UndefDirectiveView, MessageDirectiveView, RegionDirectiveView, ReservedDirectiveView {
+        FeatureDirectiveView, DefineDirectiveView, UndefDirectiveView, MessageDirectiveView, RegionDirectiveView,
+        ReservedDirectiveView {
 
     /**
      * Describes the disjoint union of all directive node views.

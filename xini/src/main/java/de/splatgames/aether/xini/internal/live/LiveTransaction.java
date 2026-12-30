@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.access.EditResults;
 import de.splatgames.aether.xini.internal.bind.Encoded;
 import de.splatgames.aether.xini.internal.bind.KeyWrites;
+import de.splatgames.aether.xini.internal.call.ScriptCalls;
 import de.splatgames.aether.xini.internal.state.LiveLayer;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.internal.view.LiveSectionView;
@@ -32,6 +33,8 @@ import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.runtime.KeyWrite;
+import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.store.ChangeLog;
 import de.splatgames.aether.xini.store.XiniWritability;
@@ -47,6 +50,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Implements one thread-confined edit workspace and its explicit-target views.
@@ -71,6 +76,15 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      */
     @NotNull
     private static final String ROLLED_BACK_MESSAGE = "the transaction was rolled back";
+
+    /**
+     * Exact message for a change attempted while a function called through the transaction runs.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String CALLING_MESSAGE = "a transaction cannot be changed while a function called through"
+            + " it runs, such as a mut fn; change it after the call returned";
 
     /**
      * Owning live configuration.
@@ -143,6 +157,13 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
     private boolean rolledBack;
 
     /**
+     * Whether a function called through this transaction runs, meaningful on the primary object.
+     *
+     * @since 0.2.0
+     */
+    private boolean calling;
+
+    /**
      * Creates one outer transaction.
      *
      * @param config owning configuration
@@ -163,6 +184,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
         this.thrown = Collections.newSetFromMap(new IdentityHashMap<>());
         this.open = true;
         this.rolledBack = false;
+        this.calling = false;
     }
 
     /**
@@ -187,6 +209,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
         this.thrown = Set.of();
         this.open = false;
         this.rolledBack = false;
+        this.calling = false;
     }
 
     /**
@@ -422,7 +445,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
             final List<Diagnostic> planned = this.setConverted(absolute, converted, this.into);
             return EditResults.edited(List.of(), planned, this.baseState.plan());
         } catch (final XiniException failure) {
-            return XiniEditResult.failure(failure);
+            return EditResults.editFailed(failure);
         }
     }
 
@@ -541,7 +564,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      */
     @Override
     public void rollback() {
-        this.checkReadable();
+        this.checkWritableNow();
         this.primary().rolledBack = true;
     }
 
@@ -640,6 +663,75 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
     }
 
     /**
+     * Returns the configuration this transaction edits.
+     *
+     * @return the owning configuration
+     * @since 0.2.0
+     */
+    @NotNull
+    public LiveConfig config() {
+        return this.config;
+    }
+
+    /**
+     * Returns the candidate state for a call that joins this transaction, refusing a closed or rolled-back one.
+     *
+     * @return the candidate state
+     * @throws IllegalStateException if called from another thread, after the callback, or after a rollback
+     * @since 0.2.0
+     */
+    @NotNull
+    PublishedState writableState() {
+        this.checkWritable();
+        return this.candidateState();
+    }
+
+    /**
+     * Applies the writes of a joined call, all of them or none.
+     *
+     * <p>The writes go through the same planner as {@link #set}, in the order the function made them. If one is
+     * refused, the candidate state, the touched paths and the diagnostics are restored to their state before the
+     * first write, so the callback can catch the failure and continue.
+     *
+     * @param writes the writes of a call that returned
+     * @param secret tells whether a key is secret, so that a refusal never shows its value
+     * @return the refusal of the first write that failed, or {@code null} when every write was applied
+     * @since 0.2.0
+     */
+    @Nullable
+    ScriptFailure applyJoined(@NotNull final List<KeyWrite> writes, @NotNull final Predicate<XiniPath> secret) {
+        final LiveTransaction primary = this.primary();
+        final LiveLayer workingBefore = primary.working;
+        final PublishedState candidateBefore = primary.candidate;
+        final Set<XiniPath> touchedBefore = new LinkedHashSet<>(primary.touched);
+        final int diagnosticsBefore = primary.diagnostics.size();
+        for (final KeyWrite write : writes) {
+            final XiniValue value = write.value();
+            ScriptFailure refusal = null;
+            try {
+                if (value == null) {
+                    this.removeConverted(write.path());
+                } else {
+                    this.setConverted(write.path(), value, this.into);
+                }
+            } catch (final XiniException refused) {
+                refusal = ScriptCalls.writeRefused(write.path(), write.secret() || secret.test(write.path()), refused);
+            } catch (final IllegalStateException bounded) {
+                refusal = ScriptCalls.writeBounded(write.path());
+            }
+            if (refusal != null) {
+                primary.working = workingBefore;
+                primary.candidate = candidateBefore;
+                primary.touched.clear();
+                primary.touched.addAll(touchedBefore);
+                primary.diagnostics.subList(diagnosticsBefore, primary.diagnostics.size()).clear();
+                return refusal;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Applies one computed-expression replacement.
      *
      * @param path absolute key path
@@ -716,9 +808,51 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      * @throws IllegalStateException if the live state or a documented bound forbids the operation
      */
     private void checkWritable() {
-        this.checkReadable();
+        this.checkWritableNow();
         if (this.primary().rolledBack) {
             throw new IllegalStateException(ROLLED_BACK_MESSAGE);
+        }
+    }
+
+    /**
+     * Enforces confinement and refuses a change while a function called through the transaction runs.
+     *
+     * @throws IllegalStateException if called from another thread, after the callback, or during such a call
+     * @since 0.2.0
+     */
+    private void checkWritableNow() {
+        this.checkReadable();
+        if (this.primary().calling) {
+            throw new IllegalStateException(CALLING_MESSAGE);
+        }
+    }
+
+    /**
+     * Runs one function called through this transaction.
+     *
+     * <p>Until it returns, every change of the transaction and every further call through it is refused, so that only
+     * a function of the host could try either, and a failed call leaves the transaction as it was.
+     *
+     * @param <T> type of the result
+     * @param call the call
+     * @return what the call returned
+     * @throws IllegalStateException if a call through this transaction runs already, or the transaction is not
+     *                               usable by this thread
+     * @since 0.2.0
+     */
+    @NotNull
+    public <T> T whileCalling(@NotNull final Supplier<T> call) {
+        this.checkReadable();
+        final LiveTransaction primary = this.primary();
+        if (primary.calling) {
+            throw new IllegalStateException("a function cannot be called through a transaction while another function"
+                    + " called through it runs; call it after the call returned");
+        }
+        primary.calling = true;
+        try {
+            return call.get();
+        } finally {
+            primary.calling = false;
         }
     }
 
@@ -743,7 +877,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      * @param failure transaction failure
      * @throws NullPointerException if {@code failure} is {@code null}
      */
-    void remember(@NotNull final XiniException failure) {
+    public void remember(@NotNull final XiniException failure) {
         this.primary().thrown.add(Objects.requireNonNull(failure, "failure"));
     }
 

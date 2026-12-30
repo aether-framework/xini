@@ -1,0 +1,9 @@
+#xini 1
+#include 'm.xini'
+#scripts allow
+unit Len { mm = 1, nmi = 1852000 }
+script { use m::Dist; }
+[t]
+a = ${ 5nmi / 1mm }
+b = ${ 5.nmi / 1mm }
+c = ${ let _x = 5nmi; 1 }

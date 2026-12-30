@@ -1,4 +1,4 @@
-error[XINI0029]: invalid character `*` in a name; quote the segment
+error[XINI0029]: `*` cannot stand in a name without quotes
  --> mem:/input.xini:2:2
   |
 2 | [*.md]

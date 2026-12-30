@@ -31,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, severities, summaries, and templates are stable API. Each constant is immutable and thread-safe, and
  * {@link #toString()} returns its wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -61,7 +64,8 @@ public enum XiniPreprocessCodes implements CodeDeclaration {
      * Reports a definition body that is not one supported literal.
      */
     DEFINE_NOT_LITERAL(CodeSpec.of("XINI1704", Severity.ERROR, "symbol value is not one literal",
-            "a `#define` value must be one literal; macros are not part of language version 1")),
+            "a `#define` value must be `true`, `false`, an integer without a type suffix or a string; "
+                    + "macros are not part of language version 1")),
     /**
      * Reports a function-shaped macro definition.
      */

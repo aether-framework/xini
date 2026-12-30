@@ -66,7 +66,7 @@ final class ScriptSitesTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final Hover hover = hover(fixture, 62);
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().value()).startsWith("section server\n");
+            assertThat(hover.contents().value()).startsWith("```xini\n[server]\n```\n");
             assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), 62), Cancellation.none()))
                     .extracting(NavigationTarget::focusRange).containsExactly(TextRange.of(24, 30));
             final List<FileRange> reads = references(fixture, 25, false);
@@ -83,7 +83,8 @@ final class ScriptSitesTest {
             final Hover hover = hover(fixture, 41);
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(36, 42));
-            assertThat(hover.contents().value()).isEqualTo("key a: int\nvalue: 1\ndefined in a.xini, line 3");
+            assertThat(hover.contents().value()).isEqualTo(
+                    "```xini\na\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 3*");
         }
     }
 
@@ -95,7 +96,7 @@ final class ScriptSitesTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(60, 61));
             assertThat(hover.contents().value())
-                    .isEqualTo("function f\nfn f() -> int\ndefined in a.xini, line 3");
+                    .isEqualTo("script\n\n```xini\nfn f() -> int\n```\n\n*a.xini, line 3*");
             final Hover name = hover(fixture, 35);
             assertThat(name).isNotNull();
             assertThat(name.contents().value()).isEqualTo(hover.contents().value());
@@ -146,13 +147,50 @@ final class ScriptSitesTest {
     }
 
     @Test
-    @DisplayName("a document without a site gives no hover and no references, at 0 and at the end")
+    @DisplayName("nested built-in calls are walked up to the parser's limit, and beyond it without an exception")
+    void deepBuiltInNestingIsWalked() {
+        for (final int depth : new int[] {120, 500}) {
+            final String text = "#xini 1\n#scripts allow\nb = ${ " + "max(".repeat(depth) + "1"
+                    + ", 1)".repeat(depth) + " }\n";
+            try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+                final Hover first = hover(fixture, text.indexOf("max("));
+                final Hover last = hover(fixture, text.lastIndexOf("max("));
+                if (depth == 120) {
+                    assertThat(first).isNotNull();
+                    assertThat(last).isNotNull();
+                    assertThat(last.contents()).isEqualTo(first.contents());
+                }
+                assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.none()))
+                        .noneMatch(diagnostic -> diagnostic.toString().contains("PROVIDER_FAILED"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a value that the checker wraps into an optional value writes no built-in name")
+    void insertedConstructorIsNoSite() {
+        final String text = "#xini 1\n#scripts allow\nscript { fn f(y: int) -> int? { let x: int? = y; x } }\n"
+                + "a: int? = ${ 5 }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            for (int offset = 0; offset < text.length(); offset++) {
+                final Hover hover = hover(fixture, offset);
+                assertThat(hover == null ? "" : hover.contents().value()).as("offset %d", offset)
+                        .doesNotContain("enum Option");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a document without a name has no references, and no hover but that of the marker")
     void noSiteGivesNothing() {
         final String[] texts = {"", "#xini 1\n#scripts allow\n", "#xini 1\n#scripts allow\nscript { }\n"};
         for (final String text : texts) {
             try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/e.xini", text)) {
-                assertThat(hover(fixture, 0)).as(text).isNull();
+                final Hover start = hover(fixture, 0);
+                assertThat(start == null ? "" : start.contents().value()).as(text).isEqualTo(text.isEmpty() ? ""
+                        : "```xini\n#xini\n```\n\n---\n\nThe version of the language this file is written in.");
                 assertThat(hover(fixture, text.length())).as(text).isNull();
+                assertThat(references(fixture, 0, true)).as(text).isEmpty();
                 assertThat(references(fixture, text.length(), true)).as(text).isEmpty();
             }
         }

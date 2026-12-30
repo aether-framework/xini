@@ -123,9 +123,11 @@ class AuditCostTest {
      * @return the processor time in nanoseconds
      */
     private static long cost(final int definitions) {
-        final AuditLoads loads = load(definitions);
         final AtomicReference<XiniAuditReport> report = new AtomicReference<>();
-        final long spent = CpuCost.of(() -> report.set(loads.audit()));
+        final long spent = CpuCost.of(() -> {
+            final AuditLoads loads = load(definitions);
+            return () -> report.set(loads.audit());
+        });
         assertThat(report.get().scripts()).hasSize(definitions / 5 * 3);
         return spent;
     }
@@ -153,7 +155,7 @@ class AuditCostTest {
     void scales() {
         cost(1_250);
 
-        final long few = Math.min(cost(1_250), cost(1_250));
+        final long few = cost(1_250);
         final long many = cost(10_000);
         assertThat((double) many).as("%d ms against %d ms", many / 1_000_000L, few / 1_000_000L)
                 .isLessThan(24.0 * few);

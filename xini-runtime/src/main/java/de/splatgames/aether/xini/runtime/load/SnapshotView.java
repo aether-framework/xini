@@ -31,7 +31,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.DeclarationChain;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.eval.ConfigurationView;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -287,7 +287,7 @@ final class SnapshotView implements ConfigurationView {
     private static Entry entry(@NotNull final QueryEvaluator queries, @NotNull final LoadKey load,
                                @NotNull final XiniPath path, final boolean secret, @NotNull final ResourceId file,
                                @Nullable final XiniValue raw) {
-        final XiniValue value = SecretPayloads.unmask(raw);
+        final XiniValue value = SecretValues.unmask(raw);
         final boolean masked = secret || raw instanceof XiniValue.Secret;
         if (!(value instanceof XiniValue.Script)) {
             return new Entry(path, file, KeyFacts.Form.DATA, masked, true, value);

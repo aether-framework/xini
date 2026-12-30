@@ -1,4 +1,4 @@
-error[XINI2001]: unterminated script region opened here
+error[XINI2001]: the script that starts here is not closed
  --> mem:/input.xini:3:5
   |
 3 | x = ${ 1 +

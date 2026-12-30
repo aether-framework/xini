@@ -1,0 +1,5 @@
+#xini 1
+port 80
+final name  "x y"
+[server]
+host example.com  # the main one

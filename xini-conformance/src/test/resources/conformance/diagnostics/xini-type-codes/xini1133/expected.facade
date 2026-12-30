@@ -1,0 +1,2 @@
+error XINI1133 mem:/shop/stock.xini:3:6-3:11
+  help: the files of a module share one namespace; rename one of the types

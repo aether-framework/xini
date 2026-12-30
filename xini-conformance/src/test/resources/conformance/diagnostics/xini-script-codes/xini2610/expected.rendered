@@ -1,4 +1,4 @@
-warning[XINI2610]: `bump` needs the write capability, which is not granted; calls will be denied
+warning[XINI2610]: `bump` writes keys, which this file may not do; calls to it will fail
  --> mem:/input.xini:3:8
   |
 3 | mut fn bump(x: int) -> int = x + 1

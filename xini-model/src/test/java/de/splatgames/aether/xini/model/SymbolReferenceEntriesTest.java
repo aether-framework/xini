@@ -278,8 +278,8 @@ class SymbolReferenceEntriesTest {
         final Diagnostic mismatch = only(diagnostics(load), "XINI1102");
 
         assertAll(
-                () -> assertThat(mismatch.message().toPlainString()).contains("found string")
-                        .doesNotContain("found secret", marker),
+                () -> assertThat(mismatch.message().toPlainString()).contains("is a string")
+                        .doesNotContain("is a secret", marker),
                 () -> assertDiagnosticsHide(List.of(mismatch), marker),
                 () -> assertThat(mismatch.notes()).extracting(note -> note.message().toPlainString())
                         .contains("the value is the symbol `MODE`"));

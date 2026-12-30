@@ -82,7 +82,8 @@ public final class XiniFolding implements FoldingProvider {
         final List<FoldingRange> ranges = new ArrayList<>();
         final ArrayDeque<SyntaxNode> nodes = new ArrayDeque<>();
         final ArrayDeque<SyntaxNode> regions = new ArrayDeque<>();
-        nodes.push(checked.syntax().tree().root());
+        final LibraryDocument library = LibraryDocument.of(checked);
+        nodes.push(library == null ? checked.syntax().tree().root() : library.root());
 
         while (!nodes.isEmpty()) {
             poller.step();

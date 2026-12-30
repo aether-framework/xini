@@ -3,8 +3,9 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="limit-what-a-load-may-use" title="Limit what a load may use">
-    <link-summary>Bound the size, the files, the keys and the script work of a load, and read the error a limit
+    <link-summary id="summary">Bound the size, the files, the keys and the script work of a load, and read the error a limit
         reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>Bound how many files, bytes and keys a load reads and how much work its scripts do. Tighten the limits when a
         configuration file comes from someone you do not trust.</p>
     <chapter title="Before you start" id="before-you-start">
@@ -48,6 +49,34 @@
             <a href="grant-scripts-to-a-file.topic">Grant scripts to a file</a> shows.</p>
         <p>These limits bound the work of a script, not the heap of your process. To bound memory and time from
             outside, <a href="run-scripts-in-an-isolated-process.topic">run the scripts in an isolated process</a>.</p>
+    </chapter>
+    <chapter title="Stop a load from another thread" id="cancel-a-load">
+        <primary-label ref="experimental"/>
+        <p>Give the loader a cancellation token when a load, a reload or a save must stop on request, such as when
+            your application shuts down. The token is a <code>XiniCancellation</code>, usually
+            <code>AtomicBoolean::get</code>. Pass it with <code>cancelWhen</code> of
+            <a href="%api%/de/splatgames/aether/xini/host/XiniHostOptions.html"><code>XiniHostOptions</code></a> to
+            <code>host</code> of the loader.</p>
+        <code-block lang="java" src="regions/facadeCancelledLoad.java"/>
+        <p>The example sets the flag before the load and returns
+            <a href="java-api-diagnostics.topic" anchor="XINI5014"><code>XINI5014</code></a>. In your application,
+            another thread sets the flag while the load runs. Both <code>load</code> and <code>tryLoad</code> then
+            throw <code>XiniCancelledException</code>, because a canceled operation has no result to return.</p>
+        <p>A canceled operation leaves no file half-written. The following list shows what each operation
+            leaves:</p>
+        <list>
+            <li>A load returns no configuration.</li>
+            <li>A reload keeps the previous state and its revision.</li>
+            <li>A save canceled before its first file leaves the files and the unsaved changes as they were.</li>
+            <li>A save of several files canceled after its first file keeps the files it wrote, and their changes
+                count as saved. <code>unsavedChanges()</code> lists the rest, and the next save writes it.</li>
+        </list>
+        <p>The loader asks the token often, and from every thread that loads. Read a flag in it: no lock, no wait, no
+            file access. A token that throws does not cancel. The operation ends, and you receive the token's own
+            exception unchanged, from the <code>try</code> forms as well.</p>
+        <p>Reads of a loaded configuration never ask the token. A computed value that runs at read time stops at
+            the script limits of the chapter before instead. Interrupting the thread ends <code>isStale()</code> with
+            the same exception and leaves the interrupt flag set.</p>
     </chapter>
     <chapter title="XINI0040: a file exceeds a limit" id="limit-exceeded">
         <p>The most likely failure is a limit that is lower than a real file needs. <code>Xini.load</code> then throws

@@ -269,7 +269,7 @@ a: long = ${ 1 }
 b: long = ${ let i: int = 1; i }
 c: long = ${ self.i }
 ---
-error XINI2301 5:14
+error XINI2301 5:30
 error XINI2301 6:14
 ===
 undeclared-read-in-match

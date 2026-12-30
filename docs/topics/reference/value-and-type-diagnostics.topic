@@ -5,8 +5,92 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="value-and-type-diagnostics" title="Value and type diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI1011 to XINI2813 that this area can report.</link-summary>
-    <p>The chapters explain 55 codes from <code>XINI1011</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary id="summary">Value and type diagnostics from XINI0120 to XINI2813: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
+    <p>The chapters explain 68 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="XINI0120: unresolved doc link" id="XINI0120">
+        <secondary-label ref="warning"/>
+        <p>A link in a doc comment names nothing in the load, or its destination is neither a declaration nor a web or mail address. A reader who follows it lands nowhere.</p>
+        <p>A link to a declaration is written <code>[server.port]</code>, <code>[key@server.port]</code> or <code>[text](server.port)</code>; a link to a page is an absolute <code>https</code>, <code>http</code> or <code>mailto</code> address. Correct the name, take the one the help offers, or write the text without brackets. Allow the <code>broken-doc-link</code> lint when the target lies outside the load on purpose.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+[server]
+/// Falls back to [server.prot].
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0121: ambiguous doc link" id="XINI0121">
+        <secondary-label ref="warning"/>
+        <p>A link in a doc comment names declarations of more than one kind, such as a module and a section with the same name. The link goes nowhere, because it cannot tell which one is meant.</p>
+        <p>Put the kind before the name: <code>[module@app.db]</code>, <code>[section@app.db]</code> or <code>[key@app.db]</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module app.db
+//! See [app.db].
+[app.db]
+url = 'jdbc:h2:mem:']]></code-block>
+    </chapter>
+    <chapter title="XINI0122: doc link to a member other files cannot see" id="XINI0122">
+        <secondary-label ref="warning"/>
+        <p>The doc comment of a <code>pub</code> member links to a member that other files cannot see. A reader of the member's documentation in another file cannot follow the link, because the target is declared without <code>pub</code> and stays inside its own file.</p>
+        <p>Make the target <code>pub</code>, or remove the link.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module acme.net
+/// Counts in [Base].
+pub unit Ticks: long { t = 1 }
+unit Base: long { b = 1 }]]></code-block>
+    </chapter>
+    <chapter title="XINI0123: unknown doc tag" id="XINI0123">
+        <secondary-label ref="warning"/>
+        <p>A doc comment uses an unknown tag, one that does not exist, or an example names an option that does not exist. The line is shown as text and means nothing to the tools.</p>
+        <p>The tags are <code>@param</code>, <code>@return</code>, <code>@trap</code>, <code>@see</code>, <code>@since</code> and <code>@author</code>. What a declaration says itself has no tag: its type annotation states the type and unit, its value is the default, <code>deprecated("...")</code> deprecates it, and a fenced <code>xini</code> block is an example. The options of an example are <code>ignore</code> and <code>fails=XINInnnn</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+/// @default 8080
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0124: invalid doc tag" id="XINI0124">
+        <secondary-label ref="warning"/>
+        <p>A tag of a doc comment is invalid because it breaks its rule: it is given twice where it may stand once, it names no parameter or no code, it applies to another kind of declaration, its text is too long, or it holds an example. The line is shown as text and tools take nothing from it.</p>
+        <p><code>@return</code> and <code>@since</code> stand once, <code>@since</code> holds at most 64 characters, <code>@param</code> and <code>@return</code> belong to functions, <code>@trap</code> names a code such as <code>XINI3001</code>, <code>@author</code> names a person with an optional <code>https</code> or <code>http</code> address in angle brackets, and an example stands in the description before the first tag.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+/// @since 0.2
+/// @since 0.3
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0125: broken doc example" id="XINI0125">
+        <secondary-label ref="warning"/>
+        <p>An example in a doc comment is not a complete file. An example is a fenced code block whose info string is <code>xini</code>, <code>xini</code> with options, or empty, and it begins with a <code>#xini</code> line, so that a reader can copy it as it stands.</p>
+        <p>Begin the example with <code>#xini 1.1</code>, or mark a block that is no XINI with another info string such as <code>text</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+///
+/// ~~~xini
+/// #xini 1.1
+/// port = 8443
+/// ~~~
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0126: documentation beyond its limit" id="XINI0126">
+        <secondary-label ref="warning"/>
+        <p>The documentation exceeds a limit. For one declaration the limits are 16,384 characters of text, 16 examples, 256 links and 64 tags. Links beyond the 256th, examples beyond the 16th and tags beyond the 64th are not checked. A text over the length limit is still checked.</p>
+        <p>For one check, which covers every file of a load, the limits are 1,024 examples loaded and 16,777,216 characters read by those loads, the 16 MiB of the message. Both are tested before each example is loaded, so the last example loaded can read past the second limit. Once a limit is reached, no further example is loaded, and the code is reported once.</p>
+        <p>Split the text, or move examples to the file doc of the module. When a whole check reaches its limit, check the files in several loads.</p>
+    </chapter>
+    <chapter title="XINI0127: secret value in documentation" id="XINI0127">
+        <secondary-label ref="error"/>
+        <p>A doc comment contains the value of a <code>secret</code> key of the load. Documentation is shown in places where a secret must never appear, so the documentation check refuses it. The message names the key and never the value.</p>
+        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters, or with fewer than two letters and digits, are not compared. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// Use `***` here.
+secret password = '***']]></code-block>
+    </chapter>
+    <chapter title="XINI0128: missing documentation" id="XINI0128">
+        <secondary-label ref="warning"/>
+        <p>A named module, a file with <code>#module</code>, lacks documentation. The lint reports the module when its header has no <code>//!</code> lines, and each <code>pub</code> script declaration without <code>///</code> lines, such as a function, a type, a constant or a unit. Inside a <code>pub</code> type or unit it also reports every field, variant, method and unit entry without <code>///</code> lines, whether it is <code>pub</code> or not. A file without <code>#module</code> is not reported. The lint <code>missing-docs</code> is allowed by default and reports only when it is enabled.</p>
+        <p>Add <code>//!</code> lines to the header of the module, and <code>///</code> lines before each reported declaration.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module acme.net
+port = 8080]]></code-block>
+    </chapter>
     <chapter title="XINI1011: bare text in a list or map" id="XINI1011">
         <secondary-label ref="error"/>
         <p>Bare text cannot be an element of a list or map. Every composite element must be a quoted string, a nested list or map, or a recognized literal. This keeps a composite stable when new literal forms are considered.</p>
@@ -86,16 +170,33 @@
         <code-block lang="plain text"><![CDATA[unit Ticks { t = 1 }
 delay = 40t]]></code-block>
     </chapter>
+    <chapter title="XINI1033: value redacted by an export" id="XINI1033">
+        <secondary-label ref="error"/>
+        <p>The value is the redaction mark <code>&lt;redacted&gt;</code>. An export writes it in place of a value it must not show, such as the value of a <code>secret</code> key, so that the exported file keeps the key, its modifiers and its type but not the value. A XINI file that still holds the mark does not load: a configuration copied from an export would otherwise run with a value that nobody wrote.</p>
+        <p>Put the real value in place of the mark, or remove the key. The mark is refused under every type and without one. Only the bare spelling is the mark: the quoted string <code>"&lt;redacted&gt;"</code> is ordinary text, and so is any value of a file read at INI level, such as an <code>.ini</code> file without a <code>#xini</code> marker. A file read at XINI level refuses the mark whatever its name, also an <code>.ini</code> file loaded with the XINI level.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
+secret password: string = <redacted>]]></code-block>
+    </chapter>
+    <chapter title="XINI1034: size written in KB" id="XINI1034">
+        <secondary-label ref="warning"/>
+        <p>A size is written in <code>KB</code>. In XINI <code>KB</code> is 1000 bytes, as on the label of a disk, but many programs and frameworks read <code>KB</code> as 1024 bytes. A value copied from such a configuration silently becomes smaller than it was meant to be: <code>10KB</code> is 10000 bytes, not 10240.</p>
+        <p>The value keeps its meaning; the warning only asks for a spelling that cannot be misread. Write <code>KiB</code> when 1024 bytes are meant and the SI spelling <code>kB</code> when 1000 bytes are meant. <code>MB</code>, <code>GB</code>, <code>TB</code> and <code>PB</code> are the SI spellings already and get no warning.</p>
+        <code-block lang="plain text"><![CDATA[limit: size = 10KB]]></code-block>
+        <p>Either of these is clear:</p>
+        <code-block lang="plain text"><![CDATA[limit: size = 10KiB
+limit: size = 10kB]]></code-block>
+        <p>The lint is named <code>decimal-kilobyte</code>. On the command line, <code>xini check --allow decimal-kilobyte</code> (or <code>-A XINI1034</code>) turns it off and <code>--deny decimal-kilobyte</code> (<code>-D</code>) makes it an error. A file cannot turn it off for itself, and the loader does not set the level of value lints.</p>
+    </chapter>
     <chapter title="XINI1100: unknown type name" id="XINI1100">
         <secondary-label ref="error"/>
         <p>An unknown type name appears in a declaration. The name resolves nowhere, so the declared type cannot tell the value checker how to interpret the value.</p>
-        <p>The declaration is refused because an unresolved type cannot define a valid contract for its value. Correct the type name or declare the intended type in the visible namespace.</p>
+        <p>The declaration is refused because an unresolved type cannot define a valid contract for its value. Correct the type name or declare the intended type in the visible namespace. A file may declare a type of its own called <code>List</code> or <code>Map</code>; the name then means that type, and the built-in one is written <code>xini.prelude::List</code>.</p>
         <code-block lang="plain text"><![CDATA[x: integer = 1]]></code-block>
     </chapter>
     <chapter title="XINI1102: value of another type than declared" id="XINI1102">
         <secondary-label ref="error"/>
         <p>A value has another type than its declared type accepts. The declaration requires one type, while the supplied value has a different kind.</p>
-        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type.</p>
+        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type. A <code>duration</code> or a <code>size</code> needs a unit, such as <code>5s</code> or <code>5MB</code>, and a <code>boolean</code> is <code>true</code> or <code>false</code>.</p>
         <code-block lang="plain text"><![CDATA[port: int = 80a]]></code-block>
     </chapter>
     <chapter title="XINI1104: value out of range for its declared type" id="XINI1104">
@@ -181,7 +282,7 @@ unit Ratio: double { pct = 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1122: name that cannot name a quantity type" id="XINI1122">
         <secondary-label ref="error"/>
-        <p>Some names cannot name a quantity type because scripts reserve them. Built-in types, script prelude types, script keywords, the wildcard, and reserved future words stay available for their language-defined meanings.</p>
+        <p>Some names cannot name a quantity type because scripts reserve them. Primitive types, <code>never</code>, script keywords, the wildcard, and reserved future words stay available for their language-defined meanings. In a file with <code>#xini 1</code> or <code>#xini 1.0</code> the names <code>List</code>, <code>Map</code>, <code>Result</code>, <code>Section</code> and <code>Value</code> are reserved too; with <code>#xini 1.1</code> a quantity may have one of them.</p>
         <p>Rename the quantity with an NFC script identifier that is not reserved. The declaration remains poisoned after this error, so annotations using its name do not produce a second unknown-type diagnostic.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 unit Result { result = 1 }]]></code-block>
@@ -253,6 +354,15 @@ unit Lives { hp = 1 }
 
 ; main.xini
 y: app.base::Lives = 1hp]]></code-block>
+    </chapter>
+    <chapter title="XINI1133: quantity type declared in two files of one module" id="XINI1133">
+        <secondary-label ref="error"/>
+        <p>The files of a module share one namespace, so a quantity type name may be declared only once in the whole module. A module of several files is a <code>module.xini</code> with its <code>#module</code> line and the files of the same module that it includes. The first declaration in the order of the module's files owns the name: the <code>module.xini</code> first, then its parts in the order of its <code>#include</code> lines. A later declaration of the same name in another file of the module is reported where it stands, with the first declaration as the second place.</p>
+        <p>Remove one of the declarations or give it a distinct name. A type without <code>pub</code> counts too: the other files of the module can name it without a qualifier, so it would hide or be hidden by the other one.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
+#module shop
+#include 'units.xini'
+unit Money { eur = 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1201: key defined twice in one file" id="XINI1201">
         <secondary-label ref="error"/>
@@ -330,6 +440,15 @@ port: int = 8080]]></code-block>
         <p>A modifier has meaning only on the declaration forms assigned to it. Applying one to a check, script block, unit declaration, or unsupported function form would create a flag with no defined behavior.</p>
         <p>Remove the modifier or move the intended behavior to a data key or section that accepts it. The diagnostic names both the rejected modifier and the declaration form so the valid placement can be selected.</p>
         <code-block lang="plain text"><![CDATA[secret check ok = self.port > 0]]></code-block>
+    </chapter>
+    <chapter title="XINI1306: secret key beside a section that is not secret" id="XINI1306">
+        <secondary-label ref="warning"/>
+        <p>A key is written with <code>secret</code>, and keys below the same path are not secret. The modifier on a key covers the value of that key only, so exports, diagnostics and audit output show the other values in plain text. The key and the section may stand in different files. The check applies to every language version, because a secret that stands open does harm in an old file too.</p>
+        <p>Write <code>secret</code> before the section header to mask every key of the section and of its subsections, or write it before each key that needs it. If the other keys are meant to be public, rename the key or the section, or allow the lint <code>secret-key-section</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
+secret db = "postgres://admin@example.org"
+[db]
+password = "visible"]]></code-block>
     </chapter>
     <chapter title="XINI1310: required key without a value" id="XINI1310">
         <secondary-label ref="error"/>

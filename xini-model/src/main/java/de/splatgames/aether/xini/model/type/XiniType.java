@@ -461,7 +461,10 @@ public final class XiniType {
     /**
      * Creates an unresolved declared type, returning a shared built-in when the spelling is built in.
      *
-     * @param name a built-in spelling or a non-reserved NFC script identifier
+     * <p>{@code List} and {@code Map} name the types that a file declares under these names. They are equal to no
+     * result of {@link #listOf(XiniType)} and {@link #mapOf(XiniType)}.
+     *
+     * @param name a built-in spelling or another NFC script identifier
      * @return the built-in or a new named type
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if the name is not a permitted type name
@@ -474,7 +477,7 @@ public final class XiniType {
         if (builtIn != null) {
             return builtIn;
         }
-        if (!isTypeName(name) || "List".equals(name) || "Map".equals(name)) {
+        if (!isTypeName(name)) {
             throw new IllegalArgumentException(preview(name) + " is not a type name");
         }
         return new XiniType(NAMED, XiniValueKind.TYPED, name, false, null, null, List.of(), List.of(), null, null, 0);
@@ -483,7 +486,7 @@ public final class XiniType {
     /**
      * Creates a quantity type over a sized integer type.
      *
-     * @param name a non-built-in NFC script identifier other than {@code List} or {@code Map}
+     * @param name an NFC script identifier that is no primitive type
      * @param baseType one of the eight non-optional sized integer types
      * @param units units in the order written; exactly one has factor one
      * @return a new quantity type retaining unit order
@@ -497,7 +500,7 @@ public final class XiniType {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(baseType, "baseType");
         Objects.requireNonNull(units, "units");
-        if (!isTypeName(name) || builtIn(name) != null || "List".equals(name) || "Map".equals(name)) {
+        if (!isTypeName(name) || builtIn(name) != null) {
             throw new IllegalArgumentException(preview(name) + " cannot name a quantity type");
         }
         if (!isSizedInteger(baseType)) {

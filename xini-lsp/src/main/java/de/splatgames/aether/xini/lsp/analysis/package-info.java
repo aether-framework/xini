@@ -19,7 +19,7 @@
  * publishes.
  *
  * <p>Types are public only so the neighboring registration package can compose them and further editor features can
- * reuse the load. They are implementation details of the experimental language-server API.
+ * reuse the load. They are implementation details of the language server.
  *
  * @author Erik Pförtner
  * @since 0.1.0

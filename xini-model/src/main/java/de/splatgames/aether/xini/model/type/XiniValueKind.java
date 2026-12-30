@@ -23,8 +23,10 @@ package de.splatgames.aether.xini.model.type;
  * {@code Text}, {@code DurationValue}, {@code PeriodValue}, {@code Size}, {@code Quantity}, {@code Temporal},
  * {@code ListValue}, {@code MapValue}, {@code Struct}, {@code Typed}, {@code Script} and {@code Secret} nested in
  * {@link de.splatgames.aether.xini.model.value.XiniValue}. {@link XiniType#kind()} never returns {@link #STRUCT},
- * {@link #SCRIPT} or {@link #SECRET}. A switch intended to remain source-compatible with later minor releases keeps a
- * default branch.
+ * {@link #SCRIPT} or {@link #SECRET}.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Thread safety</h2>
  * Enum constants are immutable and thread-safe.

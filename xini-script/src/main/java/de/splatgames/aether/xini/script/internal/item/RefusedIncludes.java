@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -203,17 +204,26 @@ public final class RefusedIncludes {
             return;
         }
         final String written = decode(path);
-        final boolean reserved = written != null && isReserved(written);
-        if (written == null
-                || !reserved && !(XiniResolvers.checkIncludePath(written) instanceof IncludePathCheck.Rejected)) {
+        if (written == null) {
+            return;
+        }
+        final IncludeEdgeInfo.Failure failure;
+        if (LibraryModules.isAvailable(document.detection()) && IncludeEdgeInfo.Failure.isPrefixed(written)) {
+            failure = IncludeEdgeInfo.Failure.ofPrefixed(written);
+        } else if (isReserved(written)) {
+            failure = IncludeEdgeInfo.Failure.RESERVED_SCHEME;
+        } else {
+            failure = XiniResolvers.checkIncludePath(written) instanceof IncludePathCheck.Rejected
+                    ? IncludeEdgeInfo.Failure.INVALID_REQUEST : null;
+        }
+        if (failure == null) {
             return;
         }
         final int offset = directive.syntax().range().start();
         final LineColumn position = document.unit().text().lines().lineColumn(offset, ColumnUnit.CODE_POINT);
         final XiniFileImage image = Objects.requireNonNull(document.image(), "image");
         rows.add(new AuditedInclude(image.resource(), offset, position.line() + 1, position.column() + 1, written,
-                written, directive.isOptional(), AuditedInclude.Outcome.FAILED, null,
-                reserved ? IncludeEdgeInfo.Failure.RESERVED_SCHEME : IncludeEdgeInfo.Failure.INVALID_REQUEST));
+                written, directive.isOptional(), AuditedInclude.Outcome.FAILED, null, failure));
     }
 
     /**

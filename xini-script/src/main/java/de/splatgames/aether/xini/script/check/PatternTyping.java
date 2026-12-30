@@ -24,10 +24,11 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.pattern.BindingPatternView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.FieldPatternView;
@@ -41,14 +42,16 @@ import de.splatgames.aether.xini.syntax.view.script.pattern.StructPatternView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.TuplePatternView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.TupleStructPatternView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.WildcardPatternView;
+import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import java.util.ArrayDeque;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.BitSet;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,9 +79,12 @@ import java.util.Objects;
 final class PatternTyping {
 
     /**
-     * Number of declared fields that cost one budget step.
+     * Start of the help for a constructor of the language whose name the file has taken; the name follows.
+     *
+     * @since 0.2.0
      */
-    private static final int UNITS_PER_STEP = 64;
+    @NotNull private static final String HIDDEN = "a name of this file hides the constructor; write `"
+            + PreludeNames.path("");
 
     /**
      * A name that a pattern binds.
@@ -320,9 +326,16 @@ final class PatternTyping {
     private Draft typed(@NotNull final PatternView view, @NotNull final CheckType scrutinee,
                         @NotNull final Names names) {
         final Span span = view.syntax().span();
+        if (TypeChecker.spansLines(view.syntax())) {
+            this.reports.narrow(span, TypeChecker.firstLine(anchor(view)));
+        }
         this.checker.step();
         if (!this.checker.enter(span)) {
             return this.abandoned(view, names);
+        }
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.expected(span, Expectation.check(scrutinee));
         }
         try {
             final Draft draft = switch (view) {
@@ -345,6 +358,26 @@ final class PatternTyping {
         } finally {
             this.checker.leave();
         }
+    }
+
+    /**
+     * Returns the token that stands for a pattern written over several lines.
+     *
+     * @param view the pattern
+     * @return the operator of a range, else the first token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final PatternView view) {
+        final SyntaxNode syntax = view.syntax();
+        if (view instanceof RangePatternView) {
+            for (int index = 0; index < syntax.elementCount(); index++) {
+                if (syntax.element(index) instanceof final SyntaxToken token && token.text().startsWith("..")) {
+                    return token;
+                }
+            }
+        }
+        return syntax.firstToken();
     }
 
     /**
@@ -468,15 +501,15 @@ final class PatternTyping {
      * Binds a name to the tested value, or to the value a further alternative shares with the first one.
      *
      * @param token the name
+     * @param name the normalised name of the local
      * @param span the span of the pattern
      * @param type the type of the tested value
      * @param names the names bound so far
      * @return a {@link Draft.Kind#BINDING} node, or poison for a name that is bound twice
      */
     @NotNull
-    private Draft bind(@NotNull final SyntaxToken token, @NotNull final Span span, @NotNull final CheckType type,
-                       @NotNull final Names names) {
-        final String name = ScriptIdentifiers.normalize(token.text());
+    private Draft bind(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Span span,
+                       @NotNull final CheckType type, @NotNull final Names names) {
         final Bound repeated = names.find(name);
         if (repeated != null) {
             this.reports.repeatedBinding(token.span(), CheckReports.bounded(name), repeated.span());
@@ -487,6 +520,7 @@ final class PatternTyping {
         if (sharing != null) {
             bound = Objects.requireNonNull(Objects.requireNonNull(sharing.known, "known").get(name), "bound");
             this.unite(name, type, bound.local(), sharing);
+            bound.local().renamedAs(LocalScopes.Renaming.NONE);
         } else {
             bound = new Bound(this.declare(token, name, type, names.distinct), token.span());
         }
@@ -494,6 +528,34 @@ final class PatternTyping {
         final Draft node = Draft.of(Draft.Kind.BINDING, span, type);
         node.local = bound.local().id();
         return node;
+    }
+
+    /**
+     * Reports whether the match arm around a pattern, or the block around it, reads a plain name.
+     *
+     * @param pattern the syntax of the pattern
+     * @param name the normalised name
+     * @return {@code true} if an expression there is that name
+     * @since 0.2.0
+     */
+    private boolean isRead(@NotNull final SyntaxNode pattern, @NotNull final String name) {
+        SyntaxNode around = pattern;
+        while (around.parent() != null && !around.kind().equals(XiniKind.MATCH_ARM.kind())
+                && !around.kind().equals(XiniKind.BLOCK_EXPR.kind())) {
+            around = around.parent();
+        }
+        final ArrayDeque<SyntaxNode> open = new ArrayDeque<>();
+        open.push(around);
+        while (!open.isEmpty()) {
+            final SyntaxNode node = open.pop();
+            this.checker.step();
+            if (node.kind().equals(XiniKind.NAME_EXPR.kind())
+                    && name.equals(PathTyping.plainName(new NameExprView(node)))) {
+                return true;
+            }
+            node.children().forEach(open::push);
+        }
+        return false;
     }
 
     /**
@@ -567,7 +629,7 @@ final class PatternTyping {
             return this.dropped(inner == null ? List.of() : List.of(inner), span, names);
         }
         if (inner != null) {
-            final Draft node = this.bind(token, span, scrutinee, names);
+            final Draft node = this.bind(token, ScriptIdentifiers.normalize(token.text()), span, scrutinee, names);
             final Draft part = this.typed(inner, scrutinee, names);
             if (node.kind == Draft.Kind.BINDING) {
                 node.children.add(part);
@@ -575,14 +637,17 @@ final class PatternTyping {
             return node;
         }
         if (view.syntax().containsError()) {
-            this.bind(token, span, scrutinee, names);
+            this.bind(token, ScriptIdentifiers.normalize(token.text()), span, scrutinee, names);
             return Draft.error(span);
         }
         final String name = ScriptIdentifiers.normalize(token.text());
         if (this.paths.isUndeclared(name)) {
-            final Draft word = this.word(name, span, scrutinee);
+            final Draft word = this.plainWord(name, span, scrutinee);
             if (word != null) {
                 return word;
+            }
+            if (isWord(name)) {
+                return this.libraryFunction(name, "constant", span);
             }
             if (Character.isUpperCase(name.codePointAt(0))) {
                 this.reports.bindingLooksLikeVariant(token.span(), CheckReports.bounded(name),
@@ -594,21 +659,47 @@ final class PatternTyping {
                     || (target.item() != null && target.item().kind() == ItemKind.CONST))) {
                 return this.constant(target, name, span, scrutinee);
             }
+            if (target != null && isWord(name) && this.paths.isRanked()) {
+                // a new variable of this name would match everything where the reader expects the word of the language
+                return this.hidden(name, "constant", describe(target), span);
+            }
         }
-        return this.bind(token, span, scrutinee, names);
+        return this.bind(token, ScriptIdentifiers.normalize(token.text()), span, scrutinee, names);
+    }
+
+    /**
+     * Types a plain name that the file does not declare, if the language gives it a meaning.
+     *
+     * @param name the normalised name, which the file does not declare but may import from the library
+     * @param span the span of the name
+     * @param scrutinee the type of the tested value
+     * @return the draft node, or {@code null} for a name that is no word of the language
+     * @since 0.2.0
+     */
+    @Nullable
+    private Draft plainWord(@NotNull final String name, @NotNull final Span span,
+                            @NotNull final CheckType scrutinee) {
+        final String member = this.paths.preludeName(name);
+        final Draft word = this.word(member == null ? name : member, name, span, scrutinee);
+        if (word != null && member != null) {
+            this.paths.preludeAlias(name, member, span);
+        }
+        return word;
     }
 
     /**
      * Types a word that the language gives a meaning: {@code None}, {@code NaN}, {@code Infinity} and the constructors,
      * which need their value.
      *
-     * @param name the normalised name, which the file does not declare
+     * @param name the normalised name in the library
+     * @param written the name or the path as the file writes it, for a report
      * @param span the span of the name
      * @param scrutinee the type of the tested value
      * @return the draft node, or {@code null} for any other name
      */
     @Nullable
-    private Draft word(@NotNull final String name, @NotNull final Span span, @NotNull final CheckType scrutinee) {
+    private Draft word(@NotNull final String name, @NotNull final String written, @NotNull final Span span,
+                       @NotNull final CheckType scrutinee) {
         if (name.equals("None")) {
             return this.fitted(Draft.of(Draft.Kind.OPTIONAL, span,
                     CheckType.optionalOf(this.inference.literals().fresh())), scrutinee);
@@ -617,10 +708,66 @@ final class PatternTyping {
             return this.fitted(this.literals.number(name, span, Expectation.infer(), true), scrutinee);
         }
         if (DataTyping.isConstructor(name)) {
-            this.reports.wrongArgumentCount(span, name, 1, 0);
+            this.reports.wrongArgumentCount(span, written, 1, 0);
             return Draft.error(span);
         }
         return null;
+    }
+
+    /**
+     * Reports whether the language gives a name a meaning in a pattern, so that it is never a new variable.
+     *
+     * @param name the normalised name
+     * @return whether it is {@code None}, {@code NaN}, {@code Infinity} or a constructor
+     * @since 0.2.0
+     */
+    private static boolean isWord(@NotNull final String name) {
+        return name.equals("None") || name.equals("NaN") || name.equals("Infinity") || DataTyping.isConstructor(name);
+    }
+
+    /**
+     * Reports a name in a pattern that means something which is no pattern, with the repair for a hidden word.
+     *
+     * @param name the normalised name as written
+     * @param wanted the kind that the position needs
+     * @param kind the kind that the name has
+     * @param span the span of the name
+     * @return poison
+     * @since 0.2.0
+     */
+    @NotNull
+    private Draft hidden(@NotNull final String name, @NotNull final String wanted, @NotNull final String kind,
+                         @NotNull final Span span) {
+        if (DataTyping.isConstructor(name)) {
+            this.reports.wrongKind(span, "tuple variant", kind, name, HIDDEN + name + "(...)`");
+        } else if (name.equals("None")) {
+            this.reports.wrongKind(span, wanted, kind, name, HIDDEN + "None`");
+        } else if (isWord(name)) {
+            this.reports.wrongKind(span, wanted, kind, name,
+                    "a name of this file hides the number; rename the declaration or the import");
+        } else {
+            this.reports.wrongKind(span, wanted, kind, name);
+        }
+        return Draft.error(span);
+    }
+
+    /**
+     * Reports a plain name in a pattern that means a function of the library.
+     *
+     * @param name the normalised name as written, for which {@link PathTyping#preludeName(String)} has an answer
+     * @param wanted the kind that the position needs
+     * @param span the span of the name
+     * @return poison
+     * @since 0.2.0
+     */
+    @NotNull
+    private Draft libraryFunction(@NotNull final String name, @NotNull final String wanted,
+                                  @NotNull final Span span) {
+        final String member = this.paths.preludeName(name);
+        if (member != null) {
+            this.paths.preludeAlias(name, member, span);
+        }
+        return this.hidden(name, wanted, "built-in function", span);
     }
 
     /**
@@ -659,18 +806,28 @@ final class PatternTyping {
         }
         if (!view.isQualified() && view.names().size() == 1) {
             final String name = ScriptIdentifiers.normalize(view.names().getFirst().text());
-            final Draft word = this.paths.isUndeclared(name) ? this.word(name, span, scrutinee) : null;
+            final Draft word = this.paths.isUndeclared(name) ? this.plainWord(name, span, scrutinee) : null;
+            if (word != null) {
+                return word;
+            }
+            if (this.paths.isRanked() && this.paths.preludeName(name) != null) {
+                return this.libraryFunction(name, "constant", span);
+            }
+        }
+        if (PathTyping.isPrelude(view.qualifier()) && view.names().size() == 1) {
+            final String member = this.paths.preludeMember(view.names().getFirst(), span);
+            final Draft word = member == null ? Draft.error(span) : this.word(member, text(view), span, scrutinee);
             if (word != null) {
                 return word;
             }
         }
         if (this.paths.isDynamicVariant(view)
-                && ValueVariant.find(ScriptIdentifiers.normalize(view.names().getFirst().text())) != null) {
+                && ValueVariant.find(ScriptIdentifiers.normalize(view.names().getLast().text())) != null) {
             this.reports.wrongKind(span, "constant", "tuple variant", text(view));
             return Draft.error(span);
         }
         final PathTyping.Target target = this.paths.resolve(view.qualifier(), view.names(), span,
-                XiniNamespace.VALUE, "value", Expectation.check(scrutinee));
+                NamePosition.CONSTANT, Expectation.check(scrutinee));
         return target == null ? Draft.error(span) : this.constant(target, text(view), span, scrutinee);
     }
 
@@ -758,7 +915,7 @@ final class PatternTyping {
             // a variant or `None` is an end only for a type that has no ranges
             final CheckType tested = this.inference.resolve(scrutinee);
             if (!view.syntax().containsError() && !tested.hasError()) {
-                this.reports.patternType(span, this.inference.show(tested), "range");
+                this.reports.rangePattern(span, this.inference.show(tested));
             }
             return Draft.error(span);
         }
@@ -908,23 +1065,41 @@ final class PatternTyping {
         }
         final String name = path.isQualified() || path.names().size() != 1 ? null
                 : ScriptIdentifiers.normalize(path.names().getFirst().text());
-        if (name != null && (DataTyping.isConstructor(name) || name.equals("None")) && this.paths.isUndeclared(name)) {
-            return this.constructor(name, view, span, scrutinee, names);
-        }
         final Span nameSpan = path.syntax().span();
+        final boolean library = PathTyping.isPrelude(path.qualifier()) && path.names().size() == 1;
+        final String member = library ? this.paths.preludeMember(path.names().getFirst(), nameSpan)
+                : name == null ? null : this.paths.preludeName(name);
+        if (member == null && library) {
+            return this.dropped(elements, span, names);
+        }
+        if (member != null && (DataTyping.isConstructor(member) || member.equals("None"))) {
+            if (!library) {
+                this.paths.preludeAlias(name, member, nameSpan);
+            }
+            return this.constructor(member, view, span, scrutinee, names);
+        }
+        if (member != null && !library && this.paths.isRanked()) {
+            final Draft broken = this.libraryFunction(name, "tuple variant", nameSpan);
+            this.dropped(elements, span, names);
+            return broken;
+        }
         final String text = text(path);
         if (this.paths.isDynamicVariant(path)) {
             return this.dynamic(path, view, span, scrutinee, names);
         }
         final PathTyping.Target target = this.paths.resolve(path.qualifier(), path.names(), nameSpan,
-                XiniNamespace.VALUE, "value", Expectation.check(scrutinee));
+                NamePosition.TUPLE_PATTERN, Expectation.check(scrutinee));
         if (target == null) {
             return this.dropped(elements, span, names);
         }
         final TypeTable.Variant variant = target.variant() < 0 ? null : this.paths.variant(target);
         if (variant == null || variant.form() != TypeTable.Form.TUPLE) {
-            this.reports.wrongKind(nameSpan, "tuple variant",
-                    variant == null ? describe(target) : PathTyping.phrase(variant.form()), text);
+            final String kind = variant == null ? describe(target) : PathTyping.phrase(variant.form());
+            if (name != null && this.paths.isRanked()) {
+                this.hidden(name, "tuple variant", kind, nameSpan);
+            } else {
+                this.reports.wrongKind(nameSpan, "tuple variant", kind, text);
+            }
             return this.dropped(elements, span, names);
         }
         final List<TypeTable.Field> fields = variant.fields();
@@ -959,10 +1134,12 @@ final class PatternTyping {
     private Draft dynamic(@NotNull final NamePatternView path, @NotNull final TupleStructPatternView view,
                           @NotNull final Span span, @NotNull final CheckType scrutinee, @NotNull final Names names) {
         final List<PatternView> elements = view.elements();
-        final SyntaxToken token = path.names().getFirst();
+        final SyntaxToken token = path.names().getLast();
         final ValueVariant variant = ValueVariant.find(ScriptIdentifiers.normalize(token.text()));
         if (variant == null) {
-            this.reports.noMember(token.span(), token.text(), "Value");
+            this.reports.noMember(token.span(), token.text(), "Value", this.reports.showsHelp()
+                    ? NearNames.closest(token.span(), ScriptIdentifiers.normalize(token.text()),
+                    Arrays.stream(ValueVariant.values()).map(ValueVariant::text).toList()) : null);
             return this.dropped(elements, span, names);
         }
         if (elements.size() != 1) {
@@ -996,7 +1173,8 @@ final class PatternTyping {
         final int wanted = name.equals("None") ? 0 : 1;
         if (wanted == 0 || elements.size() != wanted) {
             if (!view.syntax().containsError()) {
-                this.reports.wrongArgumentCount(span, name, wanted, elements.size());
+                this.reports.wrongArgumentCount(span, text(Objects.requireNonNull(view.name(), "view.name")), wanted,
+                        elements.size());
             }
             return this.dropped(elements, span, names);
         }
@@ -1049,8 +1227,8 @@ final class PatternTyping {
                          @NotNull final CheckType scrutinee, @NotNull final Names names) {
         final NamePatternView path = view.name();
         final PathTyping.Target target = path == null || path.syntax().containsError() ? null
-                : this.paths.resolve(path.qualifier(), path.names(), path.syntax().span(), XiniNamespace.TYPE,
-                "struct", Expectation.check(scrutinee));
+                : this.paths.resolve(path.qualifier(), path.names(), path.syntax().span(), NamePosition.STRUCT,
+                Expectation.check(scrutinee));
         final String text = path == null ? "" : text(path);
         final Span nameSpan = path == null ? span : path.syntax().span();
         final Draft node = Draft.of(Draft.Kind.STRUCT, span, CheckType.ERROR);
@@ -1059,8 +1237,12 @@ final class PatternTyping {
         if (declared != null) {
             this.fitted(node, scrutinee);
         }
-        final BitSet given = new BitSet();
-        boolean valid = this.fields(view, declared, text, node, given, names);
+        final List<FieldPatternView> fields = view.fields();
+        final GivenFields given = new GivenFields(this.reports, this.checker.budget(), text, declared,
+                fields.stream().map(FieldPatternView::nameToken).filter(Objects::nonNull)
+                        .map(token -> ScriptIdentifiers.normalize(token.text())).toList(),
+                !view.hasRest() && !view.syntax().containsError());
+        boolean valid = this.fields(fields, declared, node, given, names);
         if (declared == null) {
             return Draft.error(span);
         }
@@ -1068,7 +1250,7 @@ final class PatternTyping {
             // a field that the parser could not read is reported there; it is not missing as well
             valid = false;
         } else if (!view.hasRest()) {
-            valid &= this.data.complete(declared, given, text, nameSpan);
+            valid &= given.complete(nameSpan, null);
         }
         return valid ? node : Draft.error(span);
     }
@@ -1076,60 +1258,46 @@ final class PatternTyping {
     /**
      * Types the fields of a struct pattern in source order.
      *
-     * @param view the pattern
+     * @param fields the written fields
      * @param declared the declared fields, or {@code null} when they are unknown
-     * @param text the name of the struct for reports
      * @param node the node that receives the patterns
-     * @param given receives the positions of the given fields; an unknown field makes every position count, so that
-     *         the same mistake is not reported again as a missing field
+     * @param given counts and reports the fields
      * @param names the names bound so far
      * @return whether every field is well-formed, declared and given once
      */
-    private boolean fields(@NotNull final StructPatternView view, @Nullable final List<TypeTable.Field> declared,
-                           @NotNull final String text, @NotNull final Draft node, @NotNull final BitSet given,
-                           @NotNull final Names names) {
-        final Map<String, Integer> positions = new HashMap<>();
-        if (declared != null) {
-            for (int index = 0; index < declared.size(); index++) {
-                if (index % UNITS_PER_STEP == 0) {
-                    this.checker.step();
-                }
-                positions.put(declared.get(index).name(), index);
-            }
-        }
+    private boolean fields(@NotNull final List<FieldPatternView> fields, @Nullable final List<TypeTable.Field> declared,
+                           @NotNull final Draft node, @NotNull final GivenFields given, @NotNull final Names names) {
         boolean valid = true;
-        for (final FieldPatternView field : view.fields()) {
+        for (final FieldPatternView field : fields) {
             this.checker.step();
             final SyntaxToken token = field.nameToken();
             final String name = token == null ? null : ScriptIdentifiers.normalize(token.text());
-            final Integer position = name == null ? null : positions.get(name);
+            final Integer position = given.position(name);
             final CheckType type = position == null || declared == null ? CheckType.ERROR
                     : declared.get(position).type();
             final int index = position == null ? 0 : position;
-            if (field.pattern() == null && position != null && given.get(position)
+            final String meant = name == null || !field.isShorthand() ? null : given.meant(name);
+            // the arm reads the field by its right name, so that one is bound and offered
+            final boolean renamed = meant != null && names.find(meant) == null && this.scopes.find(meant) == null
+                    && this.isRead(field.syntax(), meant) && !this.isRead(field.syntax(), name);
+            if (field.pattern() == null && position != null && given.isGiven(position)
                     && names.find(name) != null) {
                 // the field was given already, which is the one mistake to report
                 valid = false;
             } else if (field.pattern() != null) {
                 this.part(node, index, field.pattern(), type, names);
             } else if (token != null && field.isShorthand()) {
-                this.shorthand(node, index, token, type, names);
+                this.shorthand(node, index, token, renamed ? meant : name, type, names);
             } else {
                 valid = false;
             }
-            if (token == null || position == null) {
+            if (token == null) {
                 valid = false;
-                if (declared != null) {
-                    given.set(0, declared.size());
-                    if (token != null) {
-                        this.reports.structField(token.span(), text, name, "there is no such field");
-                    }
-                }
-            } else if (given.get(position)) {
-                valid = false;
-                this.reports.structField(token.span(), text, name, "the field is given twice");
+                given.skip(null);
             } else {
-                given.set(position);
+                // a shorthand also names the local, which keeps its name
+                valid &= given.give(token.span(), name,
+                        near -> field.pattern() != null || renamed && near.equals(meant) ? near : near + ": " + name);
             }
         }
         return valid;
@@ -1141,16 +1309,21 @@ final class PatternTyping {
      * @param node the node of the struct or variant
      * @param index the declaration index of the field
      * @param token the name
+     * @param name the normalised name of the local
      * @param type the declared type of the field
      * @param names the names bound so far
      */
     private void shorthand(@NotNull final Draft node, final int index, @NotNull final SyntaxToken token,
-                           @NotNull final CheckType type, @NotNull final Names names) {
+                           @NotNull final String name, @NotNull final CheckType type, @NotNull final Names names) {
         node.fields.add(index);
         // the field and the pattern that its name stands for are one level each
         final boolean field = this.checker.enter(token.span());
         final boolean pattern = field && this.checker.enter(token.span());
-        final Draft bound = this.bind(token, token.span(), type, names);
+        final Draft bound = this.bind(token, name, token.span(), type, names);
+        final LocalScopes.Binding local = this.scopes.find(name);
+        if (local != null && local.span().equals(token.span())) {
+            local.renamedAs(LocalScopes.Renaming.FIELD);
+        }
         node.children.add(pattern ? bound : Draft.error(token.span()));
         if (pattern) {
             this.checker.leave();

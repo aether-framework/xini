@@ -16,17 +16,21 @@
 
 package de.splatgames.aether.xini.script;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
-import de.splatgames.aether.xini.model.query.FileKey;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.script.internal.ScriptProviders;
 import de.splatgames.aether.xini.script.support.ScriptLoads;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -81,6 +85,54 @@ class ScriptSyntaxQueryTest {
                 () -> assertThat(retained).isSameAs(document),
                 () -> assertThat(retained.syntax()).isSameAs(loadedTree),
                 () -> assertThat(nonScriptNodesOf(retained.syntax())).containsExactlyElementsOf(loadedNodes));
+    }
+
+    @Test
+    @DisplayName("a file without a script body keeps the loaded tree, which equals the structured one")
+    void keepsTreeWithoutScripts() {
+        final String text = """
+                #xini 1
+                #scripts allow
+                #if windows && true
+                [a.b]
+                list = [1, "}", { x = 2 }]
+                fnord = check
+                #else
+                unit Speed { base = "m/s" }
+                #endif
+                scripted = "${ 1 }"
+                open = { a = [
+                """;
+        for (int end = "#xini 1\n#scripts allow\n".length(); end <= text.length(); end++) {
+            final ScriptLoads.Load load = ScriptLoads.load("app.xini", text.substring(0, end));
+            final FileKey file = new FileKey(load.key(), load.key().root());
+            final XiniDocument document = load.evaluator().get(XiniModelQueries.DOCUMENT, file);
+            final ScriptSyntax syntax = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, file);
+            final XiniParse structured = ScriptProviders.structured(document, document.unit(), Cancellation.NONE);
+            assertThat(syntax.isReparsed()).as("up to %d", end).isFalse();
+            assertThat(syntax.tree().green().isEquivalentTo(structured.tree().green())).as("up to %d", end).isTrue();
+            assertThat(XiniLanguage.of(document.level(), document.options()).parse(document.unit()).diagnostics())
+                    .as("up to %d", end).isEqualTo(structured.diagnostics());
+        }
+    }
+
+    @Test
+    @DisplayName("every form of a script is parsed with its structure, also while it is typed")
+    void reparsesEveryForm() {
+        for (final String form : List.of("fn f() -> int { 1 }", "pub fn f() { }", "check c = true",
+                "script { fn g() { } }", "k = ${ 1 }")) {
+            for (int end = 0; end <= form.length(); end++) {
+                final String typed = form.substring(0, end);
+                final ScriptLoads.Load load = ScriptLoads.load("app.xini",
+                        "#xini 1\n#scripts allow\n" + typed + "\n");
+                final FileKey file = new FileKey(load.key(), load.key().root());
+                final XiniDocument document = load.evaluator().get(XiniModelQueries.DOCUMENT, file);
+                final ScriptSyntax syntax = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, file);
+                final XiniParse structured = ScriptProviders.structured(document, document.unit(), Cancellation.NONE);
+                assertThat(syntax.tree().green().isEquivalentTo(structured.tree().green())).as(typed).isTrue();
+                assertThat(syntax.isReparsed() || end < form.length()).as(typed).isTrue();
+            }
+        }
     }
 
     @Test

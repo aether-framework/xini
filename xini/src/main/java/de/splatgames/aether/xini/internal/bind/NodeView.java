@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.xini.XiniSection;
 import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.bind.XiniDecodeException;
+import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.bind.XiniNode;
 import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
@@ -30,6 +31,7 @@ import de.splatgames.aether.xini.internal.bridge.NodeAccess;
 import de.splatgames.aether.xini.internal.failure.AccessFailures;
 import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.internal.failure.Failure;
+import de.splatgames.aether.xini.internal.quantity.QuantityRecords;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
 import de.splatgames.aether.xini.internal.read.ReadOutcome;
@@ -39,7 +41,7 @@ import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.internal.view.ReadView;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
@@ -218,7 +220,7 @@ final class NodeView implements XiniNode, NodeAccess {
     @NotNull
     @Override
     public XiniValue revealedValue() {
-        return SecretPayloads.unmask(this.value());
+        return SecretValues.unmask(this.value());
     }
 
     /**
@@ -255,6 +257,18 @@ final class NodeView implements XiniNode, NodeAccess {
     }
 
     /**
+     * Returns the quantity records the loader of the read state registered, which a token read of record elements
+     * needs and only meets while it decodes.
+     *
+     * @return quantity records of the bound state
+     * @since 0.2.0
+     */
+    @NotNull
+    QuantityRecords quantityRecords() {
+        return this.session.state().quantityRecords();
+    }
+
+    /**
      * Reads one scalar through the same conversion matrix as a typed getter.
      *
      * @param <T> result type
@@ -278,7 +292,65 @@ final class NodeView implements XiniNode, NodeAccess {
         if (outcome instanceof final ReadOutcome.Value<T> success) {
             return success.value();
         }
-        throw this.accessFailure(located, outcome);
+        throw this.accessFailure(located, outcome, null);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @param <T> requested type
+     * @param type requested scalar class
+     * @param kind what the element is read for
+     * @return the converted value
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws XiniDecodeException if the class has no conversion
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public <T> T readElement(@NotNull final Class<T> type, @NotNull final Element kind) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(kind, "kind");
+        final JavaTarget<T> target = JavaTarget.of(type);
+        if (target == null) {
+            throw new XiniDecodeException("unsupported scalar class: " + type.getName());
+        }
+        final EntryRead located = this.located();
+        final ReadOutcome<T> outcome = elementRead(located, target, kind);
+        if (outcome instanceof final ReadOutcome.Value<T> success) {
+            return success.value();
+        }
+        throw this.accessFailure(located, outcome, kind);
+    }
+
+    /**
+     * Reads one element strictly and then with the fallbacks of its kind.
+     *
+     * @param <T> result type
+     * @param located element read
+     * @param target Java target
+     * @param kind kind of read
+     * @return outcome of the first read that applies
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings("unchecked")
+    private static <T> ReadOutcome<T> elementRead(@NotNull final EntryRead located,
+                                                  @NotNull final JavaTarget<T> target,
+                                                  @NotNull final Element kind) {
+        final ReadOutcome<T> strict = TypedReads.read(located, target, TypedReads.Shape.SCALAR, false);
+        if (!(strict instanceof final ReadOutcome.Fault<T> fault)) {
+            return strict;
+        }
+        if (kind == Element.RELAXED_BINDING && target.type().isEnum()
+                && fault.code() == XiniAccessCodes.ENUM_CONSTANT_UNKNOWN) {
+            return TypedReads.read(located, target, TypedReads.Shape.SCALAR, true);
+        }
+        if (target == JavaTarget.LONG
+                && SecretValues.unmask(TypedReads.value(located)) instanceof XiniValue.Size) {
+            return (ReadOutcome<T>) TypedReads.read(located, JavaTarget.SIZE, TypedReads.Shape.SCALAR, false);
+        }
+        return strict;
     }
 
     /**
@@ -308,13 +380,13 @@ final class NodeView implements XiniNode, NodeAccess {
                     ? new ReadOutcome.Fault<>(fault.code(), Bounded.head(typeName), fault.found(), fault.at(),
                     fault.lenientReads(), fault.detail(), fault.advice())
                     : outcome;
-            throw this.accessFailure(located, named);
+            throw this.accessFailure(located, named, null);
         }
         final XiniQuantity quantity = success.value();
         if (!quantity.type().name().equals(typeName)) {
             throw this.accessFailure(located, new ReadOutcome.Fault<>(
                     de.splatgames.aether.xini.diagnostic.XiniAccessCodes.TYPE_MISMATCH,
-                    Bounded.head(typeName), Bounded.head(quantity.type().name()), "", false, null));
+                    Bounded.head(typeName), Bounded.head(quantity.type().name()), "", false, null), null);
         }
         return quantity;
     }
@@ -331,7 +403,7 @@ final class NodeView implements XiniNode, NodeAccess {
         final EntryRead located = this.located();
         final XiniValue accessed = this.value();
         final boolean secret = accessed instanceof XiniValue.Secret;
-        final XiniValue unmasked = secret ? SecretPayloads.reveal((XiniValue.Secret) accessed) : accessed;
+        final XiniValue unmasked = secret ? SecretValues.reveal((XiniValue.Secret) accessed) : accessed;
         if (!(unmasked instanceof final XiniValue.ListValue list)) {
             throw this.typeMismatch(located, "list", accessed.type().name());
         }
@@ -383,7 +455,7 @@ final class NodeView implements XiniNode, NodeAccess {
         if (located.kind() == EntryRead.Kind.VALUE) {
             final XiniValue accessed = TypedReads.value(located);
             final boolean secret = accessed instanceof XiniValue.Secret;
-            final XiniValue unmasked = secret ? SecretPayloads.reveal((XiniValue.Secret) accessed) : accessed;
+            final XiniValue unmasked = secret ? SecretValues.reveal((XiniValue.Secret) accessed) : accessed;
             if (unmasked instanceof final XiniValue.MapValue map) {
                 final LinkedHashMap<String, XiniNode> result = new LinkedHashMap<>();
                 for (final Map.Entry<String, XiniValue> entry : map.entries().entrySet()) {
@@ -423,7 +495,8 @@ final class NodeView implements XiniNode, NodeAccess {
     }
 
     /**
-     * Binds a nested record using fresh default binding options and a caller lookup.
+     * Binds a nested record using fresh default binding options, the caller lookup and the unknown-key policy of the
+     * enclosing bind.
      *
      * @param type record class
      * @param lookup caller lookup
@@ -443,8 +516,8 @@ final class NodeView implements XiniNode, NodeAccess {
         if (this.usage != null) {
             this.usage.recordSectionRead();
         }
-        return RecordBinder.bindNode(this.session, this.path, type, BindOptions.defaults().withLookup(lookup),
-                this.depth + 1);
+        return RecordBinder.bindNode(this.session, this.path, type,
+                this.session.inheritUnknownKeys(BindOptions.defaults().withLookup(lookup)), this.depth + 1);
     }
 
     /**
@@ -484,23 +557,45 @@ final class NodeView implements XiniNode, NodeAccess {
      *
      * @param located located read
      * @param outcome failed outcome
+     * @param kind kind of element read, or {@code null} for a codec read
      * @return exception to throw
      */
     @NotNull
     private RuntimeException accessFailure(@NotNull final EntryRead located,
-                                           @NotNull final ReadOutcome<?> outcome) {
+                                           @NotNull final ReadOutcome<?> outcome,
+                                           @Nullable final Element kind) {
         if (outcome instanceof ReadOutcome.Computed<?>) {
             return this.scriptDenied(located);
         }
         if (outcome instanceof final ReadOutcome.Fault<?> fault) {
-            final ReadOutcome.Fault<?> positioned = this.position.isEmpty() ? fault : new ReadOutcome.Fault<>(
-                    fault.code(), fault.expected(), fault.found(), this.position + fault.at(),
-                    fault.lenientReads(), fault.detail());
-            final Failure failure = AccessFailures.typeFault(
-                    this.session.state(), located.entry(), this.readBase(), this.path, "decode", positioned);
+            final boolean remedy = kind != Element.TOKEN && fault.lenientReads();
+            final ReadOutcome.Fault<?> positioned = this.position.isEmpty() && remedy == fault.lenientReads()
+                    ? fault : new ReadOutcome.Fault<>(fault.code(), fault.expected(), fault.found(),
+                    this.position + fault.at(), remedy, fault.detail());
+            final Failure failure = this.typeFailure(located.entry(), positioned, kind);
             return Exceptions.type(failure, this.path, positioned.expected(), positioned.found());
         }
         return new XiniDecodeException("the node has no value");
+    }
+
+    /**
+     * Words a type fault as the failing read words it: record binding names its own options.
+     *
+     * @param entry entry that holds the value, or {@code null} for an in-memory value
+     * @param fault positioned fault
+     * @param kind kind of element read, or {@code null} for a codec read
+     * @return failure with one diagnostic
+     * @since 0.2.0
+     */
+    @NotNull
+    private Failure typeFailure(@Nullable final ResolvedEntry entry, @NotNull final ReadOutcome.Fault<?> fault,
+                                @Nullable final Element kind) {
+        final PublishedState state = this.session.state();
+        if (kind == null || kind == Element.TOKEN) {
+            return AccessFailures.typeFault(state, entry, this.readBase(), this.path, "decode", fault);
+        }
+        return Failure.of(DiagnosticList.of(List.of(AccessFailures.bindingFaultDiagnostic(
+                state, entry, this.readBase(), this.path, "decode", fault))), state.plan());
     }
 
     /**

@@ -1,0 +1,5 @@
+#xini 1
+ports: list<int> = [80]
+hosts: [string] = ["a"]
+sizes: map<string, int> = {}
+nested: List<list<int>> = [[1]]

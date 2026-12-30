@@ -195,7 +195,7 @@ public final class ApiSurface {
             final InnerClassInfo ownInner = ownInnerClass(model);
             final int accessFlags = ownInner == null ? model.flags().flagsMask() : ownInner.flagsMask();
             apiClasses.add(new ApiClass(data.module(), data.binaryName(), data.relativePath(), model, accessFlags,
-                    stability));
+                    stability, internalMark(data, classes, packages)));
             final PermittedSubclassesAttribute permitted = model.findAttribute(Attributes.permittedSubclasses())
                     .orElse(null);
             if (permitted != null && !isEnum(model)) {
@@ -487,6 +487,39 @@ public final class ApiSurface {
     }
 
     /**
+     * Tells by which mark an accessible class outside a package named {@code internal} is internal.
+     *
+     * <p>A class in a package with an {@code internal} segment is internal by its place and carries no mark here. The
+     * mark of the package wins over a mark of the class, because the package line of a listing already covers every
+     * class in it.
+     *
+     * @param data accessible class to classify
+     * @param classes all parsed classes
+     * @param packages package-level statuses
+     * @return the mark that makes the class internal, {@link InternalMark#NONE} when none does
+     */
+    @NotNull
+    private static InternalMark internalMark(@NotNull final ClassData data,
+                                             @NotNull final Map<String, ClassData> classes,
+                                             @NotNull final Map<String, PackageStatus> packages) {
+        final String packageName = packageName(data.binaryName());
+        if (containsInternalSegment(packageName)) {
+            return InternalMark.NONE;
+        }
+        if (packages.getOrDefault(packageName, PackageStatus.NONE).internal()) {
+            return InternalMark.PACKAGE;
+        }
+        ClassData current = data;
+        while (current != null) {
+            if (hasAnnotation(current.model(), INTERNAL)) {
+                return InternalMark.TYPE;
+            }
+            current = enclosing(current, classes);
+        }
+        return InternalMark.NONE;
+    }
+
+    /**
      * Adds canonical type and member annotation lines not hidden by an experimental scope.
      *
      * @param data accessible declaring class
@@ -704,6 +737,30 @@ public final class ApiSurface {
     }
 
     /**
+     * Names the mark that makes an accessible class outside a package named {@code internal} internal.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public enum InternalMark {
+
+        /**
+         * No mark: the class is not internal, or it is internal by a package named {@code internal}.
+         */
+        NONE,
+
+        /**
+         * {@code ApiStatus.Internal} on the class or on a class that encloses it, in a package without the mark.
+         */
+        TYPE,
+
+        /**
+         * {@code ApiStatus.Internal} on the package, whether or not the class carries the mark as well.
+         */
+        PACKAGE
+    }
+
+    /**
      * Describes one accessible compiled class and its effective stability.
      *
      * @param module declaring module artifact id
@@ -712,11 +769,13 @@ public final class ApiSurface {
      * @param model parsed class model
      * @param accessFlags top-level or member-class access flags
      * @param stability effective compatibility treatment
+     * @param internalMark mark that makes the class internal outside a package named {@code internal}
      * @author Erik Pförtner
      * @since 0.1.0
      */
     public record ApiClass(@NotNull String module, @NotNull String binaryName, @NotNull String relativePath,
-                           @NotNull ClassModel model, int accessFlags, @NotNull Stability stability) {
+                           @NotNull ClassModel model, int accessFlags, @NotNull Stability stability,
+                           @NotNull InternalMark internalMark) {
 
         /**
          * Rejects null reference components.
@@ -730,6 +789,7 @@ public final class ApiSurface {
             Objects.requireNonNull(relativePath, "relativePath");
             Objects.requireNonNull(model, "model");
             Objects.requireNonNull(stability, "stability");
+            Objects.requireNonNull(internalMark, "internalMark");
         }
     }
 

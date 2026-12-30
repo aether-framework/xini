@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="choose-your-path" title="Choose your path">
-    <link-summary>Pick the reading list for your role: Java application, configuration files, INI migration or untrusted files.</link-summary>
+    <link-summary id="summary">Pick the reading list for your role: Java application, configuration files, INI migration or untrusted files.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Choose your path</title>
         <description>Pick the reading list that matches your work and read its pages in order.</description>
@@ -35,7 +36,7 @@
                     <a href="declare-the-type-of-a-key.topic"
                        summary="Write a type after a key, so a wrong value stops the load.">Declare the type of a key</a>
                     <a href="give-a-number-its-unit.topic"
-                       summary="Declare units such as game ticks and have every amount checked.">Give a number its unit</a>
+                       summary="Declare units such as game ticks and have typed amounts checked.">Give a number its unit</a>
                     <a href="group-keys-in-sections.topic"
                        summary="Nest settings with dotted section headers.">Group keys in sections</a>
                     <a href="split-a-configuration-into-files.topic"

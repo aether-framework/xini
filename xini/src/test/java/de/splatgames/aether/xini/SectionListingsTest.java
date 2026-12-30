@@ -22,7 +22,7 @@ import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniEntry;
 import org.jetbrains.annotations.NotNull;
@@ -209,7 +209,7 @@ class SectionListingsTest {
                 () -> assertThat(snapshot.toTree().get("x")).isSameAs(script),
                 () -> assertThat(snapshot.toMap().get("y")).isInstanceOf(XiniValue.Secret.class),
                 () -> assertThat(snapshot.getValue("y")).isInstanceOfSatisfying(XiniValue.Secret.class,
-                        secret -> assertThat(SecretPayloads.reveal(secret)).isInstanceOf(XiniValue.Script.class)),
+                        secret -> assertThat(SecretValues.reveal(secret)).isInstanceOf(XiniValue.Script.class)),
                 () -> assertThat(snapshot.findValue("y")).isInstanceOf(XiniValue.Secret.class),
                 () -> assertThat(snapshot.entries().get(2).value()).isInstanceOf(XiniValue.Secret.class),
                 () -> assertThat(List.of(snapshot.toMap(), snapshot.toTree(), snapshot.entries(),

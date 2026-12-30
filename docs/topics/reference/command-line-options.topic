@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="command-line-options" title="Command-line options">
-    <link-summary>Look up every command, option, default and exit status of the xini command line.</link-summary>
+    <link-summary id="summary">Look up every command, option, default and exit status of the xini command line.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up every command, option and exit status of the <code>xini</code> command line. Each row gives the
         spelling, the value it takes and what it does.</p>
     <chapter title="Commands" id="commands">
@@ -81,7 +82,7 @@
                 <td><code>--diagnostic-format</code>, <code>--message-format</code></td>
                 <td><code>human</code>, <code>short</code>, <code>raw</code>, <code>json</code> or <code>sarif</code></td>
                 <td><code>human</code></td>
-                <td>Selects the format of the reported diagnostics.</td>
+                <td>Selects the format of the reported diagnostics; <code>short</code> writes no notes.</td>
             </tr>
             <tr id="diagnostics-output">
                 <td><code>--diagnostics-output</code></td>
@@ -218,13 +219,20 @@
                 <td><code>--secrets</code></td>
                 <td><code>redact</code> or <code>omit</code></td>
                 <td><code>redact</code></td>
-                <td>Writes secret keys with the mask <code>***</code>, or leaves them out.</td>
+                <td>Writes secret keys without their value, or leaves them out. JSON shows <code>***</code>; XINI shows the
+                    placeholder <code>&lt;redacted&gt;</code>, which does not load.</td>
             </tr>
             <tr id="export-omit-computed">
                 <td><code>--omit-computed</code></td>
                 <td>None</td>
                 <td>Off</td>
-                <td>Leaves out keys whose value is a script; without it such a key fails its file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>.</td>
+                <td>Leaves out keys whose value is a script; without it such a key fails its file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. The same as <code>--computed omit</code>; the two options are not given together.</td>
+            </tr>
+            <tr id="export-computed">
+                <td><code>--computed</code></td>
+                <td><code>evaluate</code>, <code>source</code> or <code>omit</code></td>
+                <td><code>evaluate</code></td>
+                <td>Chooses what happens to keys whose value is a script. The command line grants no script, so <code>evaluate</code> fails such a file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a> and <code>source</code> with one <a href="save-and-export-diagnostics.topic" anchor="XINI4102"><code>XINI4102</code></a> per key; <code>omit</code> leaves the keys out. <code>source</code> needs <code>--format xini</code>; with <code>--format json</code> the run ends before anything is written, reported as <code>XINI7111</code>.</td>
             </tr>
         </table>
         <note>The option <code>--output</code> deletes files: every run removes the outputs that earlier runs recorded
@@ -261,7 +269,7 @@
                 <td><code>--output</code>, <code>-o</code></td>
                 <td><code>migrate</code></td>
                 <td>A file</td>
-                <td>The input name with <code>.xini</code></td>
+                <td>The input name with <code>.xini</code>, or with <code>.migrated.xini</code> for a <code>.xini</code> input</td>
                 <td>Writes the result to this file.</td>
             </tr>
             <tr id="migrate-force">
@@ -275,11 +283,12 @@
         <p>An option of <code>migrate</code> takes its value after a space or after <code>=</code>. The command does
             not read standard input, so the operand <code>-</code> is a usage error. A migration is refused with
             <code>XINI7150</code> when the file already is a XINI-level file and with <code>XINI7151</code> when it
-            does not load at INI level.</p>
+            does not load at INI level. It never writes over its input.</p>
     </chapter>
     <chapter title="Exit statuses" id="exit-statuses">
-        <p>Every command ends with one of six statuses. A status with several rows means different things
-            for different commands.</p>
+        <p>Every command ends with one of seven statuses, and each status means the same for every command. A
+            status that only some commands can return, or whose cause differs by command, has a row for each of
+            them.</p>
         <table style="header-row">
             <tr>
                 <td>Status and command</td>
@@ -295,19 +304,19 @@
             </tr>
             <tr>
                 <td>1: <code>format</code></td>
-                <td><code>--check</code> finds a file that would change, or a file does not load</td>
+                <td><code>--check</code> finds a file that would change</td>
             </tr>
             <tr>
                 <td>1: <code>migrate</code>, already a XINI-level file</td>
                 <td>The file already is a XINI-level file, reported as <a href="tooling-diagnostics.topic" anchor="XINI7150"><code>XINI7150</code></a></td>
             </tr>
             <tr>
-                <td>1: <code>migrate</code>, not an INI file</td>
-                <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
-            </tr>
-            <tr>
                 <td>1: <code>migrate</code>, target exists</td>
                 <td>The target exists, reported as <a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
+            </tr>
+            <tr>
+                <td>1: <code>migrate</code>, target is the input</td>
+                <td>The target is the file that is being migrated, reported as <a href="tooling-diagnostics.topic" anchor="XINI7154"><code>XINI7154</code></a></td>
             </tr>
             <tr>
                 <td>1: <code>explain</code></td>
@@ -315,7 +324,19 @@
             </tr>
             <tr id="status-2">
                 <td>2, all commands</td>
-                <td>Usage error</td>
+                <td>Usage error, or a directory without a file to work on</td>
+            </tr>
+            <tr>
+                <td>2: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code>, operand not taken</td>
+                <td>Standard input (<code>-</code>), or a file that is not a regular file, such as a named pipe</td>
+            </tr>
+            <tr>
+                <td>2: <code>check</code>, <code>export</code>, <code>format</code>, file outside</td>
+                <td>A file outside the working directory, reported as <code>AN0824</code></td>
+            </tr>
+            <tr>
+                <td>2: <code>migrate</code>, directory</td>
+                <td>A directory in place of the file</td>
             </tr>
             <tr>
                 <td>2: <code>explain</code></td>
@@ -330,21 +351,39 @@
                 <td>An input lies in the output directory, reported as <a href="tooling-diagnostics.topic" anchor="XINI7112"><code>XINI7112</code></a></td>
             </tr>
             <tr id="status-3">
-                <td>3, all commands</td>
-                <td>A file cannot be read or written</td>
+                <td>3: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code></td>
+                <td>A file is missing or cannot be read or written, reported for a write as
+                    <a href="tooling-diagnostics.topic" anchor="XINI7109"><code>XINI7109</code></a></td>
             </tr>
             <tr id="status-4">
                 <td>4, all commands</td>
-                <td>Internal error; follow <a href="internal-errors.topic">Internal errors</a></td>
+                <td>Internal error, reported in one line; follow <a href="internal-errors.topic">Internal errors</a></td>
+            </tr>
+            <tr id="status-5">
+                <td>5: <code>format</code></td>
+                <td>A file has a syntax error, cannot be decoded or is too large, or the formatter refuses it, as with
+                    <a href="tooling-diagnostics.topic" anchor="XINI7005"><code>XINI7005</code></a>; the file is left
+                    as it is and its first error is printed</td>
+            </tr>
+            <tr>
+                <td>5: <code>migrate</code></td>
+                <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
             </tr>
             <tr id="status-130">
-                <td>130, all commands</td>
+                <td>130: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code></td>
                 <td>Canceled</td>
             </tr>
         </table>
+        <p>A run can meet several of these conditions. Status 3 wins over 2 and over 5: a missing file beside a
+            file outside the working directory ends the run with 3. A usage error in the options ends the run
+            before any file is read, with 2.</p>
+        <p>The commands install no signal handler. <code>Ctrl+C</code> in a terminal makes the Java runtime end
+            the process with status 130, whatever the command had found until then. A Java program that runs the
+            command line can interrupt the thread of the run instead. A status 3 or 4 that the run had reached is
+            kept then.</p>
         <p>The command line reports its own problems with the codes
             <a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a> to <code>XINI7112</code>
-            and <code>XINI7150</code> to <code>XINI7153</code>.</p>
+            and <code>XINI7150</code> to <code>XINI7154</code>.</p>
     </chapter>
     <seealso style="cards">
         <category ref="reference">

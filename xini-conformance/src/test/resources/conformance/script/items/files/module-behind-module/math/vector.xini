@@ -1,0 +1,4 @@
+#xini 1
+#module math.vector
+#scripts allow
+script { pub fn twice(x: int) -> int = x * 2; }

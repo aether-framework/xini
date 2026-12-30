@@ -157,7 +157,8 @@ public final class XiniSaveOptions {
      * Returns a copy that permits or forbids an explicit in-place fallback.
      *
      * <p>The fallback is attempted only when atomic replacement is unsupported. A successful fallback is reported as
-     * {@link SaveResult.Status#WRITTEN_IN_PLACE} and with {@code XINI4039}.
+     * {@link SaveResult.Status#WRITTEN_IN_PLACE} and with {@code XINI4039}. It does not cover a directory in which no
+     * temporary file can be created: there the write is refused, also when the file itself is writable.
      *
      * @param allowed whether in-place rewriting is allowed
      * @return this instance when unchanged, otherwise a new option set
@@ -273,6 +274,9 @@ public final class XiniSaveOptions {
      *
      * <p>Constants are immutable and thread-safe.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -304,6 +308,12 @@ public final class XiniSaveOptions {
      * {@link de.splatgames.aether.xini.store.plan.CommentPolicy}; callers map them by name without exposing that
      * experimental type from stable API. At INI level a semicolon or hash after a value belongs to the value, so
      * {@link #NONE} has the same effect as {@link #SAME_LINE}. Constants are immutable and thread-safe.
+     *
+     * <p>Documentation lines above the entry, written {@code ///}, always leave with it: above the next entry they
+     * would document that one.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

@@ -1,0 +1,6 @@
+#xini 1
+#include 'base.xini'
+size = 3
+final tall = 4
+[box]
+x = 5

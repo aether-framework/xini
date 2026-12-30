@@ -35,8 +35,8 @@ check ordered = self.min <= self.max
 ```
 
 Granted `allow`, the load fails with `XINI3022` "check `pool.ordered` failed: the check is false" (probed). Under
-the default host grant `deny`, the file loads with the warning `XINI2015` "this file contains 1 script forms that
-will not run: the host grants `deny`" (probed), and the check never runs. To get the check, the host must grant
+the default host grant `deny`, the file loads with the warning `XINI2015` "1 script in this file will not run: the
+host grants `deny`" (probed), and the check never runs. To get the check, the host must grant
 `allow`, and that grant also admits `loop { }`, recursion, `extern fn` declarations and every capability the host
 registered. Limits stop a runaway script, but only after it has spent its budget, at every read.
 

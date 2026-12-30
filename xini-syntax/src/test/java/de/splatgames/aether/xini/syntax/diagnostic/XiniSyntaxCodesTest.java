@@ -48,8 +48,8 @@ class XiniSyntaxCodesTest {
     }
 
     @Test
-    @DisplayName("the enum declares twenty-five codes in id order")
-    void declaresTwentyFiveCodes() {
+    @DisplayName("the enum declares twenty-seven codes in id order")
+    void declaresTwentySevenCodes() {
         assertAll(
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(Enum::name).containsExactly(
                         "UNSUPPORTED_VERSION", "MALFORMED_MARKER", "MISPLACED_MARKER", "MARKER_IS_COMMENT",
@@ -58,18 +58,21 @@ class XiniSyntaxCodesTest {
                         "TEXT_AFTER_SECTION_HEADER", "KEY_WITHOUT_VALUE", "MISSING_DELIMITER", "EMPTY_KEY",
                         "TEXT_AFTER_VALUE", "COMMENT_LIKE_VALUE", "INVALID_NAME_CHARACTER", "UNEXPECTED_CHARACTER",
                         "EXPECTED_TOKEN", "LIMIT_EXCEEDED", "RESERVED_ANNOTATION", "RESERVED_APPEND",
-                        "RESERVED_ATTRIBUTE"),
+                        "RESERVED_ATTRIBUTE", "NEEDS_VERSION", "DEPRECATED_FEATURE"),
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(XiniSyntaxCodes::id).containsExactly(
                         "XINI0001", "XINI0002", "XINI0003", "XINI0004", "XINI0005", "XINI0006", "XINI0007",
-                        "XINI0010", "XINI0011", "XINI0012", "XINI0013", "XINI0020", "XINI0021", "XINI0022",
+                        "XINI0010", "XINI0011", "XINI0012", "XINI0013", "XINI0020",
+                        "XINI0021", "XINI0022",
                         "XINI0023", "XINI0024", "XINI0026", "XINI0028", "XINI0029", "XINI0030", "XINI0031",
-                        "XINI0040", "XINI0050", "XINI0051", "XINI0052"),
+                        "XINI0040", "XINI0050", "XINI0051", "XINI0052", "XINI0008", "XINI0009"),
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(XiniSyntaxCodes::defaultSeverity).containsExactly(
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.WARNING,
-                        Severity.ERROR, Severity.INFO, Severity.ERROR, Severity.ERROR, Severity.WARNING,
+                        Severity.ERROR, Severity.INFO, Severity.ERROR,
+                        Severity.ERROR, Severity.WARNING,
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR,
                         Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR,
-                        Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR));
+                        Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
+                        Severity.WARNING));
     }
 
     @Test
@@ -83,7 +86,7 @@ class XiniSyntaxCodesTest {
     }
 
     @Test
-    @DisplayName("only two warning codes are configurable lints")
+    @DisplayName("only three warning codes are configurable lints")
     void lintsAreSpecified() {
         assertAll(
                 () -> assertThat(XiniSyntaxCodes.MISSING_MARKER.lint().name()).isEqualTo("missing-marker"),
@@ -94,9 +97,13 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.COMMENT_LIKE_VALUE.lint().defaultLevel())
                         .isEqualTo(LintLevel.WARN),
                 () -> assertThat(XiniSyntaxCodes.COMMENT_LIKE_VALUE.lint().group()).isNull(),
+                () -> assertThat(XiniSyntaxCodes.DEPRECATED_FEATURE.lint().name()).isEqualTo("deprecated-feature"),
+                () -> assertThat(XiniSyntaxCodes.DEPRECATED_FEATURE.lint().defaultLevel()).isEqualTo(LintLevel.WARN),
+                () -> assertThat(XiniSyntaxCodes.DEPRECATED_FEATURE.lint().group()).isNull(),
                 () -> assertThat(List.of(XiniSyntaxCodes.values()))
                         .filteredOn(code -> code != XiniSyntaxCodes.MISSING_MARKER
-                                && code != XiniSyntaxCodes.COMMENT_LIKE_VALUE)
+                                && code != XiniSyntaxCodes.COMMENT_LIKE_VALUE
+                                && code != XiniSyntaxCodes.DEPRECATED_FEATURE)
                         .allSatisfy(code -> assertThat(code.lint()).isNull()));
     }
 
@@ -112,7 +119,7 @@ class XiniSyntaxCodesTest {
                 "key without `=`", "entry without `=` or `:`", "empty key", "text after a closed value",
                 "value that looks like a comment", "invalid character in a name", "unexpected character",
                 "unexpected token", "frontend limit exceeded", "reserved `@` annotation", "reserved `+=` assignment",
-                "reserved attribute line");
+                "reserved attribute line", "name that needs a later language version", "deprecated feature");
     }
 
     @Test
@@ -122,8 +129,9 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
                         Arg.code("version", "2"), Arg.code("max", "1")).toPlainString())
                         .isEqualTo("unsupported XINI version `2`; this library supports up to `1`"),
-                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message().toPlainString())
-                        .isEqualTo("malformed `#xini` marker; expected `#xini <major>[.<minor>]`"),
+                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message(
+                        Arg.text("problem", "`#xini` needs a version")).toPlainString())
+                        .isEqualTo("`#xini` needs a version"),
                 () -> assertThat(XiniSyntaxCodes.MISPLACED_MARKER.message().toPlainString())
                         .isEqualTo("`#xini` must be on the first line of the file, or on the second after a `#!` line"),
                 () -> assertThat(XiniSyntaxCodes.MARKER_IS_COMMENT.message(Arg.number("line", 3)).toPlainString())
@@ -154,7 +162,7 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.KEY_WITHOUT_VALUE.message(Arg.code("key", "flag"))
                         .toPlainString()).isEqualTo("key `flag` has no `=`; it is stored without a value"),
                 () -> assertThat(XiniSyntaxCodes.MISSING_DELIMITER.message(Arg.code("key", "port"))
-                        .toPlainString()).isEqualTo("expected `=` or `:` after key `port`"),
+                        .toPlainString()).isEqualTo("`=` or `:` is missing after `port`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", "=")).toPlainString())
                         .isEqualTo("empty key before `=`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", ":")).toPlainString())
@@ -164,7 +172,7 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.COMMENT_LIKE_VALUE.message(Arg.code("char", ";"))
                         .toPlainString()).isEqualTo("the value starts with `;` and is not a comment"),
                 () -> assertThat(XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", "*"))
-                        .toPlainString()).isEqualTo("invalid character `*` in a name; quote the segment"),
+                        .toPlainString()).isEqualTo("`*` cannot stand in a name without quotes"),
                 () -> assertThat(XiniSyntaxCodes.UNEXPECTED_CHARACTER.message(Arg.code("char", "^"))
                         .toPlainString()).isEqualTo("unexpected character `^`"),
                 () -> assertThat(XiniSyntaxCodes.EXPECTED_TOKEN.message(

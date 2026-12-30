@@ -1,0 +1,9 @@
+error[XINI2201]: slots is not defined
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ slots * 4 }
+  |        ^^^^^
+  |
+  | = help: a key is read with its section: `self.slots`
+
+error: aborting due to 1 previous error

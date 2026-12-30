@@ -1,0 +1,88 @@
+===
+function
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn clamp(a: int) -> int = a * 10; pub fn max(a: string) -> string = a; }
+[t]
+a = ${ clamp(4) }
+b = ${ max("m") }
+c = ${ [1, 5].max() }
+d = ${ min(3, 2) }
+---
+t.a = int 40
+t.b = string m
+t.c = int 5
+t.d = int 2
+===
+constant
+:ok
+===
+#xini 1.1
+#scripts allow
+script { const max: int = 7; const None: string = "n"; }
+[t]
+a = ${ max }
+b = ${ None }
+---
+t.a = int 7
+t.b = string n
+===
+defined-symbol
+:ok
+===
+#xini 1.1
+#scripts allow
+#define clamp 3
+[t]
+a = ${ clamp + 1 }
+---
+t.a = int 4
+===
+local-first
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn max(a: int) -> int = a; }
+[t]
+a = ${ let max = |x: int| x + 1; max(1) }
+b = ${ let min: string = "s"; min }
+---
+t.a = int 2
+t.b = string s
+===
+inside-other-bodies
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    fn max(a: int) -> int = a * 2;
+    fn twice(a: int) -> int = max(a);
+    fn each() -> int { let f = |x: int| max(x); f(3) }
+}
+[t]
+a = ${ twice(4) }
+b = ${ each() }
+---
+t.a = int 8
+t.b = int 6
+===
+function-named-like-a-type
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn List() -> int = 1; fn int() -> int = 2; fn u16(a: int) -> int = a; }
+[t]
+a = ${ List() }
+b = ${ int() }
+c = ${ let xs: List<int> = [1, 2]; xs.len() }
+d = ${ u16::MAX == 65535 }
+---
+t.a = int 1
+t.b = int 2
+t.c = int 2
+t.d = boolean true

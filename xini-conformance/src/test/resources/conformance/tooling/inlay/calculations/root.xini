@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+unit Ticks { t = 1, sec = 20t }
+script {
+    fn run() -> long {
+        let same = 1 + 2;
+        let amount = 5sec + 3t;
+        let mixed = 1 + 2L;
+        let quotient = 5sec / 1t;
+        mixed + quotient
+    }
+}

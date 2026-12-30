@@ -1,0 +1,6 @@
+#xini 1
+#module app.lib
+#scripts allow
+script {
+    pub fn tax(n: int) -> int = n;
+}

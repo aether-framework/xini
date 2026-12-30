@@ -1,0 +1,2 @@
+a = string shop::Ticks
+b = string List<shop::Ticks>

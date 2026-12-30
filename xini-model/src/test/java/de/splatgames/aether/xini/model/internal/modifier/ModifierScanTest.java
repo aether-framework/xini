@@ -21,7 +21,7 @@ import de.splatgames.aether.nodes.control.BudgetLimits;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.ModelLoads;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -61,7 +60,7 @@ final class ModifierScanTest {
         final List<Span> refused = new ArrayList<>();
 
         final ModifierScan.Result scan = ModifierScan.run(
-                Objects.requireNonNull(document.view(), "view"), document, load.options(), active(load), budget,
+                steps(load), document, load.options(), budget,
                 Cancellation.NONE, refused::add);
 
         assertAll(
@@ -92,7 +91,7 @@ final class ModifierScanTest {
         final List<Span> refused = new ArrayList<>();
 
         final ModifierScan.Result scan = ModifierScan.run(
-                Objects.requireNonNull(document.view(), "view"), document, load.options(), active(load), budget,
+                steps(load), document, load.options(), budget,
                 Cancellation.NONE, refused::add);
 
         assertAll(
@@ -114,7 +113,7 @@ final class ModifierScanTest {
                 XiniModelQueries.DOCUMENT, new FileKey(load.key(), load.key().root()));
 
         final ModifierScan.Result scan = ModifierScan.run(
-                Objects.requireNonNull(document.view(), "view"), document, load.options(), active(load), null,
+                steps(load), document, load.options(), null,
                 Cancellation.NONE, ignored -> { });
 
         assertAll(
@@ -124,9 +123,14 @@ final class ModifierScanTest {
                 () -> assertThat(scan.scope().mentionsSecret()).isFalse());
     }
 
+    /**
+     * Walks the root file of a load.
+     *
+     * @param load the load
+     * @return its items in source order
+     */
     @NotNull
-    private static ActiveItems active(@NotNull final ModelLoads.Load load) {
-        return load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, new FileKey(load.key(), load.key().root()));
+    private static List<ItemWalk.Step> steps(@NotNull final ModelLoads.Load load) {
+        return load.evaluator().get(ItemWalk.STEPS, new FileKey(load.key(), load.key().root()));
     }
-
 }

@@ -1,0 +1,10 @@
+#xini 1.1
+#scripts allow
+script {
+  /// Doubles a number.
+  fn twice(x: int) -> int {
+    /// Nothing follows that this could document.
+    x * 2
+  }
+}
+port = ${ twice(4000) }

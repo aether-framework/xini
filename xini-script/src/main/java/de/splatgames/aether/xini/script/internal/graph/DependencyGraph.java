@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.KeyDependencies;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
 import de.splatgames.aether.xini.script.internal.effect.Components;
 import de.splatgames.aether.xini.script.internal.effect.EffectNodes;
 import de.splatgames.aether.xini.script.internal.graph.GraphNodes.Role;
@@ -223,7 +224,7 @@ public final class DependencyGraph {
         for (int number = 0; number < edges.length; number++) {
             cyclic.set(number, reported.get(components.of()[number]));
         }
-        return KeyDependencies.create(definitions, values, edges, cyclic);
+        return ScriptAccess.dependencies(definitions, values, edges, cyclic);
     }
 
     /**
@@ -278,7 +279,8 @@ public final class DependencyGraph {
         }
         chain.append(shown < ring.size() ? "... -> " : "").append('`').append(ring.getFirst().name).append('`');
         Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.VALUE_CYCLE,
-                XiniScriptCodes.VALUE_CYCLE.message(Arg.text("chain", chain.toString())));
+                XiniScriptCodes.VALUE_CYCLE.message(Arg.code("name", ring.getFirst().name),
+                        Arg.text("chain", chain.toString())));
         for (int index = 0; index < shown; index++) {
             final Node node = ring.get(index);
             final Node target = ring.get((index + 1) % ring.size());

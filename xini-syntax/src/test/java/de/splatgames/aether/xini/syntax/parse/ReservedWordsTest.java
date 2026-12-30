@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.lex.GrammarBugPolicy;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
@@ -23,13 +24,16 @@ import de.splatgames.aether.nodes.lex.Tokenizer;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,11 +52,10 @@ final class ReservedWordsTest {
     @DisplayName("reserved spelling inventories are complete and disjoint")
     void inventoriesAreComplete() {
         assertThat(ReservedWords.SPELLINGS_LATER).containsExactly(
-                "trait", "where", "dyn", "mod", "static", "async", "await", "yield", "macro",
-                "try", "catch", "throw", "hook", "on", "action", "priv", "crate");
+                "trait", "where", "dyn", "mod", "static", "macro", "hook", "on", "action", "priv", "crate");
         assertThat(ReservedWords.SPELLINGS_GUIDING).containsExactly(
                 "null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-                "unsafe", "byte", "short");
+                "unsafe", "byte", "short", "async", "await", "yield", "try", "catch", "throw");
         assertThat(ReservedWords.SPELLINGS_LATER)
                 .doesNotContainAnyElementsOf(ReservedWords.SPELLINGS_GUIDING);
     }
@@ -84,6 +87,35 @@ final class ReservedWordsTest {
     }
 
     /**
+     * Turns the three scoping words into guiding words at language version 1.1 and leaves every other word alone.
+     */
+    @Test
+    @DisplayName("version 1.1 reports priv, crate and static with guidance")
+    void versionOneOneGuidesScopingWords() {
+        assertThat(ReservedWords.SPELLINGS_GUIDING_FROM_1_1).containsExactly("priv", "crate", "static");
+        for (final String spelling : List.of("priv", "crate", "static")) {
+            final TokenBuffer tokens = tokens(spelling);
+            final int index = wordIndex(tokens, spelling);
+            assertThat(ReservedWords.classify(tokens, index, false)).as(spelling).isEqualTo(ReservedWords.LATER);
+            assertThat(ReservedWords.classify(tokens, index, true)).as(spelling).isEqualTo(ReservedWords.GUIDING);
+        }
+        for (final String spelling : List.of("trait", "action", "on")) {
+            final TokenBuffer tokens = tokens(spelling);
+            assertThat(ReservedWords.classify(tokens, wordIndex(tokens, spelling), true)).as(spelling)
+                    .isEqualTo(ReservedWords.LATER);
+        }
+        final TokenBuffer guiding = tokens("null");
+        assertThat(ReservedWords.classify(guiding, wordIndex(guiding, "null"), true)).isEqualTo(ReservedWords.GUIDING);
+        final TokenBuffer plain = tokens("plain");
+        assertThat(ReservedWords.classify(plain, wordIndex(plain, "plain"), true)).isEqualTo(ReservedWords.NONE);
+        assertThat(ReservedWords.help("priv")).isEqualTo("items are private unless marked `pub`; remove `priv`");
+        assertThat(ReservedWords.help("crate"))
+                .isEqualTo("XINI has no crates; a named file is the unit: write `app.base::Name`");
+        assertThat(ReservedWords.help("static"))
+                .isEqualTo("write `const` for a constant; XINI has no mutable global state");
+    }
+
+    /**
      * Verifies every near miss remains an ordinary identifier rather than a case-insensitive or prefix match.
      */
     @Test
@@ -112,10 +144,11 @@ final class ReservedWordsTest {
         assertThat(ReservedWords.help("class")).isEqualTo("use `struct`, `enum` and `impl`");
         assertThat(ReservedWords.help("interface")).isEqualTo("use `struct`, `enum` and `impl`");
         assertThat(ReservedWords.help("void")).isEqualTo("omit `-> T`; the unit type is `()`");
-        for (final String spelling : List.of("ref", "move", "unsafe", "&", "*")) {
+        for (final String spelling : List.of("ref", "move", "&", "*")) {
             assertThat(ReservedWords.help(spelling)).as(spelling)
                     .isEqualTo("XINI has value semantics; no reference is needed here");
         }
+        assertThat(ReservedWords.help("unsafe")).isEqualTo("scripts have no unsafe code; remove `unsafe`");
         assertThat(ReservedWords.help("byte")).isEqualTo("write `i8` / `i16` (or `u8` for raw bytes)");
         assertThat(ReservedWords.help("short")).isEqualTo("write `i8` / `i16` (or `u8` for raw bytes)");
     }
@@ -195,6 +228,54 @@ final class ReservedWordsTest {
     }
 
     /**
+     * Gives the general help wherever the text before the dot is not a plain dotted path, so that no help names a
+     * path that the file does not have.
+     */
+    @Test
+    @DisplayName("a receiver that is not a plain dotted path gets the general help")
+    void generalHelpForOtherReceivers() {
+        for (final String body : List.of("1.type", "1e3.on", "1.class", "a::b.type", "a::b.on", "a::b.c.type",
+                "true.on", "x .b.on", "f().type", "a[0].b?.on")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body)
+                    .isNotEmpty()
+                    .noneMatch(help -> help.matches("write \\S*\\.\".*"));
+        }
+        for (final String body : List.of("self.on", "root.relay.type", "self.a.class")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body)
+                    .anyMatch(help -> help.startsWith("write " + body.substring(0, body.lastIndexOf('.')) + ".\""));
+        }
+    }
+
+    /**
+     * Pins one general help for a core word and for a reserved word.
+     */
+    @Test
+    @DisplayName("core and reserved words share one general help")
+    void oneGeneralHelp() {
+        for (final String body : List.of("1.type", "1.on")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body).contains("write a different name, or a quoted segment for a key");
+        }
+    }
+
+    /**
+     * Returns the text of every help that a parse reported, in report order.
+     *
+     * @param parsed completed fixture
+     * @return help texts
+     */
+    @NotNull
+    private static List<String> helps(@NotNull final ScriptParseSupport.Parsed parsed) {
+        return parsed.reported().stream()
+                .flatMap(diagnostic -> diagnostic.notes().stream())
+                .filter(note -> note.kind() == NoteKind.HELP)
+                .map(note -> note.message().toPlainString())
+                .toList();
+    }
+
+    /**
      * Asserts the three required mutation families for one canonical spelling.
      *
      * @param spelling canonical reserved spelling
@@ -250,4 +331,18 @@ final class ReservedWordsTest {
         }
         throw new AssertionError("fixture has no requested word token");
     }
+    @Test
+    @DisplayName("the reserved words of the kinds are the script keywords and the words the parser reports")
+    void oneSourceForReservedSpellings() {
+        final Set<String> expected = new HashSet<>(ReservedWords.SPELLINGS_LATER);
+        expected.addAll(ReservedWords.SPELLINGS_GUIDING);
+        for (final XiniKind kind : XiniKind.values()) {
+            final String text = kind.spec().fixedText();
+            if (text != null && XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind())) {
+                expected.add(text);
+            }
+        }
+        assertThat(XiniKindSets.SCRIPT_RESERVED_WORDS).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
 }

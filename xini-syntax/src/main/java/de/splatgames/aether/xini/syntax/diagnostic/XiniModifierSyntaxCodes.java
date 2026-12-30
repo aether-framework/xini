@@ -29,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Identifiers, severities, summaries and templates are stable API. Constants are immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -52,7 +55,7 @@ public enum XiniModifierSyntaxCodes implements CodeDeclaration {
      * Reports an argument list that does not match its modifier.
      */
     MALFORMED_MODIFIER_ARGUMENT(CodeSpec.of("XINI1305", Severity.ERROR, "malformed modifier argument",
-            "malformed argument of {name}; expected {expected}"));
+            "{name} needs {expected}"));
 
     /**
      * Immutable declaration metadata.

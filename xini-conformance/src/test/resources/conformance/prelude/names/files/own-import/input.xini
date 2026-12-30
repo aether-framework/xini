@@ -1,0 +1,8 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { use m::noop as clamp; use m::x as None; }
+[t]
+a = ${ clamp(5) }
+b = ${ xini.prelude::clamp(5, 1, 3) }
+c = ${ None() }

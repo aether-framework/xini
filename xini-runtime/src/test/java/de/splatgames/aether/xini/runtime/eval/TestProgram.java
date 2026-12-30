@@ -161,6 +161,18 @@ public final class TestProgram implements ScriptProgram {
     }
 
     /**
+     * Compiles the function {@code t} of a script block of version 1.1 as the body of a computed value.
+     *
+     * @param items items of the block
+     * @return the compiled script
+     */
+    @NotNull
+    public static CompiledScript newer(@NotNull final String items) {
+        final Program program = Program.newer(items);
+        return ClosureBackend.create(program).compileBody(program.body("t"), "server.port", false, false);
+    }
+
+    /**
      * Compiles the function {@code t} of a script block as the body of a computed value.
      *
      * @param items items of the block

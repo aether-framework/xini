@@ -1,4 +1,4 @@
-error[XINI2006]: empty computed value
+error[XINI2006]: there is no value between the braces
  --> mem:/input.xini:3:5
   |
 3 | a = ${ }

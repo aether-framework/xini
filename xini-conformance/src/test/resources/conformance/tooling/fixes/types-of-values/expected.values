@@ -1,0 +1,5 @@
+wait = 5sec
+on = true
+off = false
+mode = Mode Fast
+other = 5

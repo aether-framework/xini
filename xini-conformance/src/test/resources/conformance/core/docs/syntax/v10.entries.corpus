@@ -1,0 +1,16 @@
+===
+value-on-the-line-of-the-key
+:ok
+===
+#xini 1.0
+k = /// d
+---
+k = string /// d
+===
+quoted-keys
+:ok
+===
+#xini 1.0
+"/// d" = 1
+---
+"/// d" = int 1

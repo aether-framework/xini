@@ -1,0 +1,11 @@
+exit 1
+error[XINI0127]: secret value in documentation
+ --> input.xini:2:1
+  |
+2 |  
+  | ^
+  |
+  | = note: some messages are shortened, because this file may contain a secret; the editor shows them in full
+
+error: aborting due to 1 previous error
+for more information about this error, try `xini --explain XINI0127`

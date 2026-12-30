@@ -167,7 +167,7 @@ final class QuantityDeclarationTest {
                 () -> assertThat(QuantityDeclaration.isValidName("Ticks")).isTrue(),
                 () -> assertThat(QuantityDeclaration.isValidName("_")).isFalse(),
                 () -> assertThat(QuantityDeclaration.isValidName("Café")).isFalse(),
-                () -> assertThat(QuantityDeclaration.isValidName("List")).isFalse(),
+                () -> assertThat(QuantityDeclaration.isValidName("List")).isTrue(),
                 () -> assertThat(QuantityDeclaration.isValidName("int")).isFalse(),
                 () -> assertThatThrownBy(() -> QuantityDeclaration.isValidName(null))
                         .isInstanceOf(NullPointerException.class).hasMessage("name"));

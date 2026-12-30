@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.cli.internal;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.CodeRegistry;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
@@ -26,14 +27,23 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.driver.build.UnitContext;
 import de.splatgames.aether.nodes.driver.build.UnitResult;
+import de.splatgames.aether.nodes.driver.cli.OptionKey;
+import de.splatgames.aether.nodes.driver.cli.OptionValue;
+import de.splatgames.aether.nodes.driver.cli.StandardOptions;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.load.XiniLintLevel;
 import de.splatgames.aether.xini.load.XiniLoadResult;
+import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
+import de.splatgames.aether.xini.host.XiniHost;
+import de.splatgames.aether.xini.diagnostic.XiniCodeCatalog;
+import de.splatgames.aether.xini.model.diagnostic.XiniDocCodes;
 import de.splatgames.aether.xini.model.header.ScriptMode;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,6 +54,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Checks one driver unit by loading it through the XINI facade and re-reporting the facade's diagnostics.
@@ -120,7 +131,56 @@ final class CheckCompiler {
         }
         final Path root = includeRoot(file, context.unitId().path(), working,
                 context.options().find(XiniDriver.ROOT));
-        return Xini.loader().root(root).scripts(ScriptMode.DENY).audit(file);
+        final XiniLoader.Builder loader = Xini.loader().root(root).scripts(ScriptMode.DENY).checkDocumentation(true);
+        for (final OptionValue<?> occurrence : context.options().occurrences()) {
+            final XiniLintLevel level = level(occurrence.key());
+            final DiagnosticCode lint = level != null && occurrence.value() instanceof final String selector
+                    ? documentationLint(selector) : null;
+            if (lint != null) {
+                final XiniLoader.Builder _ = loader.lint(lint.id(), Objects.requireNonNull(level, "level"));
+            }
+        }
+        return loader.audit(file);
+    }
+
+    /**
+     * Maps a lint option of the command line to the level it gives a lint.
+     *
+     * <p>A later option that would lower a forbidden lint does not get here: the driver reports it and ends the run.
+     *
+     * @param key the option
+     * @return the level, or {@code null} for an option that sets none
+     * @since 0.2.0
+     */
+    @Nullable
+    private static XiniLintLevel level(@NotNull final OptionKey<?> key) {
+        if (key == StandardOptions.WARN) {
+            return XiniLintLevel.WARN;
+        }
+        if (key == StandardOptions.ALLOW) {
+            return XiniLintLevel.ALLOW;
+        }
+        if (key == StandardOptions.DENY) {
+            return XiniLintLevel.DENY;
+        }
+        return key == StandardOptions.FORBID ? XiniLintLevel.FORBID : null;
+    }
+
+    /**
+     * Finds the lint of the documentation check that a selector of the command line names.
+     *
+     * <p>A selector that names another lint, a group or nothing is left to the driver, which reports an unknown one.
+     *
+     * @param selector name or code, as given to {@code -W}, {@code -A}, {@code -D} or {@code -F}
+     * @return the lint, or {@code null} when the selector names no lint of the documentation check
+     * @since 0.2.0
+     */
+    @Nullable
+    private static DiagnosticCode documentationLint(@NotNull final String selector) {
+        final DiagnosticCode found = XiniCodeCatalog.registry().find(selector);
+        final DiagnosticCode code = found != null ? found : XiniCodeCatalog.registry().findLint(selector);
+        return code != null && code.lint() != null
+                && (code instanceof XiniDocCodes || code == XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC) ? code : null;
     }
 
     /**
@@ -151,7 +211,9 @@ final class CheckCompiler {
      *
      * <p>Every file a diagnostic names is shown relative to the working directory, with control and format characters
      * replaced, so a file name cannot break a report line or reorder it; the conversion keeps each
-     * diagnostic's severity and its already masked message. Cancellation is observed between diagnostics.
+     * diagnostic's severity and its already masked message. The note about shortened messages is a note of the first
+     * error, or of the first diagnostic if there is none, so it stands once and no error limit drops it. Cancellation
+     * is observed between diagnostics.
      *
      * @param context active job context
      * @param working absolute working directory of the run
@@ -171,11 +233,17 @@ final class CheckCompiler {
                     return name == null ? null : CliText.clean(name);
                 }, CheckCompiler::realText);
         final CodeRegistry registry = CliCodes.registry();
-        for (final XiniDiagnostic diagnostic : diagnostics) {
+        final String note = XiniHost.closingNote(diagnostics);
+        final int noted = IntStream.range(0, diagnostics.size())
+                .filter(index -> diagnostics.get(index).severity() == XiniDiagnostic.Severity.ERROR)
+                .findFirst().orElse(0);
+        for (int index = 0; index < diagnostics.size(); index++) {
             context.cancellation().checkCancelled();
-            final String help = diagnostic.help();
-            context.diagnostics().emit(convert(diagnostic, shown.span(diagnostic), registry,
-                    diagnostic.message(), help));
+            final XiniDiagnostic diagnostic = diagnostics.get(index);
+            final Diagnostic converted = convert(diagnostic, shown.span(diagnostic), registry,
+                    diagnostic.message(), diagnostic.help());
+            context.diagnostics().emit(note == null || index != noted ? converted
+                    : converted.withNote(Note.note(note)));
         }
     }
 
@@ -196,7 +264,7 @@ final class CheckCompiler {
         }
         try {
             final Path path = Path.of(resource);
-            if (Files.size(path) > MAX_REAL_BYTES) {
+            if (!Files.isRegularFile(path) || Files.size(path) > MAX_REAL_BYTES) {
                 return null;
             }
             final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);

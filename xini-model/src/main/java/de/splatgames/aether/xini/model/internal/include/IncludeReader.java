@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.internal.IncludePathDiagnostics;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
@@ -38,9 +39,11 @@ import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.load.internal.FileScanner;
 import de.splatgames.aether.xini.model.load.internal.IncludeLine;
 import de.splatgames.aether.xini.model.load.internal.IncludeRouting;
+import de.splatgames.aether.xini.model.load.internal.PrefixedRequest;
 import de.splatgames.aether.xini.model.path.internal.QuotedText;
 import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.HeaderView;
@@ -58,6 +61,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Reads direct and active conditional include directives from a valid XINI header.
@@ -138,11 +142,12 @@ final class IncludeReader implements FileScanner {
             active = ConditionReader.read(document, this.options, discarded, cancellation);
             misplaced = ConditionReader.misplacedKeywords(document, cancellation);
         }
-        if (!scanHeader(headerSyntax, active, misplaced, reports, result, cancellation, visited)) {
+        final Scope scope = new Scope(LibraryModules.isAvailable(document.detection()), Set.of());
+        if (!scanHeader(headerSyntax, scope, active, misplaced, reports, result, cancellation, visited)) {
             return List.copyOf(result);
         }
         if (root != null) {
-            scanRoot(root.syntax(), active, misplaced, reports, result, cancellation, visited);
+            scanRoot(root.syntax(), scope, active, misplaced, reports, result, cancellation, visited);
         }
         return List.copyOf(result);
     }
@@ -200,6 +205,7 @@ final class IncludeReader implements FileScanner {
      * Scans direct header includes and conditionally descends into structural groups.
      *
      * @param syntax header syntax
+     * @param scope version and registered prefixes of the scanned file
      * @param active evaluated item activity, or {@code null} when groups must remain unchecked
      * @param misplaced sorted misplaced keyword offsets
      * @param reports destination diagnostics
@@ -208,7 +214,8 @@ final class IncludeReader implements FileScanner {
      * @param visited shared visited-element counter
      * @return whether the header ended without a direct error child
      */
-    private static boolean scanHeader(@NotNull final SyntaxNode syntax, @Nullable final ActiveItems active,
+    private static boolean scanHeader(@NotNull final SyntaxNode syntax, @NotNull final Scope scope,
+                                      @Nullable final ActiveItems active,
                                       @NotNull final int[] misplaced, @NotNull final List<Diagnostic> reports,
                                       @NotNull final List<IncludeLine> result,
                                       @NotNull final Cancellation cancellation, @NotNull final long[] visited) {
@@ -222,9 +229,9 @@ final class IncludeReader implements FileScanner {
                 return false;
             }
             if (child.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())) {
-                readInclude(new IncludeDirectiveView(child), reports, result);
+                readInclude(new IncludeDirectiveView(child), scope, reports, result);
             } else if (child.kind().equals(XiniKind.CONDITIONAL_GROUP.kind())) {
-                scanGroup(new ConditionalGroupView(child), active, misplaced, reports, result,
+                scanGroup(new ConditionalGroupView(child), scope, active, misplaced, reports, result,
                         cancellation, visited);
             }
         }
@@ -235,6 +242,7 @@ final class IncludeReader implements FileScanner {
      * Scans direct conditional groups of the root section.
      *
      * @param syntax root-section syntax
+     * @param scope version and registered prefixes of the scanned file
      * @param active evaluated item activity, or {@code null} when groups must remain unchecked
      * @param misplaced sorted misplaced keyword offsets
      * @param reports destination diagnostics
@@ -242,7 +250,8 @@ final class IncludeReader implements FileScanner {
      * @param cancellation cooperative token
      * @param visited shared visited-element counter
      */
-    private static void scanRoot(@NotNull final SyntaxNode syntax, @Nullable final ActiveItems active,
+    private static void scanRoot(@NotNull final SyntaxNode syntax, @NotNull final Scope scope,
+                                 @Nullable final ActiveItems active,
                                  @NotNull final int[] misplaced, @NotNull final List<Diagnostic> reports,
                                  @NotNull final List<IncludeLine> result,
                                  @NotNull final Cancellation cancellation, @NotNull final long[] visited) {
@@ -251,7 +260,7 @@ final class IncludeReader implements FileScanner {
             final SyntaxElement element = syntax.element(index);
             if (element instanceof final SyntaxNode child
                     && child.kind().equals(XiniKind.CONDITIONAL_GROUP.kind())) {
-                scanGroup(new ConditionalGroupView(child), active, misplaced, reports, result,
+                scanGroup(new ConditionalGroupView(child), scope, active, misplaced, reports, result,
                         cancellation, visited);
             }
         }
@@ -261,6 +270,7 @@ final class IncludeReader implements FileScanner {
      * Walks one well-formed conditional group iteratively in source order.
      *
      * @param group direct group
+     * @param scope version and registered prefixes of the scanned file
      * @param active evaluated item activity, or {@code null} when the group must remain unchecked
      * @param misplaced sorted misplaced keyword offsets
      * @param reports destination diagnostics
@@ -268,7 +278,7 @@ final class IncludeReader implements FileScanner {
      * @param cancellation cooperative token
      * @param visited shared visited-element counter
      */
-    private static void scanGroup(@NotNull final ConditionalGroupView group,
+    private static void scanGroup(@NotNull final ConditionalGroupView group, @NotNull final Scope scope,
                                   @Nullable final ActiveItems active, @NotNull final int[] misplaced,
                                   @NotNull final List<Diagnostic> reports,
                                   @NotNull final List<IncludeLine> result,
@@ -301,7 +311,7 @@ final class IncludeReader implements FileScanner {
                 final SyntaxToken keyword = include.keyword();
                 if (keyword != null && active.isActive(keyword.range().start())
                         && !ConditionReader.isMisplaced(keyword, misplaced)) {
-                    readInclude(include, reports, result);
+                    readInclude(include, scope, reports, result);
                 }
             } else if (child.kind().equals(XiniKind.CONDITIONAL_GROUP.kind())) {
                 final ConditionalGroupView nested = new ConditionalGroupView(child);
@@ -316,10 +326,11 @@ final class IncludeReader implements FileScanner {
      * Decodes, validates and retains one eligible include directive.
      *
      * @param view include view
+     * @param scope version and registered prefixes of the scanned file
      * @param reports destination diagnostics
      * @param result destination include lines
      */
-    private static void readInclude(@NotNull final IncludeDirectiveView view,
+    private static void readInclude(@NotNull final IncludeDirectiveView view, @NotNull final Scope scope,
                                     @NotNull final List<Diagnostic> reports,
                                     @NotNull final List<IncludeLine> result) {
         final SyntaxToken path = view.path();
@@ -341,7 +352,13 @@ final class IncludeReader implements FileScanner {
                     .build());
             return;
         }
-        if (IncludeRouting.isReservedScheme(written)) {
+        if (scope.version11()) {
+            final PrefixedRequest prefixed = PrefixedRequest.classify(written, scope.prefixes());
+            if (prefixed != null) {
+                readPrefixed(view, path, prefixed, reports, result);
+                return;
+            }
+        } else if (IncludeRouting.isReservedScheme(written)) {
             reports.add(IncludePathDiagnostics.reservedScheme(path.span()));
             return;
         }
@@ -356,6 +373,69 @@ final class IncludeReader implements FileScanner {
             reports.add(portability);
         }
         result.add(new IncludeLine(path.span(), accepted.written(), accepted.request(), view.isOptional()));
+    }
+
+    /**
+     * Reports or retains one prefixed request of a file at version 1.1.
+     *
+     * <p>A library module and a request below a registered prefix become include lines; every other prefixed request
+     * is an error, also under {@code #include?}, except the include of an always loaded module, which is a warning and
+     * does nothing.
+     *
+     * @param view include view
+     * @param path quoted path token
+     * @param prefixed classification of the request
+     * @param reports destination diagnostics
+     * @param result destination include lines
+     * @since 0.2.0
+     */
+    private static void readPrefixed(@NotNull final IncludeDirectiveView view, @NotNull final SyntaxToken path,
+                                     @NotNull final PrefixedRequest prefixed,
+                                     @NotNull final List<Diagnostic> reports,
+                                     @NotNull final List<IncludeLine> result) {
+        final Span span = path.span();
+        switch (prefixed) {
+            case final PrefixedRequest.Module module -> {
+                final String request = LibraryModules.SCHEME + ':' + module.id();
+                result.add(new IncludeLine(span, request, request, view.isOptional()));
+            }
+            case final PrefixedRequest.AlwaysLoaded loaded ->
+                    reports.add(IncludePathDiagnostics.alwaysLoaded(span, loaded.id()));
+            case final PrefixedRequest.UnknownModule unknown ->
+                    reports.add(IncludePathDiagnostics.unknownModule(span, unknown.id()));
+            case final PrefixedRequest.Malformed malformed ->
+                    reports.add(IncludePathDiagnostics.malformedLibrary(span, malformed.request(),
+                            malformed.module()));
+            case final PrefixedRequest.UnknownPrefix unknown ->
+                    reports.add(IncludePathDiagnostics.unknownPrefix(span, unknown.prefix(), unknown.help()));
+            case final PrefixedRequest.Host host -> {
+                final IncludePathCheck checked = XiniResolvers.checkIncludePath(host.rest());
+                if (checked instanceof final IncludePathCheck.Rejected rejected) {
+                    reports.add(IncludePathDiagnostics.invalid(span, rejected));
+                    return;
+                }
+                final IncludePathCheck.Accepted accepted = (IncludePathCheck.Accepted) checked;
+                if (accepted.form() != IncludePathCheck.Form.RELATIVE) {
+                    reports.add(IncludePathDiagnostics.invalidBecause(span,
+                            "a path below an include prefix is relative"));
+                    return;
+                }
+                final String request = host.prefix() + ':' + accepted.request();
+                result.add(new IncludeLine(span, host.prefix() + ':' + accepted.written(), request,
+                        view.isOptional()));
+            }
+        }
+    }
+
+    /**
+     * What the scan of one file needs to read a prefixed request.
+     *
+     * @param version11 whether the file is at language version 1.1 or later
+     * @param prefixes prefixes the host registered
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Scope(boolean version11, @NotNull Set<String> prefixes) {
     }
 
     /**
@@ -412,7 +492,8 @@ final class IncludeReader implements FileScanner {
         final int escapedCodePoint = text.codePointAt(problem + 1);
         final int end = Math.min(path.span().end() - 1, start + 1 + Character.charCount(escapedCodePoint));
         final DiagnosticsSink sink = new DiagnosticsSink(reports);
-        ModelReports.unknownEscape(sink.collector(), Span.of(path.span().unit(), start, end));
+        ModelReports.unknownEscape(sink.collector(), Span.of(path.span().unit(), start, end),
+                TextFixes.backslash(path.span().unit(), text, path.span().start(), problem));
         sink.finish();
         return null;
     }

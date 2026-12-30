@@ -32,6 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries, templates and lint names are stable API. A raising site never binds
  * the text of a value belonging to a secret key to a diagnostic argument.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainValueCode :
@@ -119,13 +122,28 @@ public enum XiniValueCodes implements CodeDeclaration {
      * Warns that text was written without quotes.
      */
     BARE_TEXT(CodeSpec.of("XINI1031", Severity.WARNING, "unquoted text value",
-            "value of {key} is unquoted text"), new LintInfo("bare-text", LintLevel.ALLOW, null)),
+            "the text of {key} stands without quotes"), new LintInfo("bare-text", LintLevel.ALLOW, null)),
     /**
      * Warns that a unit literal of a nameable quantity type stands on a key without a declared type.
      */
     UNTYPED_UNIT_LITERAL(CodeSpec.of("XINI1032", Severity.WARNING, "unit literal on an untyped key",
-            "{text} is text, not a {type}; {key} has no declared type"),
-            new LintInfo("untyped-unit-literal", LintLevel.WARN, null));
+            "{text} is read as text; give {key} the type {type}"),
+            new LintInfo("untyped-unit-literal", LintLevel.WARN, null)),
+    /**
+     * Reports the placeholder that an export writes in place of a redacted value.
+     *
+     * @since 0.2.0
+     */
+    REDACTED_VALUE(CodeSpec.of("XINI1033", Severity.ERROR, "value redacted by an export",
+            "this value was redacted by an export; put the real value here")),
+    /**
+     * Warns that a size is written in {@code KB}, which means 1000 bytes and is easily taken for 1024.
+     *
+     * @since 0.2.0
+     */
+    DECIMAL_KILOBYTE(CodeSpec.of("XINI1034", Severity.WARNING, "size written in KB",
+            "`KB` means 1000 bytes here; write `KiB` for 1024 or `kB` for 1000"),
+            new LintInfo("decimal-kilobyte", LintLevel.WARN, null));
 
     /**
      * Immutable declaration metadata.

@@ -163,7 +163,7 @@ public final class XiniNodeFormatter implements NodeFormatter {
             case IF_BRANCH, ELIF_BRANCH, ELSE_BRANCH -> this.branch(node, context);
             case XINI_DIRECTIVE, MODULE_DIRECTIVE, INCLUDE_DIRECTIVE, SCRIPTS_DIRECTIVE,
                     DEFINE_DIRECTIVE, UNDEF_DIRECTIVE, ERROR_DIRECTIVE, WARNING_DIRECTIVE,
-                    REGION_DIRECTIVE, ENDREGION_DIRECTIVE, RESERVED_DIRECTIVE,
+                    REGION_DIRECTIVE, ENDREGION_DIRECTIVE, RESERVED_DIRECTIVE, FEATURE_DIRECTIVE,
                     IF_DIRECTIVE, ELIF_DIRECTIVE, ELSE_DIRECTIVE, ENDIF_DIRECTIVE ->
                     this.directive(node, context, kind);
             case CONDITION -> this.condition(node, context);
@@ -561,7 +561,12 @@ public final class XiniNodeFormatter implements NodeFormatter {
                            @NotNull final XiniKind kind) {
         if (node.elementCount() < 2
                 || !(node.element(0) instanceof final SyntaxToken open)
-                || !(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)) {
+                || !(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)
+                || !XiniKindSets.CLOSE_BRACKETS.contains(close.kind())) {
+            // without its closing bracket the form keeps its text
+            return context.verbatim(node);
+        }
+        if (kind == XiniKind.UNIT_LIST && this.misplacedDoc(node)) {
             return context.verbatim(node);
         }
         final ArrayList<SyntaxNode> items = new ArrayList<>();
@@ -626,6 +631,56 @@ public final class XiniNodeFormatter implements NodeFormatter {
             body.add(context.danglingComments(node));
         }
         return Docs.concat(context.token(open), Docs.indent(Docs.concat(body)), Docs.hardLine(), context.token(close));
+    }
+
+    /**
+     * Tells whether a unit list holds a doc comment that the parser reports as misplaced.
+     *
+     * <p>Such a list stays as the author wrote it: a layout of one unit on each line would silently remove the error
+     * that the author has to repair. This is the case for a doc comment before a comma, and for a doc comment before a
+     * unit that shares its line with the next one.
+     *
+     * @param list unit-list node
+     * @return {@code true} when the list is kept verbatim
+     * @since 0.2.0
+     */
+    private boolean misplacedDoc(@NotNull final SyntaxNode list) {
+        SyntaxNode previous = null;
+        for (final SyntaxElement element : list.elements()) {
+            this.cancellation.checkCancelled();
+            if (element instanceof final SyntaxToken token) {
+                if (XiniKind.of(token.kind()) == XiniKind.COMMA && hasDocLine(token)) {
+                    return true;
+                }
+            } else if (element instanceof final SyntaxNode item) {
+                if (previous != null && hasDocLine(previous.firstToken())
+                        && !hasLineTerminator(this.source.substring(
+                                previous.firstToken().range().start(), item.firstToken().range().start()))) {
+                    return true;
+                }
+                previous = item;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tells whether the leading trivia of a token holds a doc comment line.
+     *
+     * @param token token or {@code null}
+     * @return {@code true} when a documentation line leads the token
+     * @since 0.2.0
+     */
+    private static boolean hasDocLine(@Nullable final SyntaxToken token) {
+        if (token == null) {
+            return false;
+        }
+        for (final SyntaxTrivia piece : token.leadingTrivia()) {
+            if (XiniKind.of(piece.kind()) == XiniKind.DOC_LINE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

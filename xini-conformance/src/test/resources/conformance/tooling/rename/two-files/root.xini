@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+#module base
+script { pub fn <|born>spawn() -> int = 1; fn twice() -> int = 2 * spawn(); }

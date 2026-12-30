@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-types" title="Script types and inference">
-    <link-summary>Look up the type a script expression gets, how it is inferred, and which mismatch reports which code.</link-summary>
+    <link-summary id="summary">Look up the type a script expression gets, how it is inferred, and which mismatch reports which code.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>Each entry is one typing rule, the code a mistake reports, and the
         <tooltip term="conformance case">conformance case</tooltip> that proves it. A column head names the directory
@@ -23,7 +24,7 @@
         <table>
             <tr><td>You wrote</td><td>Code</td><td>Case in <code>type-names</code></td></tr>
             <tr id="non-names"><td><code>a: byte = ${ 1 }</code>, also <code>short</code>, <code>String</code>, <code>str</code>, <code>Integer</code>, <code>Boolean</code>, <code>uint</code>, <code>usize</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a></td><td><code>non-names.diagnostics#java-byte</code> to <code>#usize</code></td></tr>
-            <tr><td><code>let x: short = 1;</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> and <code>XINI2202</code></td><td><code>non-names.diagnostics#non-name-let</code></td></tr>
+            <tr><td><code>let x: short = 1;</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a></td><td><code>non-names.diagnostics#non-name-let</code></td></tr>
             <tr><td><code>1.to&lt;usize&gt;()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2202"><code>XINI2202</code></a></td><td><code>non-names.diagnostics#non-name-conversion</code></td></tr>
         </table>
         <p>The following case uses the second spellings inside containers:</p>

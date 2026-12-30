@@ -53,13 +53,13 @@ final class CoreLayout {
     static final @Unmodifiable List<String> GROUPS = List.of(
             "lexical", "literals", "strings", "composites", "inference", "declared", "lattice", "lenient",
             "paths", "names", "reserved", "modifiers/syntax", "modifiers/matrix", "modifiers/sections",
-            "quantity/declaration", "quantity/literals", SHARED_GROUP);
+            "quantity/declaration", "quantity/literals", "docs", SHARED_GROUP);
 
     /**
      * Core groups that contain directory-form cases and no corpora.
      */
     static final @Unmodifiable List<String> DIRECTORY_GROUPS = List.of(
-            "modifiers/files", "modifiers/runtime", "quantity/modes-and-files", "quantity/roundtrip");
+            "modifiers/files", "modifiers/runtime", "quantity/modes-and-files", "quantity/roundtrip", "docs/includes");
 
     /**
      * Snapshot kinds accepted in a core corpus file name.

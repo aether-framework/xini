@@ -2,7 +2,7 @@
   "name": "xini",
   "displayName": "XINI",
   "description": "XINI language support for VS Code: diagnostics, hover, navigation, semantic highlighting, outline, folding, links and formatting through the XINI language server.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "publisher": "splatgames",
   "license": "Apache-2.0",
@@ -22,6 +22,9 @@
     "Programming Languages"
   ],
   "main": "./out/extension.js",
+  "activationEvents": [
+    "onFileSystem:xini"
+  ],
   "contributes": {
     "languages": [
       {
@@ -48,6 +51,11 @@
         "id": "unit",
         "superType": "enumMember",
         "description": "A unit of a quantity type."
+      },
+      {
+        "id": "field",
+        "superType": "variable",
+        "description": "A field of a struct or enum variant."
       }
     ],
     "configuration": {
@@ -64,6 +72,47 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "Absolute path of the language server jar. Empty: the environment variable `XINI_SERVER_JAR`, then the jar inside the extension, then the jar of a development checkout."
+        },
+        "xini.inlayHints.parameterNames": {
+          "type": "string",
+          "enum": [
+            "literals",
+            "all",
+            "off"
+          ],
+          "enumDescriptions": [
+            "In front of numbers, texts, truth values and amounts.",
+            "In front of every argument that does not carry the name itself.",
+            "Never."
+          ],
+          "default": "literals",
+          "scope": "window",
+          "description": "Shows the names of parameters in calls of your own functions with two or more parameters."
+        },
+        "xini.inlayHints.types": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "markdownDescription": "Shows the type of a `let` variable where the type is neither written nor plain from the value."
+        },
+        "xini.inlayHints.units": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "markdownDescription": "Shows a value with a unit in the base unit of its type, such as `= 6000 t` behind `5minute`."
+        },
+        "xini.symbols": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "integer",
+              "string"
+            ]
+          },
+          "default": {},
+          "scope": "window",
+          "markdownDescription": "Symbols that your application defines, such as `\"DEBUG\": true`. They decide which `#if` branches are active in the editor only. A `#define` in the file wins."
         },
         "xini.trace.server": {
           "type": "string",
@@ -84,7 +133,7 @@
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
     "bundle": "npm run compile && node out/tools/bundle.js",
-    "package": "vsce package --skip-license --out out/xini-0.1.1.vsix",
+    "package": "vsce package --skip-license --out out/xini-0.2.0.vsix",
     "vscode:prepublish": "npm run compile"
   },
   "dependencies": {

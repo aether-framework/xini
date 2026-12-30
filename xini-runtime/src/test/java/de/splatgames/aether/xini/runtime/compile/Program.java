@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.runtime.AllocationLimitExceeded;
 import de.splatgames.aether.nodes.runtime.ExecutionContext;
 import de.splatgames.aether.nodes.runtime.ExecutionLimits;
 import de.splatgames.aether.nodes.runtime.StepLimitExceeded;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
@@ -32,6 +33,7 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.LoadLimits;
@@ -41,6 +43,7 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.backend.CompiledScript;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.ItemRef;
@@ -61,6 +64,7 @@ import de.splatgames.aether.xini.script.type.HostSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -125,6 +129,12 @@ public final class Program implements CompileSource {
     private final List<String> requests = new ArrayList<>();
 
     /**
+     * Names of the types whose fields were asked for, in order of the requests.
+     */
+    @NotNull
+    private final List<String> shapeRequests = new ArrayList<>();
+
+    /**
      * Whether this source answers the signatures of host functions.
      */
     private boolean externs;
@@ -132,14 +142,15 @@ public final class Program implements CompileSource {
     /**
      * Loads a script block after directives and unit declarations, beside other files, and the keys after it.
      *
+     * @param version version of the format that the header states
      * @param units directives and unit declarations between the header and the block
      * @param items items of the block
      * @param keys sections and keys after the block
      * @param others texts of the other files by name
      */
-    private Program(@NotNull final String units, @NotNull final String items, @NotNull final String keys,
-                    @NotNull final Map<String, String> others) {
-        this.text = "#xini 1\n#scripts allow\n" + units + "\nscript {\n" + items + "\n}\n" + keys;
+    private Program(@NotNull final String version, @NotNull final String units, @NotNull final String items,
+                    @NotNull final String keys, @NotNull final Map<String, String> others) {
+        this.text = "#xini " + version + "\n#scripts allow\n" + units + "\nscript {\n" + items + "\n}\n" + keys;
         final SourceLoader decoder = XiniResolvers.decoder(StandardCharsets.UTF_8,
                 LoadLimits.MAX_FILE_BYTES_CEILING);
         final Map<String, byte[]> files = new HashMap<>();
@@ -164,7 +175,32 @@ public final class Program implements CompileSource {
      */
     @NotNull
     public static Program of(@NotNull final String items) {
-        return new Program("", items, "", Map.of());
+        return new Program("1", "", items, "", Map.of());
+    }
+
+    /**
+     * Loads a script block of a file of version 1.1.
+     *
+     * @param directives directives and unit declarations between the header and the block
+     * @param items items of the block
+     * @param others texts of the other files by name
+     * @return the program
+     */
+    @NotNull
+    public static Program newer(@NotNull final String directives, @NotNull final String items,
+                                @NotNull final Map<String, String> others) {
+        return new Program("1.1", directives, items, "", others);
+    }
+
+    /**
+     * Loads a script block of a file of version 1.1 without anything else.
+     *
+     * @param items items of the block
+     * @return the program
+     */
+    @NotNull
+    public static Program newer(@NotNull final String items) {
+        return newer("", items, Map.of());
     }
 
     /**
@@ -176,7 +212,7 @@ public final class Program implements CompileSource {
      */
     @NotNull
     public static Program withKeys(@NotNull final String items, @NotNull final String keys) {
-        return new Program("", items, keys, Map.of());
+        return new Program("1", "", items, keys, Map.of());
     }
 
     /**
@@ -188,7 +224,7 @@ public final class Program implements CompileSource {
      */
     @NotNull
     public static Program of(@NotNull final String prelude, @NotNull final String items) {
-        return new Program(prelude, items, "", Map.of());
+        return new Program("1", prelude, items, "", Map.of());
     }
 
     /**
@@ -200,7 +236,7 @@ public final class Program implements CompileSource {
      */
     @NotNull
     public static Program withUnits(@NotNull final String units, @NotNull final String items) {
-        return new Program(units, items, "", Map.of());
+        return new Program("1", units, items, "", Map.of());
     }
 
     /**
@@ -214,7 +250,7 @@ public final class Program implements CompileSource {
     @NotNull
     public static Program withUnits(@NotNull final String units, @NotNull final String items,
                                     @NotNull final Map<String, String> others) {
-        return new Program(units, items, "", others);
+        return new Program("1", units, items, "", others);
     }
 
     /**
@@ -604,6 +640,43 @@ public final class Program implements CompileSource {
         }
         this.requests.add("host::" + function.name().text());
         return this.evaluator.get(XiniScriptQueries.TYPE_TABLE, this.key).signature(function);
+    }
+
+    @NotNull
+    @Override
+    public ValueShapes shapes() {
+        final TypeTable table = this.evaluator.get(XiniScriptQueries.TYPE_TABLE, this.key);
+        return new ValueShapes() {
+            @NotNull
+            @Unmodifiable
+            @Override
+            public List<TypeTable.Variant> variants(@NotNull final XiniSymbol.Item declaration) {
+                Program.this.shapeRequests.add(declaration.name().text());
+                final TypeTable.StructType struct = table.struct(declaration);
+                return struct == null ? Objects.requireNonNull(table.enumType(declaration), "enum").variants()
+                        : List.of(new TypeTable.Variant(declaration.name().text(), TypeTable.Form.STRUCT,
+                        struct.fields()));
+            }
+
+            @Nullable
+            @Override
+            public String moduleOf(@NotNull final CheckType type) {
+                final ResourceId file = type.declaration() == null ? type.origin() : type.declaration().file();
+                final ModuleName module = file == null ? null : Program.this.evaluator.get(XiniModelQueries.HEADER,
+                        new FileKey(Program.this.key, file)).moduleName();
+                return module == null ? null : module.text();
+            }
+        };
+    }
+
+    /**
+     * Returns the names of the types whose fields were asked for.
+     *
+     * @return names in order of the requests
+     */
+    @NotNull
+    List<String> shapeRequests() {
+        return List.copyOf(this.shapeRequests);
     }
 
     @NotNull

@@ -229,6 +229,55 @@ final class IncludeFileSystemConformanceTest {
     }
 
     @Test
+    @DisplayName("a relative include missing on disk is not answered by a memory member of the same chain")
+    void relativeIncludeStaysWithItsOwner(@NotNull @TempDir final Path temporary) throws IOException {
+        final Path root = Files.createDirectories(temporary.resolve("root")).toRealPath();
+        final Path app = write(root.resolve("app.xini"),
+                "#xini 1\n#include? 'optional.xini'\n#include 'required.xini'\nown = 1\n");
+        final ResourceResolver memory = memory(Map.of(
+                "optional.xini", "#xini 1\noptional = 1\n", "required.xini", "#xini 1\nrequired = 1\n"));
+        final ResourceResolver chain = XiniResolvers.chain(List.of(
+                XiniResolvers.fileSystem(policy(root, SymlinkPolicy.FOLLOW_WITHIN_ROOTS)), memory));
+
+        final Scenario scenario = load(chain, app.toAbsolutePath().normalize().toString());
+
+        assertThat(codes(scenario)).containsExactly("XINI1403");
+        assertThat(scenario.graph().documents()).hasSize(1);
+        assertThat(scenario.snapshot().entries()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("text with one include member takes its includes there and skips a missing optional one")
+    void textWithOneIncludeMember() {
+        final ResourceResolver text = XiniResolvers.standalone("input.xini",
+                "#xini 1\n#include? 'optional.xini'\n#include 'required.xini'\n".getBytes(StandardCharsets.UTF_8),
+                decoder());
+        final ResourceResolver chain = XiniResolvers.chain(List.of(text,
+                memory(Map.of("required.xini", "#xini 1\nrequired = 1\n"))));
+
+        final Scenario scenario = load(chain, "input.xini");
+
+        assertThat(codes(scenario)).isEmpty();
+        assertThat(scenario.graph().documents()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("text with several include members is refused, for an optional include as well")
+    void textWithSeveralIncludeMembers() {
+        final ResourceResolver text = XiniResolvers.standalone("input.xini",
+                "#xini 1\n#include? 'optional.xini'\n#include 'required.xini'\n".getBytes(StandardCharsets.UTF_8),
+                decoder());
+        final ResourceResolver chain = XiniResolvers.chain(List.of(text,
+                memory(Map.of("required.xini", "#xini 1\nrequired = 1\n")),
+                memory(Map.of("other.xini", "#xini 1\nother = 1\n"))));
+
+        final Scenario scenario = load(chain, "input.xini");
+
+        assertThat(codes(scenario)).containsExactly("XINI1423", "XINI1423");
+        assertThat(scenario.graph().documents()).hasSize(1);
+    }
+
+    @Test
     @DisplayName("a deny-all file policy refuses mandatory and optional absolute requests")
     void denyAllPolicy(@NotNull @TempDir final Path temporary) throws IOException {
         final Path outside = write(temporary.resolve("outside.xini"), "#xini 1\nleak = 1\n");

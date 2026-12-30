@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.syntax.view.script.body.CheckBodyView;
 import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
 import de.splatgames.aether.xini.syntax.view.script.body.ItemBlockBodyView;
 import de.splatgames.aether.xini.syntax.view.script.body.StructuredBodyView;
+import de.splatgames.aether.xini.syntax.parse.ScriptParseSupport;
 import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
@@ -31,12 +32,15 @@ import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView
 import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.LibraryAttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.VariantView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.WhereClauseView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BinaryExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
@@ -97,6 +101,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.function.Function;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -144,6 +149,43 @@ final class ScriptViewConstructionTest {
                                    @NotNull final XiniKind kind,
                                    @NotNull final Function<SyntaxNode, AstView> constructor) {
         assertCommon(name, kind, constructor, ScriptViewTest.documentNode(source, kind));
+    }
+
+    /**
+     * Applies the common constructor and description assertions to one record over a library form.
+     *
+     * @param name simple view class name
+     * @param source complete library source containing a node accepted by the view
+     * @param kind accepted node kind
+     * @param constructor direct record constructor
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("libraryViews")
+    @DisplayName("library views reject invalid nodes and describe no source text")
+    void enforcesLibraryViewContract(@NotNull final String name,
+                                     @NotNull final String source,
+                                     @NotNull final XiniKind kind,
+                                     @NotNull final Function<SyntaxNode, AstView> constructor) {
+        final SyntaxNode node = StreamSupport.stream(
+                        ScriptParseSupport.library(source).tree().root().descendants().spliterator(), false)
+                .filter(candidate -> candidate.kind().equals(kind.kind())).findFirst().orElseThrow();
+        assertCommon(name, kind, constructor, node);
+    }
+
+    /**
+     * Supplies one accepted node and direct constructor for every record over a library form.
+     *
+     * @return common-contract cases
+     */
+    @NotNull
+    private static Stream<Arguments> libraryViews() {
+        return Stream.of(
+                Arguments.of("LibraryAttributeView", "script { #[intrinsic] pub type T; }\n",
+                        XiniKind.LIBRARY_ATTRIBUTE, constructor(LibraryAttributeView::new)),
+                Arguments.of("TypeParamListView", "script { pub type T<U>; }\n",
+                        XiniKind.TYPE_PARAM_LIST, constructor(TypeParamListView::new)),
+                Arguments.of("WhereClauseView", "script { fn f() where T: data; }\n",
+                        XiniKind.WHERE_CLAUSE, constructor(WhereClauseView::new)));
     }
 
     /**

@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+#ifdef Y
+script {
+fn a() -> int {
+#else
+k = ${ 41 + 1 }
+#endif

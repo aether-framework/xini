@@ -35,10 +35,12 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.script.type.internal.TypeAccess;
+import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBlockView;
-import de.splatgames.aether.xini.syntax.view.value.StringValueView;
+import de.splatgames.aether.xini.syntax.view.script.body.ItemBlockBodyView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
@@ -46,13 +48,13 @@ import de.splatgames.aether.xini.syntax.view.script.declaration.ExternCapability
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
-import de.splatgames.aether.xini.syntax.view.script.body.ItemBlockBodyView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ScriptItemView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
+import de.splatgames.aether.xini.syntax.view.value.StringValueView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -182,7 +184,7 @@ public final class ExternCollector {
             }
         }
         collector.rejected.removeAll(collector.accepted);
-        return ExternDeclarations.create(collector.volatileFunctions, collector.rejected, collector.clock,
+        return TypeAccess.declarations(collector.volatileFunctions, collector.rejected, collector.clock,
                 collector.random, new ArrayList<>(collector.variables.values()));
     }
 
@@ -194,11 +196,7 @@ public final class ExternCollector {
      */
     @NotNull
     static String bounded(@NotNull final String text) {
-        if (text.length() <= MAX_TEXT) {
-            return text;
-        }
-        final int end = Character.isHighSurrogate(text.charAt(MAX_TEXT - 1)) ? MAX_TEXT - 1 : MAX_TEXT;
-        return text.substring(0, end) + "...";
+        return MessageTexts.shortened(text, MAX_TEXT);
     }
 
     /**

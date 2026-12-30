@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.host;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
+import de.splatgames.aether.xini.model.XiniCancellation;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -40,7 +42,8 @@ import java.util.TreeSet;
 import java.util.function.Function;
 
 /**
- * Collects the loader settings that are stated in Aether Nodes types.
+ * Collects the settings a host gives a loader beyond its builder: framework resolvers, a cancellation token, and
+ * the settings and live changes of a state image.
  *
  * <p>A host hands the options to {@link de.splatgames.aether.xini.load.XiniLoader.Builder#host(XiniHostOptions)}. A
  * later call of {@code host(..)} replaces the options of an earlier one as a whole; options are never merged.
@@ -57,11 +60,14 @@ import java.util.function.Function;
  * supplies it and compares the hashes it expects.
  *
  * <h2>Cancellation</h2>
- * {@link #cancellation(Cancellation)} sets the token that cancels a load, a reload and a save of the loader; the last
- * call wins. A cancelled load or reload throws {@link de.splatgames.aether.nodes.control.CancelledException} from
- * both the throwing and the {@code try} form; a reload keeps the previous state. A save observes the token before it
- * writes the first file and then throws the same exception, with the files and the pending changes untouched. Once an
- * operation completed, the token has no effect on the state it produced: reads never end as cancelled.
+ * {@link #cancelWhen(XiniCancellation)} sets the token that cancels a load, a reload and a save of the loader; the
+ * last call wins, and {@link #cancelledWhen()} returns it. A cancelled load or reload throws
+ * {@link de.splatgames.aether.xini.exception.XiniCancelledException} ({@code XINI5014}) from both the throwing and the
+ * {@code try} form; a reload keeps the previous state. A save asks the token before each file and while it writes
+ * one, and then throws the same exception. Cancelled before its first file, it leaves the files and the pending
+ * changes untouched; cancelled later, it keeps the files it wrote, their changes no longer count as unsaved, and the
+ * other changes stay pending. Once an operation completed, the token has no effect on the state it produced: reads
+ * never end as cancelled.
  *
  * <h2>Settings of a state image</h2>
  * {@link #settings(Map)} hands a loader the settings a state image of another loader carries
@@ -83,7 +89,7 @@ import java.util.function.Function;
  * {@link de.splatgames.aether.xini.XiniConfig#remove(String)}.
  *
  * <h2>Contract</h2>
- * Instances are immutable; every {@code resolver}, {@code cancellation}, {@code settings} and {@code live} call
+ * Instances are immutable; every {@code resolver}, {@code cancelWhen}, {@code settings} and {@code live} call
  * returns a new instance. Equality is identity, because resolvers and tokens have no value equality.
  * {@link #toString()} shows counts only.
  *
@@ -102,7 +108,7 @@ public final class XiniHostOptions {
      * Options without any setting.
      */
     @NotNull
-    private static final XiniHostOptions NONE = new XiniHostOptions(List.of(), Cancellation.NONE, Map.of(),
+    private static final XiniHostOptions NONE = new XiniHostOptions(List.of(), XiniCancellation.NONE, Map.of(),
             null, List.of());
 
     /**
@@ -115,7 +121,15 @@ public final class XiniHostOptions {
      * Token that cancels loads, reloads and saves.
      */
     @NotNull
-    private final Cancellation cancellation;
+    private final XiniCancellation cancellation;
+
+    /**
+     * The same token as a framework token, converted once so that every call returns one object.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final Cancellation frameworkCancellation;
 
     /**
      * Settings of a state image, empty when none were given.
@@ -145,18 +159,19 @@ public final class XiniHostOptions {
      * @param removed immutable removed keys in path order
      */
     private XiniHostOptions(@NotNull final List<ResourceResolver> resolvers,
-                            @NotNull final Cancellation cancellation, @NotNull final Map<String, String> settings,
+                            @NotNull final XiniCancellation cancellation, @NotNull final Map<String, String> settings,
                             @Nullable final Function<List<QuantityTypes>, Map<XiniPath, XiniValue>> values,
                             @NotNull final List<XiniPath> removed) {
         this.resolvers = resolvers;
         this.cancellation = cancellation;
+        this.frameworkCancellation = Cancellations.toNodes(cancellation);
         this.settings = Collections.unmodifiableSequencedMap(new TreeMap<>(settings));
         this.values = values;
         this.removed = removed;
     }
 
     /**
-     * Returns options without any setting: no host resolver, and {@link Cancellation#NONE} as the token.
+     * Returns options without any setting: no host resolver, and {@link XiniCancellation#NONE} as the token.
      *
      * @return the shared empty options
      */
@@ -190,16 +205,34 @@ public final class XiniHostOptions {
     /**
      * Returns a copy whose token cancels a load, a reload or a save; it replaces an earlier token.
      *
-     * @param cancellation token of the host, {@link Cancellation#NONE} for none
+     * @param token token of the host, {@link XiniCancellation#NONE} for none
      * @return new options with the token
-     * @throws NullPointerException if {@code cancellation} is {@code null}
+     * @throws NullPointerException if {@code token} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
+    public XiniHostOptions cancelWhen(@NotNull final XiniCancellation token) {
+        return new XiniHostOptions(this.resolvers, Objects.requireNonNull(token, "token"), this.settings,
+                this.values, this.removed);
+    }
+
+    /**
+     * Returns a copy whose framework token cancels a load, a reload or a save; it replaces an earlier token.
+     *
+     * @param cancellation framework token of the host, {@link Cancellation#NONE} for none
+     * @return new options with the token
+     * @throws NullPointerException if {@code cancellation} is {@code null}
+     * @deprecated the facade states no type of Aether Nodes; use {@link #cancelWhen(XiniCancellation)}, which takes
+     *             the same lambda or method reference; removed in 1.0
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "_ -> new", pure = true)
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public XiniHostOptions cancellation(@NotNull final Cancellation cancellation) {
-        return new XiniHostOptions(this.resolvers, Objects.requireNonNull(cancellation, "cancellation"),
-                this.settings, this.values, this.removed);
+        return this.cancelWhen(Cancellations.toXini(Objects.requireNonNull(cancellation, "cancellation")));
     }
 
     /**
@@ -311,12 +344,28 @@ public final class XiniHostOptions {
     /**
      * Returns the token that cancels loads, reloads and saves.
      *
-     * @return the token, {@link Cancellation#NONE} when none was set
+     * @return the token given to {@link #cancelWhen(XiniCancellation)}, {@link XiniCancellation#NONE} when none was set
+     * @since 0.2.0
      */
     @NotNull
     @Contract(pure = true)
-    public Cancellation cancellation() {
+    public XiniCancellation cancelledWhen() {
         return this.cancellation;
+    }
+
+    /**
+     * Returns the token that cancels loads, reloads and saves as a framework token.
+     *
+     * @return the token given to {@link #cancellation(Cancellation)}, a framework token that asks the token given to
+     *         {@link #cancelWhen(XiniCancellation)}, or {@link Cancellation#NONE} when none was set; the same object on
+     *         every call of these options
+     * @deprecated the facade states no type of Aether Nodes; use {@link #cancelledWhen()}; removed in 1.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    @Deprecated(since = "0.2.0", forRemoval = true)
+    public Cancellation cancellation() {
+        return this.frameworkCancellation;
     }
 
     /**
@@ -329,6 +378,6 @@ public final class XiniHostOptions {
     @Override
     public String toString() {
         return "XiniHostOptions[resolvers=" + this.resolvers.size() + ", cancellation="
-                + (this.cancellation == Cancellation.NONE ? "none" : "set") + ']';
+                + (this.cancellation == XiniCancellation.NONE ? "none" : "set") + ']';
     }
 }

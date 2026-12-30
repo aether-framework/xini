@@ -1,0 +1,24 @@
+===
+variant-hides-nothing
+:ok
+===
+#xini 1.1
+#scripts allow
+script { enum Slot { Some(int), None } fn f(s: Slot) -> int = match s { Slot::Some(n) => n, Slot::None => 0 }; }
+[t]
+a = ${ f(Slot::Some(3)) }
+b = ${ match Some(4) { Some(n) => n, None => 0 } }
+---
+t.a = int 3
+t.b = int 4
+===
+own-function
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn Some(a: int) -> int = a + 1; }
+[t]
+a = ${ Some(1) }
+---
+t.a = int 2

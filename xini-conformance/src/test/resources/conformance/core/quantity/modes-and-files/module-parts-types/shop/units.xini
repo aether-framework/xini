@@ -1,0 +1,4 @@
+#xini 1
+#module shop
+pub unit Ticks { t = 1, sec = 20t }
+unit Coins { c = 1 }

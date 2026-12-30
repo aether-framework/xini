@@ -1,0 +1,4 @@
+#xini 1.1
+[server]
+/// Falls back to [server.prot].
+port = 8080

@@ -157,14 +157,17 @@ public final class BindFailures {
      * @param first first listed entry for the direct name, or {@code null} for a section-only name
      * @param keysBelow number of listed keys below a section
      * @param record binary record name
-     * @param error whether to promote the warning to an error
+     * @param error whether the condition stays an error; {@code false} reports it as a warning
+     * @param optionsGiven whether the caller passed options other than the defaults, so that the help can name the
+     *                     option alone; otherwise it names the overload that takes options
      * @return one positioned or unpositioned diagnostic
      * @throws NullPointerException if a required argument is {@code null}
      * @throws IllegalArgumentException if {@code keysBelow} is negative
      */
     @NotNull
     public static Diagnostic unknown(@NotNull final XiniPath name, @Nullable final ResolvedEntry first,
-                                     final int keysBelow, @NotNull final String record, final boolean error) {
+                                     final int keysBelow, @NotNull final String record, final boolean error,
+                                     final boolean optionsGiven) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(record, "record");
         if (keysBelow < 0) {
@@ -179,8 +182,9 @@ public final class BindFailures {
         if (keysBelow > 0) {
             builder = builder.note(keysBelow + " keys below `" + Bounded.head(name.toString()) + '`');
         }
-        final Diagnostic result = builder.help("remove it, or bind with ignoreUnknownKeys()").build();
-        return error ? result.withSeverity(Severity.ERROR) : result;
+        final Diagnostic result = builder.help(optionsGiven ? "remove it, or bind with ignoreUnknownKeys()"
+                : "remove it, or use bind(path, type, BindOptions.defaults().ignoreUnknownKeys())").build();
+        return error ? result : result.withSeverity(Severity.WARNING);
     }
 
     /**

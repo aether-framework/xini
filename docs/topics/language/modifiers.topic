@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="modifiers" title="Modifiers">
-    <link-summary>Look up what each XINI modifier does, where it can stand, and which combinations are errors.</link-summary>
+    <link-summary id="summary">Look up what each XINI modifier does, where it can stand, and which combinations are errors.</link-summary>
+    <web-summary rel="summary"/>
     <p>A <tooltip term="modifier">modifier</tooltip> is a word before a key or a section line. Each entry names
         its effect and its <tooltip term="conformance case">conformance case</tooltip>; a case without a group is in
         <code>core/modifiers</code> of the suite.</p>
@@ -22,7 +23,8 @@
                     Case: <code>save/volatile-set</code>.</p>
             </def>
             <def title="secret" id="secret">
-                <p>The value is masked wherever it is shown, as <code>***</code> in listings and exports.
+                <p>The value is masked wherever it is shown, as <code>***</code> in listings and JSON exports; a XINI
+                    export writes <code>&lt;redacted&gt;</code>.
                     Cases: <code>recognition-02</code>, <code>secret-prefix</code>, <code>export/secret-redact</code>.</p>
             </def>
             <def title="final" id="final">
@@ -193,9 +195,16 @@
         <p>The <code>volatile</code> key reports <code>XINI1302</code> on line 6. Modifiers of several section lines of
             one section unite (case <code>secret-read-only</code>). They also reach keys written before the later
             section line, which warns with
-            <a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a> (case
-            <code>header-after-key</code>). <code>open</code> and <code>final</code> on two section lines of one
-            section report <code>XINI1303</code> (case <code>open-final</code>).</p>
+            <code>XINI1203</code> (case <code>header-after-key</code>). <code>open</code> and <code>final</code> on two
+            section lines of one section report <code>XINI1303</code> (case <code>open-final</code>).</p>
+        <p>A modifier before a key covers the value of this key only, not a section of the same path. In the following
+            case, <code>db</code> is secret, but the key in <code>[db]</code> is not.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-secret-key.xini"/>
+        <p>The load warns at the section line with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1306"><code>XINI1306</code></a>, also when key and
+            section stand in different files (cases <code>files/secret-key-above-open-section</code>,
+            <code>files/secret-key-below-open-section</code>). To make the keys of the section secret too, write
+            <code>secret [db]</code>.</p>
     </chapter>
     <chapter title="Modifiers across files" id="across-files">
         <p>A modifier stays on a key when a later file sets the key without writing the modifier again. In the

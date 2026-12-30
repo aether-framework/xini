@@ -18,8 +18,11 @@
  * Connects XINI files to the IntelliJ Platform's Language Server Protocol client.
  *
  * <p>{@code XiniIdentity} holds the plugin's identity values.
- * {@link de.splatgames.aether.xini.intellij.XiniFileType} keeps {@code .xini} files in the plain-text language,
- * {@code XiniFiles} decides which files are served, {@code XiniServerLocation} selects the process inputs,
+ * {@link de.splatgames.aether.xini.intellij.XiniFileType} gives {@code .xini} files the language whose tree the
+ * package {@code lang} builds, and {@link de.splatgames.aether.xini.intellij.XiniHighlighterFactory} splits them for
+ * the editor. Their meaning, that is colours, declarations and problems, comes from the server.
+ *
+ * <p>{@code XiniFiles} decides which files are served, {@code XiniServerLocation} selects the process inputs,
  * {@code XiniClientDescriptor} describes the project-wide client, and
  * {@link de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider} starts it when a served file opens. The
  * language server runs as a separate Java process from the jar bundled below the plugin's {@code server} directory.
@@ -29,8 +32,9 @@
  * {@code XiniEelEnvironment} implements it with the platform's environment API, and {@code XiniServerCopy} copies the
  * bundled jar into the environment once per server build.
  *
- * <p>{@code XiniLspCustomization} replaces one platform default: {@code XiniSemanticTokensSupport} advertises the
- * server's token type {@code unit} and colours every token through {@code XiniColors}, whose entries inherit the
- * colours of the matching Java elements. {@code XiniColorSettingsPage} lists those entries in the colour settings.
+ * <p>{@code XiniLspCustomization} replaces one platform default: {@code XiniSemanticTokensSupport} asks for semantic
+ * tokens in XINI files, advertises the server's token type {@code unit} and colours every token through
+ * {@code XiniColors}, whose entries inherit the colours of the matching Java elements. {@code XiniColorSettingsPage}
+ * lists those entries in the colour settings.
  */
 package de.splatgames.aether.xini.intellij;

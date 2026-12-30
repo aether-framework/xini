@@ -1,0 +1,92 @@
+#xini 1
+#scripts allow
+; Settings of a small town server.
+
+[server]
+name = "Harbor Town"
+ports: List<int> = [8080, 8081, 8082]
+limits: Map<string, int> = {
+    players = 40,
+    guests = 8,
+}
+nested: List<List<int>> = [
+    [1, 2],
+    [3, 4],
+]
+total: int = ${ self.ports.len() + (2 * 3) }
+
+script {
+    const START: int = 10;
+
+    enum Weather { Sunny, Rain { hours: int }, Storm(int) }
+
+    struct House {
+        name: string,
+        rooms: int,
+    }
+
+    impl House {
+        fn size(self) -> int {
+            if self.rooms > 4 {
+                self.rooms * 2
+            } else {
+                self.rooms
+            }
+        }
+
+        fn label(self) -> string {
+            "\{self.name}: \{self.size()}"
+        }
+    }
+
+    fn wait(weather: Weather) -> int {
+        match weather {
+            Weather::Sunny => 0,
+            Weather::Rain { hours } => hours,
+            Weather::Storm(level) => level * 2,
+        }
+    }
+
+    fn sum(values: List<int>) -> int {
+        let mut result = START;
+        for value in values {
+            if value > 0 {
+                result += value;
+            }
+        }
+        result
+    }
+
+    fn houses() -> List<House> {
+        [
+            House { name: "Mill", rooms: 3 },
+            House { name: "Inn", rooms: 9 },
+        ]
+    }
+}
+
+; Values computed from the functions above.
+[town]
+waiting: int = ${ wait(Weather::Rain { hours: 3 }) }
+people: int = ${
+    let base = sum([1, 2, 3]);
+    base + houses().len()
+}
+labels: List<string> = ${ houses().map(|h| h.label()) }
+check enough = self.people > 3
+
+[town.market]
+open = true
+goods: List<string> = ["bread", "fish"]
+prices: Map<string, int> = { bread = 2, fish = 5 }
+
+[town.bank]
+fn double(value: int) -> int = value * 2
+
+fn tax(value: int) -> int {
+    let base = (value + 1) * 2;
+    base / 10
+}
+
+dues: int = ${ self.closed.to_string().len() }
+closed = false

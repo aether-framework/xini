@@ -114,6 +114,17 @@ class CheckCommandTest {
     }
 
     @Test
+    @DisplayName("an error limit does not drop the note about shortened messages")
+    void errorLimitKeepsTheShortenedNote(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("s.xini"), "#xini 1\nsecret s: int = QZJW\nn: bool = maybe\n[broken\n");
+        for (final String form : List.of("human", "json", "sarif")) {
+            final CliRun run = CliRun.run(directory, "check", "--error-limit", "1", "--diagnostic-format", form,
+                    "s.xini");
+            assertThat((run.out() + run.err()).split("some messages are shortened", -1)).as(form).hasSize(2);
+        }
+    }
+
+    @Test
     @DisplayName("a successful secret load shows the help and the span of a warning and no secret value in any format")
     void secretLoadShowsHelpAndSpan(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("s.xini"), "#inlcude 'x'\nsecret s: int = 4242\n");

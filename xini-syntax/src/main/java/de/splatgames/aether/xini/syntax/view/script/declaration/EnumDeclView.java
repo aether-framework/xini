@@ -70,6 +70,34 @@ public record EnumDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView
     }
 
     /**
+     * Returns direct library attributes of the form {@code #[name]} in document order.
+     *
+     * <p>Only library files have them.
+     *
+     * @return a fresh unmodifiable attribute list
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
+        return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);
+    }
+
+    /**
+     * Returns the declared type parameters.
+     *
+     * <p>Only library files have them.
+     *
+     * @return type parameter list, or {@code null} when absent
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public TypeParamListView typeParameters() {
+        return NodeAccess.child(this.syntax, TypeParamListView.TYPE, 0);
+    }
+
+    /**
      * Reports whether direct public visibility is present.
      *
      * @return whether {@code pub} is present

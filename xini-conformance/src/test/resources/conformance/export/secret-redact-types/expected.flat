@@ -1,0 +1,9 @@
+#xini 1
+
+unit Ticks: long { t = 1, sec = 20 }
+
+secret names: List<string> = <redacted>
+secret pairs: Map<string, int> = <redacted>
+secret delay: Ticks = <redacted>
+secret untyped = <redacted>
+plain: int = 1

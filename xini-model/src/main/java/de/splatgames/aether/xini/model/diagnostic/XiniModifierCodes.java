@@ -32,6 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, severities, summaries, and templates are stable API. Each constant is immutable and thread-safe, and
  * {@link #toString()} returns its wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainModifierCode :
@@ -62,6 +65,14 @@ public enum XiniModifierCodes implements CodeDeclaration {
      */
     NOT_APPLICABLE(CodeSpec.of("XINI1304", Severity.ERROR, "modifier not applicable to this form",
             "{name} cannot be applied to {kind}")),
+    /**
+     * Reports a secret key with keys below the same path that are not secret.
+     *
+     * @since 0.2.0
+     */
+    SECRET_KEY_OPEN_SECTION(CodeSpec.of("XINI1306", Severity.WARNING, "secret key beside a section that is not secret",
+            "the key {path} is secret, but not every key below it"),
+            new LintInfo("secret-key-section", LintLevel.WARN, null)),
     /**
      * Reports a required declaration that no higher-ranked value fulfils.
      */

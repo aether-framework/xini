@@ -125,58 +125,59 @@ final class UnitDeclarationParseTest {
     @DisplayName("malformed heads report one unit declaration diagnostic at the first mismatch")
     void malformedHeads() {
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit Ticks: long = 5")))
-                .containsExactly("XINI1120@17..18 malformed unit declaration; expected `{`");
+                .containsExactly("XINI1120@17..18 this `unit` is not written correctly; expected `{`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T:")))
-                .containsExactly("XINI1120@7..7 malformed unit declaration; expected a type name");
+                .containsExactly("XINI1120@7..7 this `unit` is not written correctly; expected a type name");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: long")))
-                .containsExactly("XINI1120@12..12 malformed unit declaration; expected `{`");
+                .containsExactly("XINI1120@12..12 this `unit` is not written correctly; expected `{`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: long long { }")))
-                .containsExactly("XINI1120@13..17 malformed unit declaration; expected `{`");
+                .containsExactly("XINI1120@13..17 this `unit` is not written correctly; expected `{`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit 2x: { t = 1 }")))
-                .containsExactly("XINI1120@5..6 malformed unit declaration; expected a name");
+                .containsExactly("XINI1120@5..6 this `unit` is not written correctly; expected a name");
     }
 
     @Test
     @DisplayName("the declaration recognition table fixes malformed head and trailer recovery")
     void recognitionTable() {
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: { t = 1 }")))
-                .containsExactly("XINI1120@8..9 malformed unit declaration; expected a type name");
+                .containsExactly("XINI1120@8..9 this `unit` is not written correctly; expected a type name");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: List<int { t = 1 }")))
-                .containsExactly("XINI1120@17..18 malformed unit declaration; expected `,` or `>`");
+                .containsExactly("XINI1120@17..18 this `unit` is not written correctly; expected `,` or `>`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: long -> { }")))
-                .containsExactly("XINI1120@13..15 malformed unit declaration; expected `{`");
+                .containsExactly("XINI1120@13..15 this `unit` is not written correctly; expected `{`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T: %{ t = 1 }")))
-                .containsExactly("XINI1120@8..9 malformed unit declaration; expected a type name");
+                .containsExactly("XINI1120@8..9 this `unit` is not written correctly; expected a type name");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit my-type { t = 1 }")))
-                .containsExactly("XINI1120@7..8 malformed unit declaration; expected `:` or `{`");
+                .containsExactly("XINI1120@7..8 this `unit` is not written correctly; expected `:` or `{`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("pub secret unit T { }")))
-                .containsExactly("XINI1120@0..3 malformed unit declaration; expected `unit` or `pub unit`");
+                .containsExactly("XINI1120@0..3 this `unit` is not written correctly; expected `unit` or `pub unit`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("pub.unit T { }")))
-                .containsExactly("XINI1120@0..3 malformed unit declaration; expected `unit` or `pub unit`");
+                .containsExactly("XINI1120@0..3 this `unit` is not written correctly; expected `unit` or `pub unit`");
         assertThat(ParserSupport.codes(ParserSupport.parseXini("open( unit T { }"))).containsExactly("XINI1305@6..10");
         assertThat(ParserSupport.codes(ParserSupport.parseXini("unit T { t = ${1}, s = 2 }")))
                 .containsExactly("XINI2016@13..15");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 # }\nx = 1\n")))
-                .containsExactly("XINI1120@7..8 malformed unit declaration; expected `}`");
+                .containsExactly("XINI1120@7..8 this `unit` is not written correctly; expected `}`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 } }")))
-                .containsExactly("XINI1120@17..18 malformed unit declaration; expected the end of the line");
+                .containsExactly("XINI1120@17..18 this `unit` is not written correctly; expected the end of the line");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 } unit U { u = 1 }")))
-                .containsExactly("XINI1120@17..33 malformed unit declaration; expected the end of the line");
+                .containsExactly("XINI1120@17..33 this `unit` is not written correctly; expected the end of the line");
     }
 
     @Test
     @DisplayName("malformed bodies report fixed expected forms and retain later entries")
     void malformedBodies() {
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t2 = 1 }")))
-                .containsExactly("XINI1120@9..11 malformed unit declaration; expected a unit name of letters");
+                .containsExactly("XINI1120@9..11 this `unit` is not written correctly; "
+                        + "expected a unit name of letters");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 s = 2 }")))
-                .containsExactly("XINI1120@15..16 malformed unit declaration; expected `,` or `}`");
+                .containsExactly("XINI1120@15..16 this `unit` is not written correctly; expected `,` or `}`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t 1 }")))
-                .containsExactly("XINI1120@11..12 malformed unit declaration; expected `=`");
+                .containsExactly("XINI1120@11..12 this `unit` is not written correctly; expected `=`");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = }")))
-                .containsExactly("XINI1120@13..14 malformed unit declaration; expected a factor");
+                .containsExactly("XINI1120@13..14 this `unit` is not written correctly; expected a factor");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 ]")))
-                .containsExactly("XINI1120@15..16 malformed unit declaration; expected `}`");
+                .containsExactly("XINI1120@15..16 this `unit` is not written correctly; expected `}`");
     }
 
     @Test
@@ -187,9 +188,9 @@ final class UnitDeclarationParseTest {
                 "unit T { t = 1,\n s = 2t\n[a]\nk = 1\n");
 
         assertThat(ParserSupport.messages(shortBody))
-                .containsExactly("XINI1120@7..8 malformed unit declaration; expected `}`");
+                .containsExactly("XINI1120@7..8 this `unit` is not written correctly; expected `}`");
         assertThat(ParserSupport.messages(longBody))
-                .containsExactly("XINI1120@7..8 malformed unit declaration; expected `}`");
+                .containsExactly("XINI1120@7..8 this `unit` is not written correctly; expected `}`");
     }
 
     @Test
@@ -197,9 +198,9 @@ final class UnitDeclarationParseTest {
     void trailerAdmitsBlanksAndOneComment() {
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 } ; note"))).isEmpty();
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 }; note")))
-                .containsExactly("XINI1120@16..22 malformed unit declaration; expected the end of the line");
+                .containsExactly("XINI1120@16..22 this `unit` is not written correctly; expected the end of the line");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("unit T { t = 1 } x")))
-                .containsExactly("XINI1120@17..18 malformed unit declaration; expected the end of the line");
+                .containsExactly("XINI1120@17..18 this `unit` is not written correctly; expected the end of the line");
     }
 
     @Test
@@ -212,7 +213,7 @@ final class UnitDeclarationParseTest {
         assertThat(root(known).unitDeclarations().getFirst().modifiers()).hasSize(1);
         assertThat(root(known).unitDeclarations().getFirst().isPublic()).isTrue();
         assertThat(ParserSupport.messages(unknown))
-                .containsExactly("XINI1120@0..3 malformed unit declaration; expected `unit` or `pub unit`");
+                .containsExactly("XINI1120@0..3 this `unit` is not written correctly; expected `unit` or `pub unit`");
     }
 
     @Test
@@ -348,17 +349,20 @@ final class UnitDeclarationParseTest {
     @Test
     @DisplayName("body recovery reports the first malformed token and retains later entries")
     void bodyRecoveryReportsFirstMalformedTokenAndRetainsLaterEntries() {
-        assertMalformedBody("unit T { = 1, s = 2 }", "XINI1120@9..10 malformed unit declaration; expected a unit name");
-        assertMalformedBody("unit T { , t = 1 }", "XINI1120@9..10 malformed unit declaration; expected a unit name");
+        assertMalformedBody("unit T { = 1, s = 2 }",
+                "XINI1120@9..10 this `unit` is not written correctly; expected a unit name");
+        assertMalformedBody("unit T { , t = 1 }",
+                "XINI1120@9..10 this `unit` is not written correctly; expected a unit name");
         assertMalformedBody("unit T { t = 1,, s = 2 }",
-                "XINI1120@15..16 malformed unit declaration; expected a unit name");
+                "XINI1120@15..16 this `unit` is not written correctly; expected a unit name");
         assertMalformedBody("unit T { t = \"1\", s = 2 }",
-                "XINI1120@13..16 malformed unit declaration; expected a factor");
+                "XINI1120@13..16 this `unit` is not written correctly; expected a factor");
         assertMalformedBody("unit T { t = [x], s = 2 }",
-                "XINI1120@13..14 malformed unit declaration; expected a factor");
+                "XINI1120@13..14 this `unit` is not written correctly; expected a factor");
         assertMalformedBody("unit T { t = {x = 1}, s = 2 }",
-                "XINI1120@13..14 malformed unit declaration; expected a factor");
-        assertMalformedBody("unit T { [x] }", "XINI1120@9..10 malformed unit declaration; expected a unit name");
+                "XINI1120@13..14 this `unit` is not written correctly; expected a factor");
+        assertMalformedBody("unit T { [x] }",
+                "XINI1120@9..10 this `unit` is not written correctly; expected a unit name");
 
         assertThat(root(ParserSupport.parseXini("unit T { t = [x], s = 2 }")).unitDeclarations().getFirst().entries())
                 .extracting(UnitEntryView::name).containsExactly("t", "s");

@@ -1,0 +1,6 @@
+#xini 1.1
+#module shop
+#scripts allow
+#include 'prices.xini'
+#include 'stock.xini'
+#include '../tools.xini'

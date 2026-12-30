@@ -79,6 +79,20 @@ final class AnnotationTokenTest {
     }
 
     /**
+     * Verifies that a built-in type behind a key has one token, although it is a place that navigation answers at.
+     */
+    @Test
+    @DisplayName("a built-in type in a key annotation has exactly one token")
+    void keyAnnotation() {
+        final String text = "#xini 1\nports: List<u16> = [80]\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "List")).isEqualTo("type@0..4");
+            assertThat(on(tokens, text, "u16")).isEqualTo("type@0..3");
+        }
+    }
+
+    /**
      * Verifies consecutive attributes on one item, an allow list with two arguments among them.
      */
     @Test

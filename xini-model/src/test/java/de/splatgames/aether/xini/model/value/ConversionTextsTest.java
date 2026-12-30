@@ -170,7 +170,7 @@ class ConversionTextsTest {
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.DURATION, duration)).isEqualTo("1h30min");
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.SIZE, megabytes)).isEqualTo("10MB");
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.SIZE, size)).isEqualTo("4KiB");
-        assertThat(ConversionTexts.canonicalUnits(UnitLiterals.SIZE, kilobytes)).isEqualTo("1KB");
+        assertThat(ConversionTexts.canonicalUnits(UnitLiterals.SIZE, kilobytes)).isEqualTo("1kB");
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.DURATION, unknown)).isNull();
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.of(ticks), quantity)).isEqualTo("2sec");
         assertThat(ConversionTexts.canonicalUnits(UnitLiterals.DURATION, unchanged)).isSameAs(unchanged.text());

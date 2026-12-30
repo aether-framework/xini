@@ -1,0 +1,7 @@
+#xini 1
+#module app.lib
+#scripts allow
+script {
+    pub enum Mode { Fast, Slow }
+    pub struct Pt { width: int }
+}

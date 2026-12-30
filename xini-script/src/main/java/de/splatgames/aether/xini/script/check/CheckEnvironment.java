@@ -21,18 +21,26 @@ import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
+import de.splatgames.aether.xini.script.hir.HirFunction;
+import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,6 +55,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Bundles everything a type checker needs to know about the file and the load around one body.
@@ -64,6 +75,10 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @ApiStatus.Experimental
 public final class CheckEnvironment {
+
+    static {
+        CheckAccess.register(new Calls());
+    }
 
     /**
      * File whose bodies are checked.
@@ -102,6 +117,12 @@ public final class CheckEnvironment {
      */
     private final boolean masked;
     /**
+     * Whether a mark inside an expression over several lines starts where the expression does.
+     *
+     * @since 0.2.0
+     */
+    private final boolean wholeStarts;
+    /**
      * Host functions and capabilities that the file declares.
      */
     @NotNull private final ExternDeclarations externs;
@@ -110,6 +131,36 @@ public final class CheckEnvironment {
      * so that a file with many keys computes the list once; empty before the first request.
      */
     @NotNull private final AtomicReference<Scoped> quantities;
+    /**
+     * Minor version of the language that the file uses.
+     *
+     * @since 0.2.0
+     */
+    private final int minor;
+    /**
+     * Name of the module of a file, which {@code null} says is none.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Function<ResourceId, String> modules;
+    /**
+     * Tells whether an item around a place of the file silences a lint.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final BiPredicate<String, Span> allowances;
+    /**
+     * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     *
+     * @since 0.2.0
+     */
+    @Nullable private final CaretRecorder caret;
+    /**
+     * Gives the place of the file for another import.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Supplier<List<UseSite>> useSite;
 
     /**
      * Stores the components.
@@ -123,15 +174,26 @@ public final class CheckEnvironment {
      * @param budget work and cancellation budget
      * @param configuration resolved configuration paths of the body
      * @param masked whether the body belongs to a secret key
+     * @param wholeStarts whether a mark inside an expression over several lines starts where the expression does
      * @param externs host functions and capabilities that the file declares
      * @param quantities the cache of the quantity types in scope
+     * @param minor minor version of the language that the file uses
+     * @param modules the name of the module of a file, or {@code null} for a file without one
+     * @param allowances tells whether an item around a place of the file silences a lint
+     * @param caret collector of what is known at a caret, or {@code null} for an ordinary check
+     * @param useSite gives the place of the file for another import
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                              @NotNull final TypeAnnotations annotations, @NotNull final Diagnostics diagnostics,
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
-                             final boolean masked, @NotNull final ExternDeclarations externs,
-                             @NotNull final AtomicReference<Scoped> quantities) {
+                             final boolean masked, final boolean wholeStarts,
+                             @NotNull final ExternDeclarations externs,
+                             @NotNull final AtomicReference<Scoped> quantities, final int minor,
+                             @NotNull final Function<ResourceId, String> modules,
+                             @NotNull final BiPredicate<String, Span> allowances,
+                             @Nullable final CaretRecorder caret,
+                             @NotNull final Supplier<List<UseSite>> useSite) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -141,8 +203,14 @@ public final class CheckEnvironment {
         this.budget = budget;
         this.configuration = configuration;
         this.masked = masked;
+        this.wholeStarts = wholeStarts;
         this.externs = externs;
         this.quantities = quantities;
+        this.minor = minor;
+        this.modules = modules;
+        this.allowances = allowances;
+        this.caret = caret;
+        this.useSite = useSite;
     }
 
     /**
@@ -167,7 +235,9 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>());
+                ConfigurationFacts.NONE, false, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0,
+                unknown -> null,
+                (lint, at) -> false, null, List::of);
     }
 
     /**
@@ -183,7 +253,9 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities);
+                this.masked, this.wholeStarts, this.externs, this.quantities, this.minor, this.modules,
+                this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -210,8 +282,9 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities);
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances,
+                this.caret, this.useSite);
     }
 
     /**
@@ -224,9 +297,185 @@ public final class CheckEnvironment {
      */
     @NotNull
     public CheckEnvironment masked() {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations.masked(),
+                this.diagnostics, this.budget, this.configuration, true, this.wholeStarts, this.externs,
+                this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.useSite);
+    }
+
+    /**
+     * Returns an environment whose marks inside an expression over several lines start where the expression does.
+     *
+     * <p>It is for a load that writes a secret: the start of a part of an expression would tell how long the literals
+     * before it are.
+     *
+     * @return a new environment that shares the sink and the budget with this one
+     * @since 0.2.0
+     */
+    @NotNull
+    CheckEnvironment withWholeStarts() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities);
+                this.diagnostics, this.budget, this.configuration, this.masked, true, this.externs,
+                this.quantities, this.minor, this.modules, this.allowances, this.caret, this.useSite);
+    }
+
+    /**
+     * Returns whether a mark inside an expression over several lines starts where the expression does.
+     *
+     * @return {@code true} for a secret script and for a load that writes a secret
+     * @since 0.2.0
+     */
+    boolean keepsStarts() {
+        return this.wholeStarts || this.masked;
+    }
+
+    /**
+     * Returns an environment for a file that uses another minor version of the language.
+     *
+     * <p>An environment made by {@link #of} checks for minor version 0. The version decides which built-in functions
+     * and methods exist: {@code to_string} of a list, for example, needs {@code #xini 1.1}. Only the file that contains
+     * the body counts. A function that the body calls is checked under the version of its own file.
+     *
+     * @param minor the minor version that the header of the file names
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withMinor(final int minor) {
+        if (minor < 0) {
+            throw new IllegalArgumentException("minor must not be negative: " + minor);
+        }
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities, minor,
+                this.modules, this.allowances, this.caret,
+                this.useSite);
+    }
+
+    /**
+     * Returns an environment that can tell the module of the files of the load.
+     *
+     * <p>An environment made by {@link #of} knows no module. The checker asks for it where a result names a type
+     * together with its module, which an export has to know, because it does not write the module.
+     *
+     * @param modules gives the {@code #module} name of a file, or {@code null} for a file without one
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code modules} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret,
+                this.useSite);
+    }
+
+    /**
+     * Returns an environment that knows which lints the items of the file silence.
+     *
+     * <p>An environment made by {@link #of} knows no such item. The checker asks only where it is about to warn.
+     *
+     * @param allowances tells for the name of a lint and a place of the file whether an item with
+     *        {@code @allow("...")} contains the place
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code allowances} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret,
+                this.useSite);
+    }
+
+    /**
+     * Returns an environment whose checker notes what it knows at a caret.
+     *
+     * @param recorder the collector, which serves one check
+     * @return a new environment that shares everything else with this one
+     * @throws NullPointerException if {@code recorder} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
+                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"),
+                this.useSite);
+    }
+
+    /**
+     * Returns the collector of what is known at a caret.
+     *
+     * @return the collector, or {@code null} for an ordinary check
+     * @since 0.2.0
+     */
+    @Nullable
+    CaretRecorder caret() {
+        return this.caret;
+    }
+
+    /**
+     * Returns an environment that can tell where the file takes another import.
+     *
+     * <p>An environment made by {@link #of} knows no such place. The checker asks only when it reports a name that an
+     * import would bring.
+     *
+     * @param useSite gives the one place, or nothing for a file that takes no import
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code useSite} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withUseSite(@NotNull final Supplier<List<UseSite>> useSite) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
+                this.minor, this.modules, this.allowances, this.caret,
+                Objects.requireNonNull(useSite, "useSite"));
+    }
+
+    /**
+     * Returns what gives the place of the file for another import.
+     *
+     * @return the source of the place, which computes it when asked
+     * @since 0.2.0
+     */
+    @NotNull
+    Supplier<List<UseSite>> useSite() {
+        return this.useSite;
+    }
+
+    /**
+     * Reports whether an item of the file silences a lint at a place.
+     *
+     * @param lint name of the lint
+     * @param at the place, in the file whose bodies are checked
+     * @return whether an item with {@code @allow("...")} contains the place
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isAllowed(@NotNull final String lint, @NotNull final Span at) {
+        return this.allowances.test(Objects.requireNonNull(lint, "lint"), Objects.requireNonNull(at, "at"));
+    }
+
+    /**
+     * Returns the name of the module of a file.
+     *
+     * @param file the file
+     * @return the module name, or {@code null} if the file has none or the environment does not know it
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public String moduleOf(@NotNull final ResourceId file) {
+        return this.modules.apply(Objects.requireNonNull(file, "file"));
     }
 
     /**
@@ -320,6 +569,16 @@ public final class CheckEnvironment {
     }
 
     /**
+     * Returns the minor version of the language that the file uses.
+     *
+     * @return the version, 0 unless the caller supplied another
+     * @since 0.2.0
+     */
+    public int minor() {
+        return this.minor;
+    }
+
+    /**
      * Returns the quantity types in scope of the file, which decide the type of a unit literal without an expectation.
      *
      * <p>The list holds the file's own unit declarations that are not poisoned, in file order, then the quantity types
@@ -333,6 +592,24 @@ public final class CheckEnvironment {
     @NotNull
     public @Unmodifiable List<CheckType> quantitiesInScope() {
         return this.scoped().types();
+    }
+
+    /**
+     * Returns the quantity types in scope by their rank, of which the first that declares a unit decides.
+     *
+     * <p>From minor version {@value PreludeNames#RANKED_SINCE} on, the own types of the file come before the imported
+     * ones. An older file has one rank with all types of {@link #quantitiesInScope()}.
+     *
+     * @return the ranks, each in scope order, unmodifiable
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<List<CheckType>> quantityRanks() {
+        final Scoped found = this.scoped();
+        final List<CheckType> all = found.types();
+        return this.minor < PreludeNames.RANKED_SINCE ? List.of(all)
+                : List.of(all.subList(0, found.own()), all.subList(found.own(), all.size()));
     }
 
     /**
@@ -372,7 +649,7 @@ public final class CheckEnvironment {
             }
             final List<XiniSymbol.Item> items = new ArrayList<>();
             for (final XiniSymbol symbol : this.scopes.exports(module.getValue())) {
-                if (looked++ >= ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
+                if (looked++ >= NameAccess.SUGGESTION_CANDIDATES) {
                     return null;
                 }
                 if (symbol instanceof final XiniSymbol.Item item && item.kind() == ItemKind.QUANTITY) {
@@ -426,6 +703,45 @@ public final class CheckEnvironment {
     }
 
     /**
+     * Finds the name by which the file reaches a type.
+     *
+     * @param item the declaration of the type
+     * @return its own name or the one of an import, or {@code null} when the file cannot name it
+     * @since 0.2.0
+     */
+    @Nullable
+    String typeName(@NotNull final XiniSymbol.Item item) {
+        if (this.isNamed(item, item.name().text())) {
+            return item.name().text();
+        }
+        final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
+        final Scope<XiniSymbol> importScope = fileScope == null ? null : fileScope.parent();
+        if (importScope != null) {
+            for (final XiniSymbol symbol : importScope.declarations()) {
+                if (symbol instanceof final XiniSymbol.Import binding && binding.target().equals(item)
+                        && this.isNamed(item, binding.name().text())) {
+                    return binding.name().text();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a name of the file means a type.
+     *
+     * @param item the declaration of the type
+     * @param name the name
+     * @return {@code true} if the name resolves to the declaration, directly or by an import
+     * @since 0.2.0
+     */
+    private boolean isNamed(@NotNull final XiniSymbol.Item item, @NotNull final String name) {
+        return this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()
+                instanceof final Resolution.Found<XiniSymbol> found && item.equals(
+                found.symbol() instanceof final XiniSymbol.Import binding ? binding.target() : found.symbol());
+    }
+
+    /**
      * Returns the quantity types in scope, computing them on the first request.
      *
      * @return the types and their spellings
@@ -444,12 +760,13 @@ public final class CheckEnvironment {
      * The quantity types in scope and the local name of each.
      *
      * @param types the nominal quantity atoms in scope order, without repetition
+     * @param own the number of types at the start that the file itself declares
      * @param spellings the first local name of each type
      * @param withheld the unit names of declarations with errors, which no literal reports as unknown
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Scoped(@NotNull List<CheckType> types, @NotNull Map<CheckType, String> spellings,
+    private record Scoped(@NotNull List<CheckType> types, int own, @NotNull Map<CheckType, String> spellings,
                           @NotNull Set<String> withheld) {
     }
 
@@ -462,7 +779,7 @@ public final class CheckEnvironment {
     private Scoped collectQuantities() {
         final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
         if (fileScope == null) {
-            return new Scoped(List.of(), Map.of(), Set.of());
+            return new Scoped(List.of(), 0, Map.of(), Set.of());
         }
         final Map<CheckType, String> found = new LinkedHashMap<>();
         final Set<String> withheld = new TreeSet<>();
@@ -471,6 +788,7 @@ public final class CheckEnvironment {
                 this.addQuantity(item, item.name().text(), found, withheld);
             }
         }
+        final int own = found.size();
         final Scope<XiniSymbol> importScope = fileScope.parent();
         if (importScope != null) {
             for (final XiniSymbol symbol : importScope.declarations()) {
@@ -479,7 +797,7 @@ public final class CheckEnvironment {
                 }
             }
         }
-        return new Scoped(List.copyOf(found.keySet()), Map.copyOf(found), Set.copyOf(withheld));
+        return new Scoped(List.copyOf(found.keySet()), own, Map.copyOf(found), Set.copyOf(withheld));
     }
 
     /**
@@ -539,5 +857,89 @@ public final class CheckEnvironment {
     @Override
     public String toString() {
         return "CheckEnvironment[file=" + this.file + "]";
+    }
+
+    /**
+     * Gives the script implementation the members of the package {@code check} that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal") // TypeChecker.checkFirstMethod leaves the public API in 1.0, not this code
+    private static final class Calls implements CheckAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link CheckAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Returns a copy of an environment that reports the whole start of a construct.
+         *
+         * @param environment environment to copy
+         * @return a copy that reports whole start positions
+         */
+        @Override
+        @NotNull
+        public CheckEnvironment withWholeStarts(@NotNull final CheckEnvironment environment) {
+            return environment.withWholeStarts();
+        }
+
+        /**
+         * Returns a copy of an environment that records the facts at a caret.
+         *
+         * @param environment environment to copy
+         * @param recorder recorder of the caret facts
+         * @return a copy that records the caret facts
+         * @throws NullPointerException if {@code recorder} is {@code null}
+         */
+        @Override
+        @NotNull
+        public CheckEnvironment withCaret(@NotNull final CheckEnvironment environment,
+                @NotNull final CaretRecorder recorder) {
+            return environment.withCaret(recorder);
+        }
+
+        /**
+         * Checks the first body of a function, reporting its findings.
+         *
+         * @param checker checker of the file
+         * @param function the function item
+         * @param declaration its declaration
+         * @return the checked function
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+         * @throws IllegalStateException if this checker has checked a body already
+         * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public HirFunction checkFirstFunction(@NotNull final TypeChecker checker,
+                @NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
+            return checker.checkFirstFunction(function, declaration);
+        }
+
+        /**
+         * Checks the first body of a method, reporting its findings.
+         *
+         * @param checker checker of the file
+         * @param owner the owning struct or enum
+         * @param declaration its declaration
+         * @return the checked method
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+         * @throws IllegalStateException if this checker has checked a body already
+         * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another
+         *         module
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
+                @NotNull final FnDeclView declaration) {
+            return checker.checkFirstMethod(owner, declaration);
+        }
     }
 }

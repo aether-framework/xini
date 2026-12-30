@@ -207,12 +207,12 @@ class TypeCheckerQuantityTest {
             p +| q      ~ Px
             p -| q      ~ Px
             k *| p      ~ Px
-            a == b      ~ boolean
-            a != b      ~ boolean
-            a < b       ~ boolean
-            a <= b      ~ boolean
-            a > b       ~ boolean
-            p >= q      ~ boolean
+            a == b      ~ bool
+            a != b      ~ bool
+            a < b       ~ bool
+            a <= b      ~ bool
+            a > b       ~ bool
+            p >= q      ~ bool
             a + 5       ~ XINI2302
             a + h       ~ XINI2302
             a + p       ~ XINI2302
@@ -286,7 +286,7 @@ class TypeCheckerQuantityTest {
                 () -> assertThat(CheckSupport.letValue(outcome, 3).type().name()).isEqualTo("Ticks"),
                 () -> assertThat(count(((HirExpr.Binary) CheckSupport.letValue(outcome, 4)).right()))
                         .isEqualTo(-20L),
-                () -> assertThat(CheckSupport.letValue(outcome, 5).type().name()).isEqualTo("boolean"),
+                () -> assertThat(CheckSupport.letValue(outcome, 5).type().name()).isEqualTo("bool"),
                 () -> assertThat(CheckSupport.letValue(outcome, 7).type().name()).isEqualTo("Frames"),
                 () -> assertThat(count(((HirExpr.Binary) CheckSupport.letValue(outcome, 7)).right()))
                         .isEqualTo(24L));

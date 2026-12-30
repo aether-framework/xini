@@ -30,9 +30,14 @@ import java.util.Objects;
 /**
  * Declares the diagnostics the XINI language server adds to those of the model.
  *
- * <p>Identifiers, severities, summaries and message templates are stable API. Neither message quotes source text, so
- * neither can carry a {@code secret} value. Both are editor presentation, not findings about the file: a library load
- * of the same file never reports them.
+ * <p>The identifiers of these codes and their explanations are stable; the Java type that declares them is internal to
+ * the server and may change in any release. Most are editor presentation, not findings about the file: a library
+ * load of the same file never reports them, and the only source text they quote is a name.
+ * {@link #LIBRARY_SOURCE_PROBLEM} and {@link #LIBRARY_LINK_UNRESOLVED} are reported for the source files of the
+ * standard library only; their messages name a declaration or a link of such a file.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
@@ -55,7 +60,53 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     DIAGNOSTICS_OMITTED(CodeSpec.of("XINI7201", Severity.INFO,
             "diagnostics omitted",
-            "diagnostics of this check not shown: {count}"));
+            "diagnostics of this check not shown: {count}")),
+
+    /**
+     * Marks the name of a declaration, an import or a parameter that nothing uses, so the editor greys it.
+     *
+     * @since 0.2.0
+     */
+    UNUSED_NAME(CodeSpec.of("XINI7202", Severity.HINT,
+            "unused name",
+            "{what} is never used")),
+
+    /**
+     * Reports a declaration or an item in a source file of the standard library that the library cannot have: a key
+     * or a section, a function that has neither a body nor {@code #[intrinsic]}.
+     *
+     * @since 0.2.0
+     */
+    LIBRARY_SOURCE_PROBLEM(CodeSpec.of("XINI7203", Severity.ERROR,
+            "problem in a source file of the standard library",
+            "{problem}")),
+
+    /**
+     * Reports a documentation link in a source file of the standard library that names no declaration.
+     *
+     * @since 0.2.0
+     */
+    LIBRARY_LINK_UNRESOLVED(CodeSpec.of("XINI7204", Severity.WARNING,
+            "documentation link without a declaration",
+            "no declaration is named {link}")),
+
+    /**
+     * Tells at a declaration, an import or a unit that the standard library has the name too.
+     *
+     * @since 0.2.0
+     */
+    ALSO_IN_PRELUDE(CodeSpec.of("XINI7205", Severity.HINT,
+            "name that the standard library has too",
+            "{name} is also in {prelude} since XINI {version}; {path} is the one of the library")),
+
+    /**
+     * Tells at a local variable that the only thing done with it is to hand its value back in the next statement.
+     *
+     * @since 0.2.0
+     */
+    REDUNDANT_VARIABLE(CodeSpec.of("XINI7206", Severity.HINT,
+            "redundant local variable",
+            "local variable {name} is redundant"));
 
     /**
      * Immutable declaration metadata.

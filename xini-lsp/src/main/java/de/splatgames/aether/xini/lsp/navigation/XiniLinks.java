@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +37,8 @@ import java.util.Objects;
  * Links the path of every include the model entered or shared to the file it names.
  *
  * <p>Missing, denied, cyclic and otherwise failed includes have no link, and neither has an include in an inactive
- * header branch, because the model records no edge for it. A link carries no tooltip.
+ * header branch, because the model records no edge for it. A link carries no tooltip. A text of
+ * the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -69,6 +71,9 @@ public final class XiniLinks implements DocumentLinkProvider {
     @Override
     public List<DocumentLink> links(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return List.of();
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();

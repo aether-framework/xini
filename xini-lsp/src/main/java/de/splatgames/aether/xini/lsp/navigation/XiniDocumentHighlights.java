@@ -22,10 +22,9 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.XiniSymbol;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,6 +32,7 @@ import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -41,19 +41,21 @@ import java.util.Objects;
  *
  * <p>Editors ask at every move of the caret, so only the sites of the requesting document are read; no other open
  * document is searched, unlike the references. A key, a section, a script item, a quantity type, a unit, an enum
- * variant, a parameter and a local variable are marked. Where a name is declared or assigned it is a write, anywhere
- * else a read. In a script path such as {@code root.server.port} the sections and the key are marked one by one. A path
- * of another file, such as {@code app.base::root.server.port}, names that file's own key, and an alias that a
- * {@code use} item introduces is a name of its own.
+ * variant, a field, a method, a parameter and a local variable are marked. Where a name is declared or assigned it is
+ * a write, anywhere else a read. In a script path such as {@code root.server.port} the sections and the key are marked
+ * one by one. A path of another file, such as {@code app.base::root.server.port}, names that file's own key, and an
+ * alias that a {@code use} item introduces is a name of its own.
  *
- * <p>The parts of a section header such as {@code [a.b]} are one name. Fields and methods of structs and symbols of
- * the preprocessor are not marked, and neither are names in the scripts of a file that does not allow them, because
- * such scripts are not analysed.
+ * <p>The parts of a section header such as {@code [a.b]} are one name. A symbol of the preprocessor is marked where
+ * {@code #define} and {@code #undef} name it, as a write, and where a condition tests it, as a read, also in a branch
+ * that is not active. Names in the scripts of a file that does not allow them are not marked, because such scripts are
+ * not analysed.
  *
- * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
- * because a recovered name may be wrong; the names around it are marked as far as they resolve. Only names become
- * sites, so no text of a secret value is ever marked. The result holds at most {@link XiniReferences#MAX_REFERENCES}
- * ranges.
+ * <p>A unit of a quantity is marked from its letters and from the digits in front of them.
+ *
+ * <p>Other values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax
+ * error, because a recovered name may be wrong; the names around it are marked as far as they resolve. The result
+ * holds at most {@link XiniReferences#MAX_REFERENCES} ranges. A text of the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -94,6 +96,13 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
     public List<DocumentHighlight> documentHighlights(@NotNull final FeatureContext context,
                                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return List.of();
+        }
+        final List<DocumentHighlight> symbols = PreprocessorSymbols.highlights(context, offset);
+        if (!symbols.isEmpty()) {
+            return symbols;
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();
@@ -104,13 +113,15 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
                 return List.of();
             }
             final BrokenElements broken = load.broken(document);
-            final Object target = targetAt(context, load, index, broken, offset);
+            final List<Site> sites = sites(load, index);
+            final Object target = targetAt(context, load, index, sites, broken,
+                    load.meantOffset(offset));
             if (target == null) {
                 return List.of();
             }
             final List<DocumentHighlight> result = new ArrayList<>();
             int steps = 0;
-            for (final Site site : index.all()) {
+            for (final Site site : sites) {
                 if (++steps % POLL_INTERVAL == 0) {
                     context.cancellation().checkCancelled();
                 }
@@ -131,22 +142,44 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
     }
 
     /**
+     * Collects the names of the document: those of the text and those that its documentation comments mention.
+     *
+     * @param load the load of the provider call
+     * @param index the sites of the document
+     * @return the sites in ascending order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<Site> sites(@NotNull final NavigationLoad load, @NotNull final SiteIndex index) {
+        final List<Site> mentions = load.mentions(load.document());
+        if (mentions.isEmpty()) {
+            return index.all();
+        }
+        final List<Site> sites = new ArrayList<>(index.all());
+        sites.addAll(mentions);
+        sites.sort(Comparator.comparingInt(site -> site.span().start()));
+        return List.copyOf(sites);
+    }
+
+    /**
      * Finds what the name at a caret offset names: the name that contains the offset, else one that ends there.
      *
      * @param context active feature context
      * @param load the load of the provider call
      * @param index the sites of the document
+     * @param sites the same sites with those of the comments, in ascending order
      * @param broken the elements of the document with a syntax error
      * @param offset caret offset
      * @return the target, or {@code null} when no name is at the offset
      */
     @Nullable
     private static Object targetAt(@NotNull final FeatureContext context, @NotNull final NavigationLoad load,
-                                   @NotNull final SiteIndex index, @NotNull final BrokenElements broken,
-                                   final int offset) {
+                                   @NotNull final SiteIndex index, @NotNull final List<Site> sites,
+                                   @NotNull final BrokenElements broken, final int offset) {
         Object touching = null;
         int steps = 0;
-        for (final Site site : index.all()) {
+        for (final Site site : sites) {
             if (++steps % POLL_INTERVAL == 0) {
                 context.cancellation().checkCancelled();
             }
@@ -184,17 +217,13 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
                                  @NotNull final ResourceId document) {
         return switch (site) {
             case Site.KeyValue _ -> null;
-            case Site.LocalName local -> new LocalTarget(local.binding());
-            case Site.VariantName variant -> variant.span().end() > context.text().length() ? null
-                    : new VariantTarget(variant.item(), ScriptIdentifiers.normalize(context.text()
-                    .slice(variant.span().start(), variant.span().end())));
             case Site.KeyName name -> new PathTarget(false, name.declaration().path(), null);
             case Site.KeyRead read -> path(false, read.target().path(), read.target().definingFile(), document);
             case Site.KeyWrite write -> path(false, write.target().path(), write.target().definingFile(), document);
             case Site.CallName call -> call.key() == null ? null : new PathTarget(false, call.key(), null);
             case Site.SectionName name -> new PathTarget(true, name.section().path(), null);
             case Site.SectionRead read -> path(true, read.target().path(), read.definingFile(), document);
-            default -> XiniReferences.nominal(site);
+            default -> NameTarget.nominal(site);
         };
     }
 
@@ -220,14 +249,11 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
      * @param context active feature context
      * @param load the load of the provider call
      * @param index the sites of the document
-     * @return the range, or {@code null} when the site has none or lies in a masked range
+     * @return the range, or {@code null} when the site has none
      */
     @Nullable
     private static TextRange name(@NotNull final Site site, @NotNull final FeatureContext context,
                                   @NotNull final NavigationLoad load, @NotNull final SiteIndex index) {
-        if (index.secrets().opaque(site.span().start(), site.span().end())) {
-            return null;
-        }
         final TextRange name = load.ownRange(site.nameSpan());
         return name == null || name.isEmpty() || name.end() > context.text().length() ? null : name;
     }
@@ -247,6 +273,8 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
             case Site.UnitName unit -> unit.isDeclaration();
             case Site.VariantName variant -> variant.declaration();
             case Site.LocalName local -> local.declaration() || local.assigned();
+            case Site.FieldName field -> field.declaration() || field.assigned();
+            case Site.MethodName method -> method.declaration();
             default -> false;
         };
     }
@@ -261,26 +289,5 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
      * @since 0.1.0
      */
     private record PathTarget(boolean section, @NotNull XiniPath path, @Nullable ResourceId definingFile) {
-    }
-
-    /**
-     * A parameter or local variable of the document.
-     *
-     * @param binding the start offset of the first name that binds it
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private record LocalTarget(int binding) {
-    }
-
-    /**
-     * A variant of an enum.
-     *
-     * @param item the enum
-     * @param name the variant's normalised name
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private record VariantTarget(@NotNull XiniSymbol.Item item, @NotNull String name) {
     }
 }

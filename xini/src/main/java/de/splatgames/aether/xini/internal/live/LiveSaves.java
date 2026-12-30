@@ -47,10 +47,13 @@ import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.LoadLimits;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -295,7 +298,7 @@ public final class LiveSaves {
             }
         }
         for (final XiniMemoryFiles set : sets) {
-            if (set.stored(name) != null) {
+            if (LoadResults.stored(set, name) != null) {
                 return LoadResults.slot(set, name);
             }
         }
@@ -576,7 +579,7 @@ public final class LiveSaves {
         final List<XiniSaveResult.FileOutcome> outcomes = new ArrayList<>(plan.files().size());
         final XiniFile moved = file(state, elsewhere);
         for (final XiniSaveResult.FileOutcome outcome : planned(state, plan)) {
-            outcomes.add(outcome.file().equals(moved) ? new XiniSaveResult.FileOutcome(moved,
+            outcomes.add(outcome.file().equals(moved) ? EditResults.fileOutcome(moved,
                     XiniSaveResult.Status.CONFLICT, outcome.edits(), outcome.paths(), outcome.beforeHash(),
                     outcome.afterHash()) : outcome);
         }
@@ -659,7 +662,8 @@ public final class LiveSaves {
      */
     @NotNull
     static XiniSaveResult unmerged(@NotNull final XiniSaveResult first, @NotNull final Failure failure) {
-        final XiniSaveException exception = first.failure() instanceof final XiniSaveConflictException conflict
+        final XiniSaveException exception =
+                EditResults.failure(first) instanceof final XiniSaveConflictException conflict
                 ? Exceptions.saveConflict(failure, first.files(), conflict.file(), conflict.loadedHash(),
                         conflict.currentHash())
                 : Exceptions.save(failure, first.files());
@@ -772,7 +776,7 @@ public final class LiveSaves {
         for (final SavePlan.FilePlan file : plan.files()) {
             final XiniSaveResult.Status status = plan.hasErrors() || file.isChanged()
                     ? XiniSaveResult.Status.NOT_ATTEMPTED : XiniSaveResult.Status.UNCHANGED;
-            outcomes.add(new XiniSaveResult.FileOutcome(file(state, file.resource()), status, edits(file.edits()),
+            outcomes.add(EditResults.fileOutcome(file(state, file.resource()), status, edits(file.edits()),
                     file.paths(), file.expected().sha256(),
                     file.planned() == null ? null : file.planned().sha256()));
         }
@@ -842,7 +846,8 @@ public final class LiveSaves {
      * @param state published state
      * @param file destination
      * @throws IllegalArgumentException if the destination is on another file system or is a file of the configuration
-     * @throws XiniSaveException if the loader would refuse the files, or the destination cannot be written
+     * @throws XiniSaveException if the loader would refuse the files, the includes would not work from the
+     * destination, or the destination cannot be written
      * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while waiting, or the
      * host token of the loader is cancelled before the file is written
      */
@@ -861,6 +866,7 @@ public final class LiveSaves {
         }
         final XiniSaveOptions options = this.loader.settings().saveOptions();
         final SavePlan plan = this.plan(state, options);
+        this.refuseMovedIncludes(state, plan, target);
         final LoadOutcome outcome = this.check(state, plan, List.of(plan.root()));
         if (outcome != null && !outcome.isLoaded()) {
             throw Exceptions.save(outcome.failure(), planned(state, plan));
@@ -868,6 +874,114 @@ public final class LiveSaves {
         final SaveResult result = this.store.saveTo(plan, file.toAbsolutePath(), options,
                 this.loader.settings().hostCancellation());
         project(state, result).orThrow();
+    }
+
+    /**
+     * Refuses a destination from which the includes of the loaded files would not work as they did.
+     *
+     * <p>The load check resolves includes beside the root as it was loaded. In another directory a relative include of
+     * the root fails or reads another file, and an optional one is dropped or added without a word. Without a jail the
+     * directory of the root is also the directory below which includes are allowed, so an absolute include into the
+     * old directory would be refused by the next load.
+     *
+     * @param state published state
+     * @param plan planned root
+     * @param target real destination
+     * @throws XiniSaveException with {@code XINI4044} if the directories differ and the root includes by a relative
+     * path, or a file of the configuration lies outside what a load of the destination would allow
+     * @since 0.2.0
+     */
+    @Blocking
+    private void refuseMovedIncludes(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                     @NotNull final Path target) {
+        final XiniSourceGraph graph = state.evaluator().get(XiniModelQueries.SOURCE_GRAPH, state.snapshot().load());
+        final Path root = graph.rootResource().toPath();
+        final Path directory = root == null ? null : this.identity(root).getParent();
+        final Path destination = target.getParent();
+        if (directory != null && directory.equals(destination)) {
+            return;
+        }
+        for (final IncludeEdgeInfo edge : graph.edgesFrom(graph.rootResource())) {
+            if (XiniResolvers.checkIncludePath(edge.written()) instanceof final IncludePathCheck.Accepted accepted
+                    && accepted.form() == IncludePathCheck.Form.RELATIVE) {
+                throw this.moved(state, plan, target, "it lies in another directory than the loaded file, and '"
+                                + Bounded.head(edge.written()) + "' is included relative to it",
+                        "save beside the loaded file");
+            }
+        }
+        if (this.loader.settings().jail() != null || destination == null) {
+            // a jail allows the same files wherever the root lies
+            return;
+        }
+        final List<Path> allowed = new ArrayList<>();
+        allowed.add(destination);
+        for (final Path granted : this.loader.settings().allowedRoots()) {
+            allowed.add(this.identity(granted));
+        }
+        for (final XiniDocument document : documents(state)) {
+            final ResourceId includer = Objects.requireNonNull(document.image(), "image of a loaded file").resource();
+            final Path from = includer.toPath();
+            for (final IncludeEdgeInfo edge : graph.edgesFrom(includer)) {
+                if (XiniResolvers.checkIncludePath(edge.written()) instanceof final IncludePathCheck.Accepted accepted
+                        && accepted.form() != IncludePathCheck.Form.RELATIVE) {
+                    final Path base = from == null ? null : from.getParent();
+                    final Path written = Path.of(edge.written());
+                    this.requireAllowed(state, plan, target, allowed,
+                            base == null ? written : base.resolve(written), edge.written());
+                }
+            }
+            if (from != null && !includer.equals(graph.rootResource())) {
+                this.requireAllowed(state, plan, target, allowed, from, String.valueOf(from.getFileName()));
+            }
+        }
+    }
+
+    /**
+     * Refuses the destination if an included file lies below none of the roots a load of it would allow.
+     *
+     * @param state published state
+     * @param plan planned root
+     * @param target real destination
+     * @param allowed real roots of a load of the destination
+     * @param included included disk file
+     * @param name name of the file for the message
+     * @throws XiniSaveException with {@code XINI4044} if no root contains the file
+     * @since 0.2.0
+     */
+    @Blocking
+    private void requireAllowed(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                @NotNull final Path target, @NotNull final List<Path> allowed,
+                                @NotNull final Path included, @NotNull final String name) {
+        final Path real = this.identity(included);
+        if (allowed.stream().noneMatch(real::startsWith)) {
+            throw this.moved(state, plan, target, "from its directory the included file '" + Bounded.tail(name)
+                    + "' is outside the allowed roots", "save above the included files, or allow their directory");
+        }
+    }
+
+    /**
+     * Describes a destination that was refused because of the includes.
+     *
+     * @param state published state
+     * @param plan planned root, which is not written
+     * @param target real destination
+     * @param reason what would not work
+     * @param help what to do instead
+     * @return the refusal
+     * @since 0.2.0
+     */
+    @NotNull
+    private XiniSaveException moved(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                    @NotNull final Path target, @NotNull final String reason,
+                                    @NotNull final String help) {
+        final Diagnostic diagnostic = Diagnostic.builder(XiniSaveCodes.INCLUDES_NOT_MOVABLE,
+                        XiniSaveCodes.INCLUDES_NOT_MOVABLE.message(
+                                Arg.code("file", Bounded.tail(String.valueOf(target.getFileName()))),
+                                Arg.text("reason", reason)))
+                .help(help)
+                .build();
+        final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+        return Exceptions.save(failure, planned(state, plan));
     }
 
     /**
@@ -922,7 +1036,7 @@ public final class LiveSaves {
         final List<XiniSaveResult.FileOutcome> outcomes = new ArrayList<>(result.files().size());
         SaveResult.FileResult conflict = null;
         for (final SaveResult.FileResult file : result.files()) {
-            outcomes.add(new XiniSaveResult.FileOutcome(file(state, file.resource()),
+            outcomes.add(EditResults.fileOutcome(file(state, file.resource()),
                     XiniSaveResult.Status.valueOf(file.status().name()), edits(file.edits()), file.paths(),
                     file.beforeHash(), file.afterHash()));
             if (conflict == null && file.status() == SaveResult.Status.CONFLICT) {
@@ -951,7 +1065,7 @@ public final class LiveSaves {
     private static List<XiniSaveResult.Edit> edits(@NotNull final List<SavePlan.Edit> edits) {
         final List<XiniSaveResult.Edit> result = new ArrayList<>(edits.size());
         for (final SavePlan.Edit edit : edits) {
-            result.add(new XiniSaveResult.Edit(edit.offset(), edit.length(), edit.line(), edit.replacement()));
+            result.add(EditResults.edit(edit.offset(), edit.length(), edit.line(), edit.replacement()));
         }
         return result;
     }

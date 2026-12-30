@@ -1,0 +1,13 @@
+#xini 1
+#scripts allow
+[server]
+slots: int = 4
+"max size": int = 5
+[server.pool]
+size: int = 6
+[other]
+a = ${ root.server.slot }
+b = ${ root.server."max sise" }
+c = ${ root.sevrer.pool.size }
+d = ${ root.server.pool.sise + self.lcoal }
+local: int = 1

@@ -1,0 +1,4 @@
+module Shop mem:/shop/prices.xini 2:9
+module shop mem:/shop/module.xini 2:9
+unnamed mem:/input.xini
+conflict case Shop mem:/shop/prices.xini shop mem:/shop/module.xini

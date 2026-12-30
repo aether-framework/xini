@@ -1,0 +1,4 @@
+#xini 1.1
+#scripts allow
+[a]
+v = ${ [80, 443].to_string() }

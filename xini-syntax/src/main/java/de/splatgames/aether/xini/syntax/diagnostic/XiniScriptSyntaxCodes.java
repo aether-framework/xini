@@ -30,6 +30,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries and templates are stable API. Warning declarations are not configurable
  * lints. Every constant is immutable and thread-safe, and {@link #toString()} returns its wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -41,7 +44,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a script region that reaches the end of input before its lexical end.
      */
     UNTERMINATED_REGION(CodeSpec.of("XINI2001", Severity.ERROR, "script region is not closed",
-            "unterminated script region opened here")),
+            "the script that starts here is not closed")),
     /**
      * Reports text after a complete computed value.
      */
@@ -61,12 +64,12 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a semicolon in a single-expression body.
      */
     SEMICOLON_IN_LINE_BODY(CodeSpec.of("XINI2005", Severity.ERROR, "semicolon in a single-expression body",
-            "`;` in a single-expression body; use a `{{ }}` body for statements")),
+            "`;` {problem}")),
     /**
      * Reports a computed value without a body token.
      */
     EMPTY_COMPUTED_VALUE(CodeSpec.of("XINI2006", Severity.ERROR, "computed value is empty",
-            "empty computed value")),
+            "there is no value between the braces")),
     /**
      * Reports a nested computed-value opener in script context.
      */
@@ -81,12 +84,12 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a script string or block comment without its closing delimiter.
      */
     UNTERMINATED_LITERAL(CodeSpec.of("XINI2009", Severity.ERROR, "script literal is not closed",
-            "unterminated string or block comment in a script")),
+            "this {what} is not closed")),
     /**
      * Reports a malformed script number token.
      */
     MALFORMED_NUMBER(CodeSpec.of("XINI2010", Severity.ERROR, "malformed script number",
-            "malformed number literal")),
+            "this is not a valid number")),
     /**
      * Warns that an operator-leading line is not a continuation.
      */
@@ -101,7 +104,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Warns that a file's script forms cannot execute.
      */
     SCRIPTS_WILL_NOT_RUN(CodeSpec.of("XINI2015", Severity.WARNING, "script forms will not run",
-            "this file contains {n} script forms that will not run: {reason}")),
+            "{scripts} in this file will not run: {reason}")),
     /**
      * Reports a computed-value opener in a composite value.
      */
@@ -136,7 +139,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a guiding spelling that is not part of the script language.
      */
     NOT_PART_OF_XINI(CodeSpec.of("XINI2106", Severity.ERROR, "word that XINI does not use",
-            "{word} is not part of XINI script ({help})")),
+            "{word} is not part of XINI script")),
     /**
      * Reports the reserved {@code as} cast syntax.
      */
@@ -152,7 +155,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      */
     MISSING_TAIL_EXPRESSION(CodeSpec.of("XINI2111", Severity.ERROR,
             "computed value without a tail expression",
-            "the body of a computed value must end with an expression")),
+            "this block gives no value; its last line must be a value")),
     /**
      * Reports a return expression outside a function or closure.
      */

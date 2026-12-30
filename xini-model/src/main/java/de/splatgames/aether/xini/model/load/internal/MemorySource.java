@@ -54,6 +54,13 @@ public final class MemorySource implements RawSource {
     private final SourceLoader decoder;
 
     /**
+     * Whether the source holds one file without a place for others.
+     *
+     * @since 0.2.0
+     */
+    private final boolean standalone;
+
+    /**
      * Creates a live memory source.
      *
      * @param files the thread-safe byte supplier, returning {@code null} for absence
@@ -62,8 +69,27 @@ public final class MemorySource implements RawSource {
      */
     public MemorySource(@NotNull final Function<? super String, byte[]> files,
                         @NotNull final SourceLoader decoder) {
+        this(files, decoder, false);
+    }
+
+    /**
+     * Creates a memory source that may stand alone.
+     *
+     * <p>A standalone source answers only a request without an including file; the includes of its file are left to
+     * the other members of a chain.
+     *
+     * @param files the thread-safe byte supplier, returning {@code null} for absence
+     * @param decoder the file decoder
+     * @param standalone whether the source holds one file without a place for others
+     * @throws NullPointerException if {@code files} or {@code decoder} is {@code null}
+     * @since 0.2.0
+     */
+    public MemorySource(@NotNull final Function<? super String, byte[]> files,
+                        @NotNull final SourceLoader decoder,
+                        final boolean standalone) {
         this.files = Objects.requireNonNull(files, "files");
         this.decoder = Objects.requireNonNull(decoder, "decoder");
+        this.standalone = standalone;
     }
 
     /**
@@ -167,17 +193,49 @@ public final class MemorySource implements RawSource {
     }
 
     /**
+     * Reports whether the identity names a file this source has right now.
+     *
+     * @param resource the including identity
+     * @return {@code true} when the identity is owned and the file is present
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public boolean holds(@NotNull final ResourceId resource) {
+        if (!this.owns(resource)) {
+            return false;
+        }
+        final String path = pathOf(resource);
+        return invalidNameReason(path) == null && this.files.apply(path) != null;
+    }
+
+    /**
+     * Reports whether this source holds one file without a place for others.
+     *
+     * @return the flag given at construction
+     * @since 0.2.0
+     */
+    @Override
+    public boolean isStandalone() {
+        return this.standalone;
+    }
+
+    /**
      * Resolves one lexical request below the memory-file root.
      *
      * @param request the exact request
      * @param base an owned containing identity, or {@code null}
-     * @return the resolution outcome; a malformed owned base is denied before the file function is called
+     * @return the resolution outcome; a malformed owned base is denied before the file function is called, and a
+     *         standalone source finds nothing for a request with a base
      * @throws NullPointerException if {@code request} is {@code null}
      */
     @NotNull
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
         Objects.requireNonNull(request, "request");
+        if (this.standalone && base != null) {
+            return new ResourceLookup.NotFound(List.of());
+        }
         if (base != null && invalidNameReason(pathOf(base)) != null) {
             return new ResourceLookup.Denied("base path leaves the in-memory files");
         }

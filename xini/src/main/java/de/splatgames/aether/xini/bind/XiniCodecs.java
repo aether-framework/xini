@@ -214,7 +214,8 @@ public final class XiniCodecs {
      * Creates a public-lookup codec for one record class.
      *
      * <p>Creation checks only that {@code type} is a record. Decode reports an unreachable constructor as a binding
-     * failure, while encode rejects an unreachable component accessor.
+     * failure, while encode rejects an unreachable component accessor. Decode inside a record bind reports unknown keys
+     * as that bind's {@link BindOptions} say; elsewhere, for example in a generic {@code get}, they are errors.
      *
      * @param <T> record type
      * @param type exact record class
@@ -232,7 +233,8 @@ public final class XiniCodecs {
      * Creates a caller-lookup codec for one record class.
      *
      * <p>Creation checks only that {@code type} is a record. Decode reports an unreachable constructor as a binding
-     * failure, while encode rejects an unreachable component accessor.
+     * failure, while encode rejects an unreachable component accessor. Decode inside a record bind reports unknown keys
+     * as that bind's {@link BindOptions} say; elsewhere, for example in a generic {@code get}, they are errors.
      *
      * @param <T> record type
      * @param type exact record class

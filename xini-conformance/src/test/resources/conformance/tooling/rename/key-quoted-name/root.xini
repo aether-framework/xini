@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+<|"max.conn">limit: int = 1
+twice = ${ self.limit * 2 }
+m: Map<string, int> = { limit = 3 }
+n = ${ self.m.get("limit") ?? 0 }

@@ -1,6 +1,6 @@
-warning XINI2015 mem:/input.xini:3:10-3:14
-  help: request execution with `#scripts allow` in the header; the host must grant it
 error XINI1603 mem:/input.xini:3:10-3:14
+warning XINI2015 mem:/input.xini:3:17-3:19
+  help: request execution with `#scripts allow` in the header; the host must grant it
 warning XINI1605 mem:/base.xini:2:6-2:20
-warning XINI2015 mem:/base.xini:2:22-2:26
+warning XINI2015 mem:/base.xini:2:29-2:31
   help: request execution with `#scripts allow` in the header; the host must grant it

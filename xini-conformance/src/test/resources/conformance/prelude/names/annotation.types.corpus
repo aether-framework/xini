@@ -1,0 +1,89 @@
+===
+path-beside-own-types
+:ok
+===
+#xini 1.1
+#scripts allow
+script { struct List { n: int } enum Map { A, B } }
+[t]
+a: xini.prelude::List<int> = [1]
+b: xini.prelude::Map<string, int>? = {x = 1}
+c: xini.prelude::List<xini.prelude::List<xini.prelude::int>> = [[2]]
+d: Map = A
+---
+t.a = List<int> data declared
+t.b = Map<string, int>? data declared
+t.c = List<List<int>> data declared
+t.d = Map data declared
+
+===
+path-without-scripts
+:ok
+===
+#xini 1.1
+[t]
+a: xini.prelude::List<int> = [1]
+b: xini.prelude::Map<xini.prelude::string, int> = {x = 1}
+c: xini.prelude::u16? = 7
+---
+t.a = List<int> data declared
+t.b = Map<string, int> data declared
+t.c = u16? data declared
+
+===
+own-unit
+:ok
+===
+#xini 1.1
+unit List: long { n = 1, dozen = 12n }
+unit Result: int { p = 1 }
+[t]
+a: List = 2dozen
+b: xini.prelude::List<List> = [3n, 1dozen]
+c: Result = 4p
+---
+t.a = List data declared
+t.b = List<List> data declared
+t.c = Result data declared
+
+===
+import-of-the-library
+:ok
+===
+#xini 1.1
+#scripts allow
+script { use xini.prelude::List as Seq; use xini.prelude::Map; use xini.prelude::u16 as Port; }
+[t]
+a: Seq<int> = [1]
+b: Map<string, Seq<Port>> = {x = [2]}
+---
+t.a = List<int> data declared
+t.b = Map<string, List<u16>> data declared
+
+===
+function-and-unresolved-import-hide-nothing
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn List() -> int = 1; const Map: int = 2; }
+[t]
+a: List<int> = [1]
+b: Map<string, int> = {x = 1}
+---
+t.a = List<int> data declared
+t.b = Map<string, int> data declared
+
+===
+inactive-block-hides-nothing
+:ok
+===
+#xini 1.1
+#scripts allow
+#if false
+script { struct List { n: int } }
+#endif
+[t]
+a: List<int> = [1]
+---
+t.a = List<int> data declared

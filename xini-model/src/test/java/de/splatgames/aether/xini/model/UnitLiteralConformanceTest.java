@@ -97,7 +97,7 @@ final class UnitLiteralConformanceTest {
         assertAll(
                 () -> assertQuantity(respawn, 60, "60t"),
                 () -> assertQuantity(grace, 1_800, "1minute30sec"),
-                () -> assertThat(grace.value().text()).isEqualTo("90sec"),
+                () -> assertThat(grace.value().text()).isEqualTo("1minute30sec"),
                 () -> assertQuantity(debt, -1_000, "-1_000t"),
                 () -> assertQuantity(none, 0, "0t"),
                 () -> assertQuantity(half, 10, "0.5sec"),
@@ -122,18 +122,29 @@ final class UnitLiteralConformanceTest {
 
         assertAll(
                 () -> assertPosition(integer, integerDiagnostic, 4, 12),
-                () -> assertThat(integerDiagnostic.message().toPlainString()).contains("found integer", "`60`")
+                () -> assertThat(integerDiagnostic.message().toPlainString()).contains("is an integer", "`60`")
                         .doesNotContain("***"),
                 () -> assertThat(noteTexts(integerDiagnostic)).contains("write `60t`"),
-                () -> assertThat(fixedDiagnostic.message().toPlainString()).contains("found long", "`60L`"),
+                () -> assertThat(fixedDiagnostic.message().toPlainString()).contains("is of type `long`", "`60L`"),
                 () -> assertThat(noteTexts(fixedDiagnostic)).doesNotContain("write `60t`",
                         "a fixed literal must have the declared type; remove the suffix"),
                 () -> assertThat(diagnostic(duration, "XINI1102").message().toPlainString())
-                        .contains("found duration"),
-                () -> assertThat(diagnostic(size, "XINI1102").message().toPlainString()).contains("found size"),
-                () -> assertThat(diagnostic(string, "XINI1102").message().toPlainString()).contains("found string"),
-                () -> assertThat(diagnostic(raw, "XINI1102").message().toPlainString()).contains("found string"),
-                () -> assertThat(diagnostic(blank, "XINI1102").message().toPlainString()).contains("found text"));
+                        .contains("is of type `duration`"),
+                () -> assertThat(diagnostic(size, "XINI1102").message().toPlainString()).contains("is of type `size`"),
+                () -> assertThat(diagnostic(string, "XINI1102").message().toPlainString()).contains("is a string"),
+                () -> assertThat(diagnostic(raw, "XINI1102").message().toPlainString()).contains("is a string"),
+                () -> assertThat(diagnostic(blank, "XINI1102").message().toPlainString()).contains("is text"));
+    }
+
+    @Test
+    @DisplayName("a misspelled size near KB suggests the spelling kB, which does not warn")
+    void suggestsSiKilobyte() {
+        final ModelLoads.Load near = load("x: size = 10KBs\n");
+        final ModelLoads.Load binary = load("x: size = 10MiBs\n");
+
+        assertAll(
+                () -> assertThat(noteTexts(diagnostic(near, "XINI1102"))).contains("did you mean `10kB`?"),
+                () -> assertThat(noteTexts(diagnostic(binary, "XINI1102"))).contains("did you mean `10MiB`?"));
     }
 
     @Test
@@ -232,7 +243,7 @@ final class UnitLiteralConformanceTest {
 
         assertAll(
                 () -> assertPosition(fileSymbol, fileDiagnostic, 4, 12),
-                () -> assertThat(fileDiagnostic.message().toPlainString()).contains("found integer", "`64`")
+                () -> assertThat(fileDiagnostic.message().toPlainString()).contains("is an integer", "`64`")
                         .doesNotContain("***"),
                 () -> assertThat(noteTexts(fileDiagnostic)).contains("the value is the symbol `MAX`"),
                 () -> assertThat(hostDiagnostic.message().toPlainString()).contains("***").doesNotContain("64"),
@@ -358,6 +369,7 @@ final class UnitLiteralConformanceTest {
 
     @Test
     @DisplayName("deferred unit composites do not become file entries before conformance")
+    @SuppressWarnings("removal")
     void keepsRejectedDeferredCompositesOutOfFileEntries() {
         final ModelLoads.Load deferred = load("waves = [20t, 2sec]\n");
         final ModelLoads.Load ordinary = load("waves = [a]\n");

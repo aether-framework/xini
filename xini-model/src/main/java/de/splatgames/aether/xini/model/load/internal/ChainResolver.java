@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.source.FileRead;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -31,9 +32,18 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
- * Combines resolver members while preserving owner-first relative resolution and configured precedence.
+ * Combines resolver members so that every file keeps the member it came from.
+ *
+ * <p>The root of a load is asked of every member in configured order. A relative include is asked only of the member
+ * that supplied the including file, and the file it names is read from the member that resolved it. Text without a
+ * place of its own takes its includes from the one include member of the chain; two standalone members never reach
+ * each other's file. The chain remembers which member resolved each identity; a second member that answers the same
+ * identity is refused instead of read from the first. One load through
+ * {@link de.splatgames.aether.xini.model.load.XiniResolvers#snapshot(ResourceResolver)} starts with an empty memory.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -42,10 +52,35 @@ import java.util.Objects;
 public final class ChainResolver implements ResourceResolver, ImageLoader {
 
     /**
+     * Refusal reason for an include of text when the chain has several include members.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final String SEVERAL_MEMBERS = "the root has no place of its own and the loader has several "
+            + "places for its includes";
+
+    /**
+     * Refusal reason for an identity that a second member answers.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final String SHARED_IDENTITY = "another member of the loader already supplies a file of this name";
+
+    /**
      * Flat immutable resolver members in precedence order.
      */
     @NotNull
     private final List<ResourceResolver> members;
+
+    /**
+     * The member that resolved each identity, so that its file is read from there and its includes resolved there.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final ConcurrentMap<ResourceId, ResourceResolver> origins = new ConcurrentHashMap<>();
 
     /**
      * Creates a flat chain with at least two members.
@@ -73,7 +108,37 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     }
 
     /**
-     * Resolves through the owner first and then every other member in configured order.
+     * Reports whether a refusal reason means that an include could come from more than one member.
+     *
+     * @param reason the reason of a {@link ResourceLookup.Denied}
+     * @return {@code true} for {@link #SEVERAL_MEMBERS} and {@link #SHARED_IDENTITY}
+     * @throws NullPointerException if {@code reason} is {@code null}
+     * @since 0.2.0
+     */
+    public static boolean isAmbiguity(@NotNull final String reason) {
+        Objects.requireNonNull(reason, "reason");
+        return SEVERAL_MEMBERS.equals(reason) || SHARED_IDENTITY.equals(reason);
+    }
+
+    /**
+     * Resolves a request in the member that supplied the including file.
+     *
+     * <p>A request without a base, the root of a load, is asked of every member in configured order. A relative
+     * include is resolved only by the member that resolved the including file, or, for an identity this chain never
+     * resolved, by the first XINI member that holds it; a missing file there is absent and no later member is asked,
+     * so a deleted local file is never replaced by a packaged one of the same name.
+     *
+     * <p>A base of a standalone member, text without a place of its own, is asked of the one include member of the
+     * chain: a memory set, a class-path member or a host resolver. File-system members never answer it, and other
+     * standalone members are not asked. With several include members the request is
+     * {@link ResourceLookup.Denied denied} with {@link #SEVERAL_MEMBERS}, also for an optional include.
+     *
+     * <p>A base that no XINI member holds belongs to a host resolver and is asked of the host members in configured
+     * order, because only the host knows which of them it came from. An identity found by a second member after
+     * another one resolved it is denied with {@link #SHARED_IDENTITY}.
+     *
+     * <p>An absolute request with a base is resolved as {@link #resolveAbsolute(String, ResourceId)} resolves it. A
+     * caller that asks the chain directly skips the drive and rooted-path refusals that a load applies before it.
      *
      * @param request the request spelling
      * @param base the containing identity, or {@code null}
@@ -84,26 +149,83 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
         Objects.requireNonNull(request, "request");
-        int owner = -1;
-        if (base != null) {
-            for (int index = 0; index < this.members.size(); index++) {
-                final ResourceResolver member = this.members.get(index);
-                if (member instanceof final SourceResolver source && source.source().owns(base)) {
-                    owner = index;
-                    break;
-                }
+        if (base == null) {
+            return this.resolveMembers(request, null, this.members);
+        }
+        if (IncludePathScanner.scan(request) instanceof final IncludePathCheck.Accepted accepted
+                && accepted.form() != IncludePathCheck.Form.RELATIVE) {
+            return this.resolveAbsolute(request, base);
+        }
+        final ResourceResolver origin = this.originOf(base);
+        if (origin instanceof final SourceResolver source && source.source().isStandalone()) {
+            return this.resolveForText(request, base, origin);
+        }
+        if (origin instanceof SourceResolver) {
+            return this.resolveMembers(request, base, List.of(origin));
+        }
+        final List<ResourceResolver> hosts = new ArrayList<>(this.members.size());
+        for (final ResourceResolver member : this.members) {
+            if (!(member instanceof SourceResolver)) {
+                hosts.add(member);
             }
         }
-        final List<ResourceResolver> visiting = new ArrayList<>(this.members.size());
-        if (owner >= 0) {
-            visiting.add(this.members.get(owner));
+        return hosts.isEmpty() ? new ResourceLookup.NotFound(List.of()) : this.resolveMembers(request, base, hosts);
+    }
+
+    /**
+     * Returns the member an identity came from.
+     *
+     * <p>The member that resolved it in this chain comes first; an identity the chain never resolved belongs to the
+     * first XINI member that holds it, and to no member when none does.
+     *
+     * @param resource the identity
+     * @return the member, or {@code null} for an identity of a host resolver
+     * @since 0.2.0
+     */
+    @Nullable
+    private ResourceResolver originOf(@NotNull final ResourceId resource) {
+        final ResourceResolver known = this.origins.get(resource);
+        if (known != null) {
+            return known;
         }
-        for (int index = 0; index < this.members.size(); index++) {
-            if (index != owner) {
-                visiting.add(this.members.get(index));
+        for (final ResourceResolver member : this.members) {
+            if (member instanceof final SourceResolver source && source.source().holds(resource)) {
+                return member;
             }
         }
-        return resolveMembers(request, base, visiting);
+        return null;
+    }
+
+    /**
+     * Resolves an include of text in the one include member of the chain.
+     *
+     * @param request the relative request
+     * @param base the identity of the text
+     * @param text the standalone member of the text
+     * @return the lookup of the one include member, a denial with {@link #SEVERAL_MEMBERS}, or absence
+     * @since 0.2.0
+     */
+    @NotNull
+    private ResourceLookup resolveForText(@NotNull final String request, @NotNull final ResourceId base,
+                                          @NotNull final ResourceResolver text) {
+        final List<ResourceResolver> others = new ArrayList<>(this.members.size());
+        final List<ResourceResolver> places = new ArrayList<>(this.members.size());
+        for (final ResourceResolver member : this.members) {
+            if (member == text || member instanceof final SourceResolver source && source.source().isStandalone()) {
+                continue;
+            }
+            others.add(member);
+            if (!(member instanceof final SourceResolver source && source.source() instanceof FileSystemSource)) {
+                places.add(member);
+            }
+        }
+        if (places.size() > 1) {
+            return new ResourceLookup.Denied(SEVERAL_MEMBERS);
+        }
+        if (places.size() == 1) {
+            return this.resolveMembers(request, base, places);
+        }
+        return others.isEmpty() ? new ResourceLookup.NotFound(List.of()) : this.resolveMembers(request, base, others);
     }
 
     /**
@@ -128,7 +250,7 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
         }
         return visiting.isEmpty()
                 ? new ResourceLookup.Denied(IncludeRouting.NO_ROOT)
-                : resolveMembers(request, base, visiting);
+                : this.resolveMembers(request, base, visiting);
     }
 
     /**
@@ -137,12 +259,13 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
      * @param request the request spelling
      * @param base the containing identity, or {@code null}
      * @param visiting eligible members in exact visit order
-     * @return the first found or denied result, aggregate absence, or first invalid result
+     * @return the first found or denied result, aggregate absence, or first invalid result; a found identity that
+     *         another member resolved before is denied with {@link #SHARED_IDENTITY}
      * @throws NullPointerException if a member returns {@code null}
      */
     @NotNull
-    private static ResourceLookup resolveMembers(@NotNull final String request, @Nullable final ResourceId base,
-                                                  @NotNull final List<ResourceResolver> visiting) {
+    private ResourceLookup resolveMembers(@NotNull final String request, @Nullable final ResourceId base,
+                                          @NotNull final List<ResourceResolver> visiting) {
         final List<String> candidates = new ArrayList<>();
         ResourceLookup.Invalid firstInvalid = null;
         boolean sawNotFound = false;
@@ -151,7 +274,9 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
                     "resolver returned null from resolve(...)");
             switch (lookup) {
                 case final ResourceLookup.Found found -> {
-                    return found;
+                    final ResourceResolver previous = this.origins.putIfAbsent(found.resource(), member);
+                    return previous == null || previous == member
+                            ? found : new ResourceLookup.Denied(SHARED_IDENTITY);
                 }
                 case final ResourceLookup.Denied denied -> {
                     return denied;
@@ -186,13 +311,14 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     }
 
     /**
-     * Loads from owning XINI members before host members.
+     * Loads from the member that resolved the identity.
      *
-     * <p>A XINI member is eligible only for an identity it owns; every eligible XINI member is asked in
-     * configured order
-     * before any host member. Host members are then asked in configured order. An I/O-category failure falls through
-     * because it can mean that a member does not own the concrete resource. Every content or limit failure is final. If
-     * all asked members fail, the first failure is retained.
+     * <p>An identity this chain resolved is read from that member alone, so a file of one memory set or class loader
+     * is never read from another that has a file of the same name. For an identity the chain never resolved, every XINI
+     * member that holds it is asked in configured order before any host member, and host members are then asked in
+     * configured order. An I/O-category failure falls through because it can mean that a member does not have the
+     * concrete resource. Every content or limit failure is final. If all asked members fail, the first failure is
+     * retained.
      *
      * @param resource the canonical identity
      * @param cancellation the cooperative token
@@ -205,9 +331,13 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     public LoadedFile loadFile(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(cancellation, "cancellation");
+        final ResourceResolver origin = this.origins.get(resource);
+        if (origin != null) {
+            return loadFrom(origin, resource, cancellation);
+        }
         LoadedFile firstFailure = null;
         for (final ResourceResolver member : this.members) {
-            if (!(member instanceof final SourceResolver source) || !source.source().owns(resource)) {
+            if (!(member instanceof final SourceResolver source) || !source.source().holds(resource)) {
                 continue;
             }
             final LoadedFile file = source.loadFile(resource, cancellation);
@@ -226,9 +356,7 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
             if (member instanceof SourceResolver) {
                 continue;
             }
-            final LoadResult result = Objects.requireNonNull(member.load(resource, cancellation),
-                    "resolver returned null from load(...)");
-            final LoadedFile file = FileDecoder.derived(resource, result);
+            final LoadedFile file = loadFrom(member, resource, cancellation);
             if (file.result() instanceof LoadResult.Loaded) {
                 return file;
             }
@@ -242,6 +370,27 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
         final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.IO, -1,
                 "no resolver of the chain owns this resource");
         return new LoadedFile(new LoadResult.Failed(problem, null), new FileRead.Failed(resource, problem, null));
+    }
+
+    /**
+     * Reads one identity from one member.
+     *
+     * @param member the member to read from
+     * @param resource the canonical identity
+     * @param cancellation the cooperative token
+     * @return the paired result of that member
+     * @throws NullPointerException if the member returns {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    private static LoadedFile loadFrom(@NotNull final ResourceResolver member, @NotNull final ResourceId resource,
+                                       @NotNull final Cancellation cancellation) {
+        if (member instanceof final SourceResolver source) {
+            return source.loadFile(resource, cancellation);
+        }
+        final LoadResult result = Objects.requireNonNull(member.load(resource, cancellation),
+                "resolver returned null from load(...)");
+        return FileDecoder.derived(resource, result);
     }
 
     /**

@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -495,8 +496,8 @@ final class IniItemRules extends ParserBase<XiniKind> {
     private void reportExpected(@NotNull final String expected) {
         final Span span = this.currentSpan();
         this.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                        Arg.text("expected", expected), Arg.text("found", this.parser().current().display())), span);
+                ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, expected,
+                        this.parser().current().display()), span);
     }
 
     /**

@@ -159,10 +159,10 @@ final class ScriptStructureEquivalenceTest {
                                    @Nullable final ScriptStructure structure) {
         final SourceUnit unit = SourceUnit.standalone(SourceText.of(file.toString(), text));
         if (structure == null) {
-            return XiniLanguage.xini().parse(unit);
+            return XiniLanguage.xini(XiniSyntax.versioned(XiniParseOptions.defaults(), text)).parse(unit);
         }
         final XiniParseOptions options = XiniParseOptions.defaults().withScriptStructure(structure);
-        return XiniLanguage.xini(options).parse(unit);
+        return XiniLanguage.xini(XiniSyntax.versioned(options, text)).parse(unit);
     }
 
     /**

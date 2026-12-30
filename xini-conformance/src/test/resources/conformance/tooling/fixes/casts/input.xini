@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+n: int = 3
+a = ${ self.n as long }
+b = ${ (self.n + 1) as double }
+c = ${ 1 + self.n as int }
+d = ${ self.n as string }

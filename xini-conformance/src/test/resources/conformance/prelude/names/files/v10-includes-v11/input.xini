@@ -1,0 +1,6 @@
+#xini 1
+#include 'm.xini'
+#scripts allow
+[t]
+a = ${ max(1, 2) }
+b = ${ m::max("b") }

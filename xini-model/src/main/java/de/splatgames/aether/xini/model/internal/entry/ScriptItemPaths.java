@@ -19,7 +19,6 @@ package de.splatgames.aether.xini.model.internal.entry;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
@@ -90,7 +89,6 @@ public final class ScriptItemPaths {
         if (view == null || document.image() == null || document.level() != XiniLevel.XINI) {
             return Set.of();
         }
-        final ActiveItems active = context.get(XiniModelQueries.ACTIVE_ITEMS, key);
         final FileEntries entries = context.get(XiniModelQueries.FILE_ENTRIES, key);
         final Map<Integer, SectionDeclaration> headers = new HashMap<>();
         for (final SectionDeclaration section : entries.sections()) {
@@ -98,7 +96,7 @@ public final class ScriptItemPaths {
         }
         final Map<Integer, SectionDeclaration> byNumber = new HashMap<>();
         final Set<XiniPath> result = new HashSet<>();
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, context.cancellation())) {
+        for (final ItemWalk.Step step : context.get(ItemWalk.STEPS, key)) {
             if (step instanceof final ItemWalk.Header header) {
                 final SyntaxNode node = header.view().syntax().child(XiniKind.SECTION_HEADER.kind());
                 final SectionDeclaration declaration = node == null ? null : headers.get(node.span().start());

@@ -1,0 +1,9 @@
+error[XINI2310]: struct Pt has no field widht
+ --> mem:/input.xini:4:13
+  |
+4 | v = ${ Pt { widht: 1, height: 2 }.width }
+  |             ^^^^^
+  |
+  | = help: did you mean `width`?
+
+error: aborting due to 1 previous error

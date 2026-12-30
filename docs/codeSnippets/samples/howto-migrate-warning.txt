@@ -1,4 +1,4 @@
-warning[XINI1032]: `40t` is text, not a `Ticks`; `gameplay.delay` has no declared type
+warning[XINI1032]: `40t` is read as text; give `gameplay.delay` the type `Ticks`
   --> config/server.xini:12:9
    |
 12 | delay = 40t

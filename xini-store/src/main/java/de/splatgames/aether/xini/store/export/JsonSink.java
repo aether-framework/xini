@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.json.JsonWriter;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,9 +49,10 @@ import java.util.Objects;
  * would otherwise grow past the limit before anything could stop it.
  *
  * <p>Scalars: integers of every width with all digits; floats with the shortest decimal that reads back the same
- * float; NaN and the infinities as strings, because JSON has no number for them; quantities as their count in base
- * units; durations and periods as ISO-8601 strings; sizes as their byte count; dates and times in ISO-8601. A value of
- * a script-declared structured type is refused with {@code XINI4103}.
+ * float; NaN and the infinities as strings, because JSON has no number for them; a quantity or a size as the object
+ * {@code {"value": amount, "unit": "name"}} of {@link XiniQuantity#amount()} or {@link XiniValue.Size#amount()};
+ * durations and periods as ISO-8601 strings; dates and times in ISO-8601. A value of a
+ * script-declared structured type is refused with {@code XINI4103}.
  *
  * <p>The sink holds no state and is thread-safe.
  *
@@ -64,6 +66,22 @@ final class JsonSink implements ExportSink {
      */
     @NotNull
     static final JsonSink INSTANCE = new JsonSink();
+
+    /**
+     * Member name of the amount of a quantity.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String QUANTITY_VALUE = "value";
+
+    /**
+     * Member name of the unit of a quantity.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String QUANTITY_UNIT = "unit";
 
     /**
      * Number of walk steps between cancellation checks.
@@ -273,9 +291,8 @@ final class JsonSink implements ExportSink {
             case final XiniValue.Typed typed -> events.string(typed.value());
             case final XiniValue.DurationValue duration -> events.string(duration.value().toString());
             case final XiniValue.PeriodValue period -> events.string(period.value().toString());
-            case final XiniValue.Size size -> events.number(JsonNumber.of(new BigDecimal(size.bytes())));
-            case final XiniValue.Quantity quantity ->
-                    events.number(JsonNumber.of(new BigDecimal(quantity.value().toBigInteger())));
+            case final XiniValue.Size size -> walkAmount(size.amount(), events);
+            case final XiniValue.Quantity quantity -> walkAmount(quantity.value().amount(), events);
             case final XiniValue.Temporal temporal -> events.string(temporal(temporal));
             case final XiniValue.ListValue list -> {
                 events.beginArray();
@@ -298,6 +315,24 @@ final class JsonSink implements ExportSink {
             case final XiniValue.Script script -> throw new NotExportable(located.path, script);
             case final XiniValue.Secret secret -> throw new NotExportable(located.path, secret);
         }
+    }
+
+    /**
+     * Reports a quantity or a size as the object of its exact amount and its unit, in this order.
+     *
+     * <p>The amount is written as a plain decimal, so a whole amount has no fraction and no exponent.
+     *
+     * @param amount the amount and its unit
+     * @param events the receiver
+     * @since 0.2.0
+     */
+    private static void walkAmount(@NotNull final XiniQuantity.Amount amount, @NotNull final Events events) {
+        events.beginObject();
+        events.name(QUANTITY_VALUE);
+        events.number(JsonNumber.parse(amount.value().toPlainString()));
+        events.name(QUANTITY_UNIT);
+        events.string(amount.unit());
+        events.endObject();
     }
 
     /**

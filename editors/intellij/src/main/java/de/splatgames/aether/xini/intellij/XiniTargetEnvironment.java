@@ -96,4 +96,16 @@ interface XiniTargetEnvironment {
      */
     @NotNull
     String installServerJar(@NotNull Path localJar) throws IOException;
+
+    /**
+     * Reads the {@code release} file of the Java home that holds an executable of the environment.
+     *
+     * @param java absolute path of the executable in the target environment's syntax; links are followed
+     * @return the text, or {@code null} when there is no such file that can be read
+     * @throws IOException if the environment cannot be queried
+     * @throws NullPointerException if {@code java} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    String javaRelease(@NotNull String java) throws IOException;
 }

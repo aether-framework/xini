@@ -134,6 +134,12 @@ class ApiLeakTest {
         assertThat(this.report.experimental()).as("experimental types in stable API").isEmpty();
     }
 
+    @Test
+    @DisplayName("stable and experimental signatures name no type marked internal")
+    void publishedSignaturesNameNoInternalType() {
+        assertThat(this.report.internal()).as("internal types in published API").isEmpty();
+    }
+
     /**
      * Scans published production sources using marks from the test class path.
      *
@@ -165,13 +171,17 @@ class ApiLeakTest {
         final Set<String> internalPackages = new LinkedHashSet<>();
         final Set<String> declaredTypes = new LinkedHashSet<>();
         final Set<String> experimentalTypes = new LinkedHashSet<>();
+        final Set<String> internalTypes = new LinkedHashSet<>();
         final List<Candidate> candidates = new ArrayList<>();
+        final List<Candidate> published = new ArrayList<>();
         JavaSources.forEach(repository, ApiLeakTest::isPublishedMainSource,
                 (@NotNull final ParsedSource source) -> scanSource(source, leaks, experimentalPackages,
-                        internalPackages, declaredTypes, experimentalTypes, candidates));
+                        internalPackages, declaredTypes, experimentalTypes, internalTypes, candidates, published));
         decideCandidates(framework, experimentalPackages, internalPackages, declaredTypes, experimentalTypes,
                 candidates, experimental);
-        return new Report(leaks.list(), experimental.list());
+        final Findings internal = Findings.create();
+        decideInternal(internalPackages, declaredTypes, internalTypes, published, internal);
+        return new Report(leaks.list(), experimental.list(), internal.list());
     }
 
     /**
@@ -197,14 +207,18 @@ class ApiLeakTest {
      * @param internalPackages indexed internal packages
      * @param declaredTypes indexed project types
      * @param experimentalTypes indexed directly or enclosing-marked types
+     * @param internalTypes indexed types marked internal directly or through an enclosing type
      * @param candidates stable signature candidates
+     * @param published stable and experimental signature candidates
      */
     private static void scanSource(@NotNull final ParsedSource source, @NotNull final Findings leaks,
                                    @NotNull final Set<String> experimentalPackages,
                                    @NotNull final Set<String> internalPackages,
                                    @NotNull final Set<String> declaredTypes,
                                    @NotNull final Set<String> experimentalTypes,
-                                   @NotNull final List<Candidate> candidates) {
+                                   @NotNull final Set<String> internalTypes,
+                                   @NotNull final List<Candidate> candidates,
+                                   @NotNull final List<Candidate> published) {
         final Set<String> markImports = collectImportedMarks(source);
         indexPackage(source, markImports, experimentalPackages, internalPackages);
         final List<String> unitTypes = new ArrayList<>();
@@ -227,6 +241,9 @@ class ApiLeakTest {
                     if (pathHasMark(path, markImports, EXPERIMENTAL)) {
                         experimentalTypes.add(qualified);
                     }
+                    if (pathHasMark(path, markImports, INTERNAL)) {
+                        internalTypes.add(qualified);
+                    }
                 }
                 return super.visitClass(node, null);
             }
@@ -242,9 +259,13 @@ class ApiLeakTest {
                             signature.description() + " exposes " + qualified + " from an internal package");
                 }
             }
-            if (!pathHasMark(signature.path(), markImports, EXPERIMENTAL)
-                    && !pathHasMark(signature.path(), markImports, INTERNAL)) {
-                candidates.add(candidate(source, signature, unitTypes));
+            if (pathHasMark(signature.path(), markImports, INTERNAL)) {
+                continue;
+            }
+            final Candidate candidate = candidate(source, signature, unitTypes);
+            published.add(candidate);
+            if (!pathHasMark(signature.path(), markImports, EXPERIMENTAL)) {
+                candidates.add(candidate);
             }
         }
     }
@@ -420,6 +441,37 @@ class ApiLeakTest {
     }
 
     /**
+     * Reports stable and experimental signatures that name a project type marked internal.
+     *
+     * <p>A type marked internal may change or vanish in any release, so no signature that callers may rely on names
+     * it, experimental ones included. Signatures in packages marked internal are skipped like the types themselves.
+     *
+     * @param internalPackages indexed packages marked internal
+     * @param declaredTypes indexed project types
+     * @param internalTypes indexed types marked internal directly or through an enclosing type
+     * @param published stable and experimental signature candidates
+     * @param findings destination findings
+     */
+    private static void decideInternal(@NotNull final Set<String> internalPackages,
+                                       @NotNull final Set<String> declaredTypes,
+                                       @NotNull final Set<String> internalTypes,
+                                       @NotNull final List<Candidate> published, @NotNull final Findings findings) {
+        for (final Candidate candidate : published) {
+            if (internalPackages.contains(candidate.sourcePackage())) {
+                continue;
+            }
+            for (final String qualified : candidate.names()) {
+                if (JavaNames.isWithin(JavaNames.packageOf(qualified), ModuleMap.ROOT_PACKAGE)
+                        && (hasTypeOrEnclosing(internalTypes, qualified)
+                        || hasTypeInExperimentalPackage(declaredTypes, internalPackages, qualified))) {
+                    findings.add(candidate.path(), candidate.line(), candidate.description() + " names " + qualified
+                            + ", which is marked internal; a published signature names no internal type");
+                }
+            }
+        }
+    }
+
+    /**
      * Tests whether a candidate names a declared type of an experimental package.
      *
      * @param declaredTypes indexed project types
@@ -572,10 +624,11 @@ class ApiLeakTest {
      *
      * @param leaks internal types exposed from published signatures
      * @param experimental experimental types named by stable signatures
+     * @param internal types marked internal named by stable or experimental signatures
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Report(@NotNull List<String> leaks, @NotNull List<String> experimental) {
+    record Report(@NotNull List<String> leaks, @NotNull List<String> experimental, @NotNull List<String> internal) {
 
         /**
          * Returns an empty report for field initialization.
@@ -584,7 +637,7 @@ class ApiLeakTest {
          */
         @NotNull
         static Report empty() {
-            return new Report(List.of(), List.of());
+            return new Report(List.of(), List.of(), List.of());
         }
     }
 
@@ -832,6 +885,60 @@ class ApiLeakTest {
                     .build();
 
             assertThat(scan(repository, (@NotNull final String _) -> Mark.MISSING).experimental()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("rejects a type marked internal that an experimental method returns")
+        void rejectsInternalTypeInExperimentalSignature() {
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-store")
+                    .file("xini-store/src/main/java/de/splatgames/aether/xini/store/Api.java", """
+                            package de.splatgames.aether.xini.store;
+                            import de.splatgames.aether.xini.store.plan.Draft;
+                            import org.jetbrains.annotations.ApiStatus;
+                            public class Api {
+                                @ApiStatus.Experimental public Draft frame() { return null; }
+                                @ApiStatus.Internal public Draft hidden() { return null; }
+                            }
+                            """)
+                    .file("xini-store/src/main/java/de/splatgames/aether/xini/store/plan/Draft.java", """
+                            package de.splatgames.aether.xini.store.plan;
+                            import org.jetbrains.annotations.ApiStatus;
+                            @ApiStatus.Internal public class Draft { }
+                            """)
+                    .build();
+
+            assertThat(scan(repository, (@NotNull final String _) -> Mark.MISSING).internal())
+                    .containsExactly("xini-store/src/main/java/de/splatgames/aether/xini/store/Api.java:5: "
+                            + "method frame names de.splatgames.aether.xini.store.plan.Draft, which is marked "
+                            + "internal; a published signature names no internal type");
+        }
+
+        @Test
+        @DisplayName("rejects a type of a package marked internal that a stable method returns")
+        void rejectsTypeOfInternalPackage() {
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-store")
+                    .file("xini-store/src/main/java/de/splatgames/aether/xini/store/Api.java", """
+                            package de.splatgames.aether.xini.store;
+                            import de.splatgames.aether.xini.store.plan.Draft;
+                            public class Api { public Draft frame() { return null; } }
+                            """)
+                    .file("xini-store/src/main/java/de/splatgames/aether/xini/store/plan/package-info.java", """
+                            @ApiStatus.Internal
+                            package de.splatgames.aether.xini.store.plan;
+                            import org.jetbrains.annotations.ApiStatus;
+                            """)
+                    .file("xini-store/src/main/java/de/splatgames/aether/xini/store/plan/Draft.java", """
+                            package de.splatgames.aether.xini.store.plan;
+                            public class Draft { }
+                            """)
+                    .build();
+
+            assertThat(scan(repository, (@NotNull final String _) -> Mark.MISSING).internal())
+                    .containsExactly("xini-store/src/main/java/de/splatgames/aether/xini/store/Api.java:3: "
+                            + "method frame names de.splatgames.aether.xini.store.plan.Draft, which is marked "
+                            + "internal; a published signature names no internal type");
         }
 
         @Test

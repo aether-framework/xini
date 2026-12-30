@@ -16,6 +16,7 @@
 package de.splatgames.aether.xini.internal.live;
 
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.DiskProbe;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
@@ -418,11 +419,12 @@ public class SaveOutcomeTest {
         final XiniConfig config = loader(interruptingFrom(1)).load(this.source(Place.DISK, "app.xini"));
         config.set("server.port", 9090);
 
-        final Throwable failure = catchThrowableOfType(CancelledException.class, config::save);
+        final Throwable failure = catchThrowableOfType(XiniCancelledException.class, config::save);
         final boolean flag = Thread.interrupted();
 
         assertAll(
                 () -> assertThat(failure).isNotNull(),
+                () -> assertThat(failure.getCause()).isInstanceOf(CancelledException.class),
                 () -> assertThat(flag).isTrue(),
                 () -> assertThat(this.text(Place.DISK, "app.xini")).isEqualTo(TEXT),
                 () -> assertThat(this.names()).containsExactly("app.xini"),
@@ -438,7 +440,7 @@ public class SaveOutcomeTest {
         config.set("other.k", 2);
         config.set("server.port", 9090);
 
-        final Throwable failure = catchThrowableOfType(CancelledException.class, config::save);
+        final Throwable failure = catchThrowableOfType(XiniCancelledException.class, config::save);
         final boolean flag = Thread.interrupted();
         final boolean rootWritten = this.text(Place.DISK, "app.xini")
                 .equals(SAVED.replace("[server]", "#include 'other.xini'\n[server]"));

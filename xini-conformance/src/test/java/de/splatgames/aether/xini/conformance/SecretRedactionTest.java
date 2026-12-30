@@ -28,12 +28,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -124,6 +127,29 @@ final class SecretRedactionTest {
             assertThat(SecretViews.containsWindow(result.render(), SecretViews.MARKER))
                     .as(entry.getKey() + " render").isFalse();
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a script beside a secret offers no name, a script without one does")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            let %s = 1; %sx                        | a local
+            let v = P { %sx: 1 }; 1                | a field
+            %s * 4                                 | a key with its section
+            self.%sx                               | a key
+            """)
+    void namesAreNotOfferedInASecretScript(@NotNull final String script, @NotNull final String what) {
+        final String name = SecretViews.MARKER.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "_");
+        final String text = "#xini 1\n#scripts allow\nscript { struct P { " + name + ": int } }\n" + name
+                + ": int = 1\n%sv = ${ " + script.replace("%s", name) + " }\n";
+        final XiniLoadResult open = Xini.loader().scripts(ScriptMode.ALLOW).build()
+                .tryLoad(XiniSource.text("input.xini", text.replace("%sv", "v")));
+        final XiniLoadResult secret = Xini.loader().scripts(ScriptMode.ALLOW).build()
+                .tryLoad(XiniSource.text("input.xini", text.replace("%sv", "secret v")));
+
+        assertThat(open.render()).as(what).containsPattern("did you mean `" + name + "`|`self\\." + name + "`");
+        assertThat(secret.hasErrors()).as(what).isTrue();
+        assertThat(secret.render()).as(what).doesNotContain(name).doesNotContain("did you mean")
+                .doesNotContain("with its section");
     }
 
     @Test

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.internal.audit;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
@@ -97,6 +98,26 @@ public final class AuditSession {
     @NotNull
     @Blocking
     public static AuditOutcome audit(@NotNull final LoadSettings settings, @NotNull final LoadRoot root) {
+        return audit(settings, root, DocumentationRun.OFF);
+    }
+
+    /**
+     * Audits one root under the loader's settings and checks its documentation when asked.
+     *
+     * <p>The documentation check runs on a load and on an analysis load whose own findings hold no error, and its
+     * findings follow theirs.
+     *
+     * @param settings immutable loader settings
+     * @param root root to audit
+     * @param documentation whether and how to check the documentation of the files
+     * @return the report, the snapshot and the shown diagnostics of the audit
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Blocking
+    public static AuditOutcome audit(@NotNull final LoadSettings settings, @NotNull final LoadRoot root,
+                                     @NotNull final DocumentationRun documentation) {
         Objects.requireNonNull(settings, "settings");
         Objects.requireNonNull(root, "root");
         final Cancellation cancellation = Cancellation.NONE;
@@ -118,8 +139,8 @@ public final class AuditSession {
         final XiniAuditReport report = forced
                 ? AuditMerge.merge(policy, evaluator.get(XiniScriptQueries.AUDIT, analysisKey))
                 : policy;
-        final List<Diagnostic> accumulated = evaluator.accumulated(XiniScriptQueries.AUDIT, key,
-                Accumulator.DIAGNOSTICS);
+        final List<Diagnostic> accumulated = documented(evaluator.accumulated(XiniScriptQueries.AUDIT, key,
+                Accumulator.DIAGNOSTICS), documentation, evaluator, key, cancellation);
         final DiagnosticList diagnostics = ReportPolicy.apply(
                 OverrideLeniency.apply(accumulated, settings.lenientOverrides(), cancellation), settings.maxErrors(),
                 cancellation);
@@ -127,7 +148,33 @@ public final class AuditSession {
         final RenderPlan plan = RenderPlan.of(graph, evaluator, key, diagnostics, cancellation);
         final List<ShownDiagnostic> shown = plan.show(diagnostics);
         return new AuditOutcome(report, evaluator.get(XiniModelQueries.SNAPSHOT, key), shown,
-                forced ? analysisShown(settings, evaluator, analysisKey, cancellation) : shown, forced);
+                forced ? analysisShown(settings, evaluator, analysisKey, documentation, cancellation) : shown,
+                forced);
+    }
+
+    /**
+     * Adds the findings of the documentation check to the findings of a load that hold no error.
+     *
+     * @param found findings of the load
+     * @param documentation whether and how to check the documentation
+     * @param evaluator the evaluator of the load
+     * @param key key of the load
+     * @param cancellation cancellation signal
+     * @return the findings, followed by those of the documentation check
+     * @since 0.2.0
+     */
+    @NotNull
+    private static List<Diagnostic> documented(@NotNull final List<Diagnostic> found,
+                                               @NotNull final DocumentationRun documentation,
+                                               @NotNull final QueryEvaluator evaluator, @NotNull final LoadKey key,
+                                               @NotNull final Cancellation cancellation) {
+        if (!documentation.enabled()
+                || found.stream().anyMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
+            return found;
+        }
+        final List<Diagnostic> result = new ArrayList<>(found);
+        result.addAll(documentation.check(evaluator, key, cancellation));
+        return result;
     }
 
     /**
@@ -140,6 +187,7 @@ public final class AuditSession {
      * @param settings immutable loader settings
      * @param evaluator the evaluator that ran the analysis
      * @param analysisKey key of the analysis load
+     * @param documentation whether and how to check the documentation
      * @param cancellation cancellation signal
      * @return the findings of the analysis load, projected for display
      */
@@ -147,6 +195,7 @@ public final class AuditSession {
     private static List<ShownDiagnostic> analysisShown(@NotNull final LoadSettings settings,
                                                        @NotNull final QueryEvaluator evaluator,
                                                        @NotNull final LoadKey analysisKey,
+                                                       @NotNull final DocumentationRun documentation,
                                                        @NotNull final Cancellation cancellation) {
         final List<Diagnostic> findings = new ArrayList<>();
         for (final Diagnostic diagnostic : evaluator.accumulated(XiniScriptQueries.AUDIT, analysisKey,
@@ -156,7 +205,8 @@ public final class AuditSession {
             }
         }
         final DiagnosticList list = ReportPolicy.apply(
-                OverrideLeniency.apply(findings, settings.lenientOverrides(), cancellation), settings.maxErrors(),
+                OverrideLeniency.apply(documented(findings, documentation, evaluator, analysisKey, cancellation),
+                        settings.lenientOverrides(), cancellation), settings.maxErrors(),
                 cancellation);
         final XiniSourceGraph graph = evaluator.get(XiniModelQueries.SOURCE_GRAPH, analysisKey);
         return RenderPlan.of(graph, evaluator, analysisKey, list, cancellation).show(list);
@@ -168,7 +218,7 @@ public final class AuditSession {
      * @param diagnostic analysis diagnostic
      * @return {@code true} for {@code XINI2610} to {@code XINI2613}
      */
-    private static boolean grantFinding(@NotNull final Diagnostic diagnostic) {
+    static boolean grantFinding(@NotNull final Diagnostic diagnostic) {
         final DiagnosticCode code = diagnostic.code();
         return code == XiniScriptCodes.WRITE_NOT_GRANTED
                 || code == XiniScriptCodes.HOST_FUNCTION_NOT_REGISTERED

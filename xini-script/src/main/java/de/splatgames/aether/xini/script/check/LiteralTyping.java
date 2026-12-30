@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -126,6 +127,12 @@ final class LiteralTyping {
      */
     @NotNull private final Supplier<List<CheckType>> quantities;
     /**
+     * The same types by rank, of which the first with a type for the literal decides.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Supplier<List<List<CheckType>>> ranks;
+    /**
      * How the file spells a quantity type that is in scope.
      */
     @NotNull private final Function<CheckType, String> spellings;
@@ -150,6 +157,7 @@ final class LiteralTyping {
      * @param inference type solver
      * @param budget budget charged for literal text
      * @param quantities the quantity types in scope, see {@link CheckEnvironment#quantitiesInScope()}
+     * @param ranks the same types by rank, see {@link CheckEnvironment#quantityRanks()}
      * @param spellings how the file writes one of them
      * @param withheld whether a quantity type with errors in its declaration resolved a unit of a name
      * @param scoped told about a unit that was found by the search of the types in scope
@@ -157,12 +165,14 @@ final class LiteralTyping {
      */
     LiteralTyping(@NotNull final CheckReports reports, @NotNull final Inference inference,
                   @NotNull final Budget budget, @NotNull final Supplier<List<CheckType>> quantities,
+                  @NotNull final Supplier<List<List<CheckType>>> ranks,
                   @NotNull final Function<CheckType, String> spellings,
                   @NotNull final Predicate<String> withheld, @NotNull final BiConsumer<String, Span> scoped) {
         this.reports = Objects.requireNonNull(reports, "reports");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.quantities = Objects.requireNonNull(quantities, "quantities");
+        this.ranks = Objects.requireNonNull(ranks, "ranks");
         this.spellings = Objects.requireNonNull(spellings, "spellings");
         this.withheld = Objects.requireNonNull(withheld, "withheld");
         this.scoped = Objects.requireNonNull(scoped, "scoped");
@@ -300,22 +310,20 @@ final class LiteralTyping {
         final ClassifiedLiteral classified = LiteralClassifier.classify(text);
         final XiniValue value = classified.value();
         if (value == null || !type.atom().equals(value.type())) {
-            // A size has no sign, so the classifier takes `-1KB` for text and has nothing to say about its range.
-            boolean outOfRange = CheckType.SIZE.equals(type) && text.startsWith("-");
-            boolean fractional = false;
-            for (final LiteralFinding finding : classified.findings()) {
-                outOfRange |= finding.kind() == LiteralFinding.Kind.NUMBER_OUT_OF_RANGE;
-                fractional |= finding.kind() == LiteralFinding.Kind.FRACTIONAL_BASE_UNIT;
-            }
-            if (fractional) {
-                this.reports.malformedUnitLiteral(span, text, type.name(), "a fraction that is no whole number of `"
-                        + (CheckType.SIZE.equals(type) ? "B" : "ns") + "`");
-                return Draft.error(span);
-            }
-            if (outOfRange) {
-                this.reports.literalDoesNotFit(span, text, type.name());
+            // the classifier takes a literal that breaks a unit rule for text, so the rule is asked for here
+            final boolean size = CheckType.SIZE.equals(type);
+            final UnitLiterals.Outcome outcome =
+                    (size ? UnitLiterals.SIZE : UnitLiterals.DURATION).evaluate(text).outcome();
+            if (outcome == UnitLiterals.Outcome.VALUE
+                    || !this.refusedUnit(outcome, text, span, type.name(), size ? "B" : "ns")) {
+                this.reports.bug(span, "a literal of type " + type.name() + " was " + outcome);
             }
             return Draft.error(span);
+        }
+        for (final LiteralFinding finding : classified.findings()) {
+            if (finding.kind() == LiteralFinding.Kind.DECIMAL_KILOBYTE) {
+                this.reports.decimalKilobyte(span);
+            }
         }
         return fixed(span, value, type);
     }
@@ -347,30 +355,53 @@ final class LiteralTyping {
         final UnitLiterals evaluator = this.evaluator(type);
         final UnitLiterals.Evaluation evaluation = evaluator.evaluate(shape);
         final BigInteger count = evaluation.count();
-        switch (evaluation.outcome()) {
-            case VALUE -> {
-                return fixed(span, XiniValue.of(XiniQuantity.of(evaluator.type(), Objects.requireNonNull(count,
-                        "count"))), type);
-            }
-            case NOT_DESCENDING -> this.reports.malformedUnitLiteral(span, text, type.name(),
-                    "units not in descending order");
-            case FRACTION_NOT_LAST -> this.reports.malformedUnitLiteral(span, text, type.name(),
-                    "a fraction before the last amount");
-            case NOT_WHOLE -> this.reports.malformedUnitLiteral(span, text, type.name(),
-                    "a fraction that is no whole number of `" + evaluator.units().getLast() + "`");
-            case OUT_OF_RANGE -> this.reports.literalDoesNotFit(span, text, type.name());
-            case NOT_UNIT_SHAPED, SIGN_NOT_ALLOWED, TOO_MANY_PARTS, UNKNOWN_UNIT -> this.reports.bug(span,
-                    "a unit literal of a declared quantity type was " + evaluation.outcome());
+        if (evaluation.outcome() == UnitLiterals.Outcome.VALUE) {
+            return fixed(span, XiniValue.of(XiniQuantity.of(evaluator.type(), Objects.requireNonNull(count,
+                    "count"))), type);
+        }
+        if (!this.refusedUnit(evaluation.outcome(), text, span, type.name(), evaluator.units().getLast())) {
+            this.reports.bug(span, "a unit literal of a declared quantity type was " + evaluation.outcome());
         }
         return Draft.error(span);
     }
 
     /**
-     * Decides the quantity type of a unit literal by rule Q2: the expected type when it declares every unit name,
-     * else the one quantity type in scope that does.
+     * Reports a unit literal of a known type that breaks a rule of amounts and units.
      *
-     * <p>The candidates in scope are narrowed unit by unit, so the unit reported by {@code XINI2211} is the first one
-     * that no candidate left declares together with the units before it.
+     * @param outcome the rule it breaks
+     * @param text token text, a leading {@code -} included
+     * @param span the span of the literal
+     * @param type display name of the type
+     * @param baseUnit name of the smallest unit of the type
+     * @return whether the outcome is a mistake of the file; {@code false} without a report for an outcome that a
+     *         literal of a known type cannot have
+     * @since 0.2.0
+     */
+    private boolean refusedUnit(@NotNull final UnitLiterals.Outcome outcome, @NotNull final String text,
+                                @NotNull final Span span, @NotNull final String type,
+                                @NotNull final String baseUnit) {
+        switch (outcome) {
+            case NOT_DESCENDING -> this.reports.malformedUnitLiteral(span, text, type,
+                    "units not in descending order",
+                    "write the amounts from the largest unit to the smallest, each unit at most once");
+            case FRACTION_NOT_LAST -> this.reports.malformedUnitLiteral(span, text, type,
+                    "a fraction before the last amount", "write a fraction in only the last amount");
+            case NOT_WHOLE -> this.reports.malformedUnitLiteral(span, text, type,
+                    "a fraction that is no whole number of `" + baseUnit + "`", null);
+            case TOO_MANY_PARTS -> this.reports.malformedUnitLiteral(span, text, type, "more than one amount",
+                    "write one amount with one unit, such as `1.5MB`");
+            // only a size has no sign
+            case OUT_OF_RANGE, SIGN_NOT_ALLOWED -> this.reports.literalDoesNotFit(span, text, type);
+            case VALUE, NOT_UNIT_SHAPED, UNKNOWN_UNIT -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Decides the quantity type of a unit literal by rule Q2: the expected type when it declares every unit name,
+     * else the one quantity type in scope that does, where an own type of the file comes before an imported one.
      *
      * @param shape the split literal
      * @param span the span of the literal
@@ -393,6 +424,35 @@ final class LiteralTyping {
                 return target;
             }
         }
+        for (final List<CheckType> rank : this.ranks.get()) {
+            final List<CheckType> found = rank.stream().filter(type -> this.declaresAll(type, shape)).limit(2).toList();
+            if (found.size() > 1) {
+                this.reports.ambiguousUnit(span, shape.unit(0), this.candidate(found.get(0)),
+                        this.candidate(found.get(1)));
+                return null;
+            }
+            if (!found.isEmpty()) {
+                for (int index = 0; index < shape.size(); index++) {
+                    this.scoped.accept(shape.unit(index), span);
+                }
+                return found.getFirst();
+            }
+        }
+        this.undeclared(shape, span);
+        return null;
+    }
+
+    /**
+     * Reports a unit literal whose units no quantity type in scope declares together.
+     *
+     * <p>The candidates in scope are narrowed unit by unit, so the unit reported by {@code XINI2211} is the first one
+     * that no candidate left declares together with the units before it.
+     *
+     * @param shape the split literal
+     * @param span the span of the literal
+     * @since 0.2.0
+     */
+    private void undeclared(@NotNull final UnitLiteralShape shape, @NotNull final Span span) {
         final List<CheckType> inScope = this.quantities.get();
         List<CheckType> candidates = inScope;
         for (int index = 0; index < shape.size(); index++) {
@@ -406,24 +466,37 @@ final class LiteralTyping {
             if (remaining.isEmpty()) {
                 if (this.withheld.test(unit)) {
                     // a declaration with errors resolved this unit; its own report is the only one
-                    return null;
+                    return;
+                }
+                if (index == 0 && isCompoundSize(shape)) {
+                    // the lexer knows a size by its one amount, so a size with several looks like a quantity
+                    this.refusedUnit(UnitLiterals.Outcome.TOO_MANY_PARTS, shape.text(), span, CheckType.SIZE.name(),
+                            "B");
+                    return;
                 }
                 final boolean declared = this.isDeclared(unit, inScope);
                 this.reports.unknownUnit(span, unit, declared ? index == 1 ? shape.unit(0) : "" : null,
                         this.unitHelp(unit, inScope));
-                return null;
+                return;
             }
             candidates = remaining;
         }
-        if (candidates.size() > 1) {
-            this.reports.ambiguousUnit(span, shape.unit(0), this.candidate(candidates.get(0)),
-                    this.candidate(candidates.get(1)));
-            return null;
-        }
+    }
+
+    /**
+     * Reports whether a literal has several amounts and every unit is one of {@code size}.
+     *
+     * @param shape the split literal
+     * @return whether the literal was meant as a size
+     * @since 0.2.0
+     */
+    private static boolean isCompoundSize(@NotNull final UnitLiteralShape shape) {
         for (int index = 0; index < shape.size(); index++) {
-            this.scoped.accept(shape.unit(index), span);
+            if (UnitLiterals.SIZE.factor(shape.unit(index)) == null) {
+                return false;
+            }
         }
-        return candidates.getFirst();
+        return shape.size() > 1;
     }
 
     /**
@@ -584,13 +657,13 @@ final class LiteralTyping {
                          @NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
         final DecodedString decoded = StringLiterals.decode(StringValueView.Form.valueOf(form.name()), token.text());
         if (decoded.outcome() == DecodedString.Outcome.INVALID_ESCAPE) {
-            this.escapes(token.span(), decoded);
+            this.escapes(token.span(), decoded, token.text());
             return Draft.error(span);
         }
         if (!decoded.isDecoded()) {
             return Draft.error(span);
         }
-        this.escapes(token.span(), decoded);
+        this.escapes(token.span(), decoded, token.text());
         final XiniValue text = XiniValue.of(decoded.value());
         final CheckType target = expected instanceof final Expectation.Check<CheckType> check
                 ? this.inference.resolve(check.expected()) : null;
@@ -620,12 +693,26 @@ final class LiteralTyping {
      * @param decoded the decoding result
      */
     void escapes(@NotNull final Span tokenSpan, @NotNull final DecodedString decoded) {
+        this.escapes(tokenSpan, decoded, null);
+    }
+
+    /**
+     * Reports the escape findings of a decoded string that a raw string can replace.
+     *
+     * @param tokenSpan the span of the decoded source
+     * @param decoded the decoding result
+     * @param text the source of the whole string, or {@code null} for a part of one
+     * @since 0.2.0
+     */
+    private void escapes(@NotNull final Span tokenSpan, @NotNull final DecodedString decoded,
+                         @Nullable final String text) {
         for (final ValueFinding finding : decoded.findings()) {
             final Span at = Span.of(tokenSpan.unit(), tokenSpan.start() + finding.start(),
                     tokenSpan.start() + finding.end());
             switch (finding.kind()) {
                 case UNKNOWN_ESCAPE, MALFORMED_ESCAPE, CODE_POINT_OUT_OF_RANGE, SURROGATE_ESCAPE,
-                        NUL_BEFORE_DIGIT -> this.reports.unknownEscape(at, finding.kind());
+                        NUL_BEFORE_DIGIT -> this.reports.unknownEscape(at, finding.kind(), text == null ? null
+                        : TextFixes.backslash(tokenSpan.unit(), text, tokenSpan.start(), finding.start()));
                 case SUSPICIOUS_ESCAPE -> this.reports.suspiciousEscape(at,
                         Objects.requireNonNull(finding.first(), "first"));
                 default -> {
@@ -641,6 +728,7 @@ final class LiteralTyping {
      * out of range or inexact is {@code XINI2303}, anything else is {@code XINI2301} with the literal's default type
      * as the found type. With an expectation of another shape, except an unsolved variable, it is {@code XINI2301}.
      * Without an expectation, or with a variable, the node gets a fresh literal variable that carries the obligation.
+     * So does a number where text or the empty value is expected; whoever expects it reports the value as a whole.
      *
      * @param value the classified, adaptable value
      * @param text the text shown in a diagnostic: the literal, or the name of a symbol
@@ -659,7 +747,9 @@ final class LiteralTyping {
             if (target.hasError()) {
                 return Draft.error(span);
             }
-            if (target.form() == CheckType.Form.ATOM) {
+            // no number is a text or the empty value; the whole value is reported, with the way to convert it
+            final boolean open = target.equals(CheckType.STRING) || target.form() == CheckType.Form.UNIT;
+            if (!open && target.form() == CheckType.Form.ATOM) {
                 final Conformance conformed = conformNumber(value, target);
                 final Conformance.Outcome outcome = conformed == null ? Conformance.Outcome.MISMATCH
                         : conformed.outcome();
@@ -675,7 +765,7 @@ final class LiteralTyping {
                 }
                 return Draft.error(span);
             }
-            if (target.form() != CheckType.Form.VARIABLE) {
+            if (!open && target.form() != CheckType.Form.VARIABLE) {
                 final CheckType inner = target.form() == CheckType.Form.OPTIONAL ? target.arguments().getFirst() : null;
                 final Conformance wrapped = inner == null ? null : conformNumber(value, inner);
                 this.reports.mismatch(span, this.inference.show(target), defaultName(value),

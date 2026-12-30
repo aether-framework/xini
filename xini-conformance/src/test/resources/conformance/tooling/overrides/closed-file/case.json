@@ -1,0 +1,8 @@
+{
+  "level": "xini",
+  "root": "near.xini",
+  "expect": "ok",
+  "snapshots": [
+    "overrides"
+  ]
+}

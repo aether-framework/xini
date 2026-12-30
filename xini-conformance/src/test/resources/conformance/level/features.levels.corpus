@@ -429,7 +429,7 @@ ini:
 xini:
 cores = int 2
 w = script
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 function
 :ok
@@ -453,7 +453,7 @@ ini:
 warning XINI0022 1
 warning XINI0022 2
 xini:
-warning XINI2015 2:1
+warning XINI2015 2:5
 ===
 validator
 :ok

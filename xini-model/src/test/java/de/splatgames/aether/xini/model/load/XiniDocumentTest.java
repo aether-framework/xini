@@ -57,6 +57,20 @@ class XiniDocumentTest {
     }
 
     @Test
+    @DisplayName("an edit without a token gives the text and the findings of an edit with a never-cancelled token")
+    void editsWithoutToken() {
+        final XiniDocument original = XiniDocument.parse("plain.ini", "[a]\nk = 1\n");
+        final XiniDocument edited = original.withText("[a]\nk = 2\n[\n");
+        final XiniDocument withToken = original.withText("[a]\nk = 2\n[\n", Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(edited.unit().text().asString()).isEqualTo("[a]\nk = 2\n[\n"),
+                () -> assertThat(edited.diagnostics()).isNotEmpty(),
+                () -> assertThat(edited.diagnostics()).hasSameSizeAs(withToken.diagnostics()),
+                () -> assertThat(original.unit().text().asString()).isEqualTo("[a]\nk = 1\n"));
+    }
+
+    @Test
     @DisplayName("marker-less xini input reports XINI0005 at 1:1")
     void reportsMissingXiniMarker() {
         final XiniDocument standalone = XiniDocument.parse("markerless.xini", "k = 1\n");
@@ -125,6 +139,24 @@ class XiniDocumentTest {
                 () -> assertThat(edited.iniSectionSeparator())
                         .isEqualTo(XiniLoadOptions.NO_INI_SECTION_SEPARATOR),
                 () -> assertThat(edited.image()).isNull());
+    }
+
+    @Test
+    @DisplayName("an edited version decides anew about documentation comments")
+    void editedVersionDecidesAboutDocumentation() {
+        final XiniDocument old = XiniDocument.parse("app.xini", "#xini 1.0\n/// d\nk = 1\n");
+        final XiniDocument raised = old.withText("#xini 1.1\n/// d\nk = 1\n", Cancellation.NONE);
+        final XiniDocument lowered = raised.withText(old.text(), Cancellation.NONE);
+        final XiniDocument plain = raised.withText("/// d\nk = 1\n", Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(old.diagnostics().codeIds()).contains("XINI0029"),
+                () -> assertThat(old.options().docComments()).isFalse(),
+                () -> assertThat(raised.diagnostics()).isEmpty(),
+                () -> assertThat(raised.options().docComments()).isTrue(),
+                () -> assertThat(lowered.diagnostics().codeIds()).contains("XINI0029"),
+                () -> assertThat(lowered.options()).isEqualTo(old.options()),
+                () -> assertThat(plain.diagnostics().codeIds()).contains("XINI0029"));
     }
 
     @Test

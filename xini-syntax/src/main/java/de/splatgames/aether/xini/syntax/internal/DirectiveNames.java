@@ -111,6 +111,43 @@ public final class DirectiveNames {
     }
 
     /**
+     * Reports whether a name belongs to a directive that begins, divides or ends a conditional group.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code if}, {@code ifdef}, {@code ifndef}, {@code elif}, {@code else}, {@code endif},
+     *         {@code elifdef} and {@code elifndef}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isConditional(final int index) {
+        return index >= 7 && index <= 12 || index == 17 || index == 18;
+    }
+
+    /**
+     * Reports whether a name belongs to a directive that begins another branch of a conditional group or ends it.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code elif}, {@code else}, {@code endif}, {@code elifdef} and {@code elifndef}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isBranchOrCloser(final int index) {
+        return isConditional(index) && !(index >= 7 && index <= 9);
+    }
+
+    /**
+     * Reports whether a name has no effect on the meaning of a file, so that its line may stand anywhere as a comment.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code region} and {@code endregion}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isFoldingMark(final int index) {
+        return index == 15 || index == 16;
+    }
+
+    /**
      * Recognizes a directive name immediately behind a number sign.
      *
      * <p>The name must use canonical case, end at the line boundary or before a blank or opening parenthesis, and must
@@ -210,6 +247,34 @@ public final class DirectiveNames {
             }
         }
         return NONE;
+    }
+
+    /**
+     * Returns the end of a {@code #experimental} line start, the old spelling of a feature request.
+     *
+     * <p>From language version 1.1 a parse warns on such a line and names {@code #feature}, because the stage word
+     * {@code experimental} belongs behind that directive. The word must be written in lower case and end at a blank
+     * or the line end, and the comment guard applies as for every near miss.
+     *
+     * @param text complete source text or another containing character sequence
+     * @param hash offset of the number sign
+     * @param end exclusive physical-line end
+     * @return offset behind the word, or {@link #NONE} when the line does not start with {@code #experimental}
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code 0 <= hash < end <= text.length()} does not hold
+     * @throws IllegalArgumentException if {@code text.charAt(hash)} is not a number sign
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int featureAliasEnd(@NotNull final CharSequence text, final int hash, final int end) {
+        validate(text, hash, end);
+        final Scan scan = scan(text, hash, end);
+        final int wordEnd = scan.wordEnd();
+        if (scan.tooLong() || !"experimental".contentEquals(text.subSequence(hash + 1, wordEnd))
+                || wordEnd < end && !isBlank(text.charAt(wordEnd)) || !guarded(text, wordEnd, end)) {
+            return NONE;
+        }
+        return wordEnd;
     }
 
     /**

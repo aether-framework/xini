@@ -1,0 +1,5 @@
+#xini 1.1
+#scripts allow
+script { struct Any { a: int } fn f(x: Any) -> int { x.a } }
+[t]
+a: int = ${ f(Any { a: 1 }) }

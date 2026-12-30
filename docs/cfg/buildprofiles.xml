@@ -4,7 +4,10 @@
     <variables>
         <offline-docs>true</offline-docs>
         <feedback-widget>false</feedback-widget>
-        <noindex-content>true</noindex-content>
+        <noindex-content>false</noindex-content>
+        <web-root>https://docs.splatgames.de/user/aether/xini</web-root>
+        <versions-switcher>https://docs.splatgames.de/user/aether/xini/versions.json</versions-switcher>
+        <generate-canonicals>true</generate-canonicals>
         <enable-contribution>false</enable-contribution>
         <include-in-head>head.html</include-in-head>
         <include-before-body>before-body.html</include-before-body>
@@ -19,8 +22,9 @@
         <download-page>https://central.sonatype.com/artifact/de.splatgames.aether.xini/xini</download-page>
         <download-title>Get XINI</download-title>
         <showDownloadButton>true</showDownloadButton>
-        <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">XINI 0.1.1: APIs marked Experimental can still change in any release</custom-banner>
+        <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">XINI 0.2.0: APIs marked Experimental can still change in any release</custom-banner>
     </variables>
+    <sitemap change-frequency="monthly"/>
     <footer>
         <link href="home.html">Get started</link>
         <link href="reference.html">Reference</link>

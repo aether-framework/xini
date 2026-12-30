@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.exception.XiniAccessException;
 import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.access.ReadResults;
 import de.splatgames.aether.xini.internal.bridge.SchemaTarget;
 import de.splatgames.aether.xini.internal.failure.BindFailures;
 import de.splatgames.aether.xini.internal.failure.Failure;
@@ -47,6 +48,7 @@ import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.schema.UnknownKeys;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.schema.XiniSchema;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -130,7 +132,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
             thrown = failure;
         } catch (final XiniException failure) {
             if (recorder.isEmpty()) {
-                return XiniResult.failure(failure);
+                return ReadResults.failed(failure);
             }
             thrown = failure;
         } catch (final RuntimeException failure) {
@@ -140,7 +142,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
             thrown = failure;
         }
         if (!recorder.isEmpty()) {
-            return XiniResult.failure(recorder.failure());
+            return ReadResults.failed(recorder.failure());
         }
         if (thrown != null) {
             throw thrown;
@@ -148,9 +150,9 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
         if (value == null) {
             final Failure failure = Failure.of(DiagnosticList.of(List.of(BindFailures.rejected(null, delegate.path(),
                     "the mapper refused it", "the mapper returned no value"))), delegate.state().plan());
-            return XiniResult.failure(Exceptions.bind(failure, null));
+            return ReadResults.failed(Exceptions.bind(failure, null));
         }
-        return XiniResult.success(value);
+        return ReadResults.succeeded(value);
     }
 
     /**
@@ -1494,6 +1496,36 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
     @Override
     public Map<String, Object> toTree() {
         return this.collect(() -> this.delegate.toTree(), () -> Map.of());
+    }
+
+    /**
+     * Delegates while collecting facade access failures for the active mapper.
+     *
+     * @param computed how computed keys appear
+     * @return delegated value or a type-correct collecting placeholder
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public Map<String, Object> toMap(@NotNull final XiniExport.Computed computed) {
+        Objects.requireNonNull(computed, "computed");
+        return this.collect(() -> this.delegate.toMap(computed), () -> Map.of());
+    }
+
+    /**
+     * Delegates while collecting facade access failures for the active mapper.
+     *
+     * @param computed how computed keys appear
+     * @return delegated value or a type-correct collecting placeholder
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public Map<String, Object> toTree(@NotNull final XiniExport.Computed computed) {
+        Objects.requireNonNull(computed, "computed");
+        return this.collect(() -> this.delegate.toTree(computed), () -> Map.of());
     }
 
     /**

@@ -92,6 +92,52 @@ class DeclaredTypesTest {
     }
 
     /**
+     * A message names a type as the file writes it, also where the type has a second name.
+     *
+     * @param text the file
+     * @param message the only message
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
+            open: bool = "ja" ~ `ja` is a string, but `market.open` needs `bool`
+            open: boolean = "ja" ~ `ja` is a string, but `market.open` needs `boolean`
+            open: bool? = "ja" ~ `ja` is a string, but `market.open` needs `bool`
+            open: List<bool> = "ja" ~ `ja` is a string, but `market.open` needs `List<bool>`
+            open: List<bool> = ["ja"] ~ `ja` is a string, but `market.open` needs `bool`
+            open: Map<string, i64> = "ja" ~ `ja` is a string, but `market.open` needs `Map<string, i64>`
+            size: i32 = "ja" ~ `ja` is a string, but `market.size` needs `i32`
+            size: int = "ja" ~ `ja` is a string, but `market.size` needs `int`
+            size: i32 = 3000000000 ~ `3000000000` is out of range for `i32`
+            size: i64 = "ja" ~ `ja` is a string, but `market.size` needs `i64`
+            size: f32 = "ja" ~ `ja` is a string, but `market.size` needs `f32`
+            size: f64 = "ja" ~ `ja` is a string, but `market.size` needs `f64`
+            open: bool = ~ `market.open` has no value, but needs `bool`
+            """)
+    @DisplayName("a message names a declared type as the file writes it")
+    void namesTypesAsWritten(@NotNull final String text, @NotNull final String message) {
+        final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1.1\n[market]\n" + text + "\n");
+        assertThat(load.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS))
+                .extracting(diagnostic -> diagnostic.message().toPlainString()).containsExactly(message);
+    }
+
+    /**
+     * Two files that declare a key differently are quoted with the names that each of them writes.
+     */
+    @Test
+    @DisplayName("a message about two declarations names both types as their files write them")
+    void namesBothTypesAsWritten() {
+        final ModelLoads.Load load = ModelLoads.files(Map.of(
+                "input.xini", "#xini 1\n#include 'base.xini'\noverride open: i64 = 1\n",
+                "base.xini", "#xini 1\nopen: bool = true\n"), "input.xini", options -> options);
+        assertThat(load.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS))
+                .filteredOn(diagnostic -> diagnostic.code().id().equals("XINI1108"))
+                .extracting(diagnostic -> diagnostic.message().toPlainString())
+                .singleElement().asString().startsWith("`open` is declared `bool` in ").endsWith(" and `i64` here");
+    }
+
+    /**
      * Text declarations retain their literal spelling without numeric lints.
      */
     @Test

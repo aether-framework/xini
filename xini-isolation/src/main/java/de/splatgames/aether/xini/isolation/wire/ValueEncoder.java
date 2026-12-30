@@ -24,7 +24,7 @@ import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -139,7 +139,7 @@ final class ValueEncoder {
     WireValue encode(@NotNull final XiniValue value) {
         Objects.requireNonNull(value, "value");
         final boolean secret = value instanceof XiniValue.Secret;
-        final XiniValue root = secret ? SecretPayloads.reveal((XiniValue.Secret) value) : value;
+        final XiniValue root = secret ? SecretValues.reveal((XiniValue.Secret) value) : value;
         final ArrayDeque<ValueFrame> stack = new ArrayDeque<>();
         stack.push(new ValueFrame(root));
         while (!stack.isEmpty()) {

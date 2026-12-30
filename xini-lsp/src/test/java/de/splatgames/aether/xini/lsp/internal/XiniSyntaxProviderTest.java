@@ -64,6 +64,30 @@ final class XiniSyntaxProviderTest {
         assertXiniLevel("file:///a.xini?x=1", "unit T: long { tick = 1 }\n", false);
     }
 
+    @Test
+    @DisplayName("only a library address may declare without a body")
+    void onlyALibraryAddressMayDeclareWithoutABody() {
+        final String text = "#xini 1.1\n#module xini.clock\n\nscript {\n    #[intrinsic]\n"
+                + "    pub fn now() -> long;\n}\n";
+
+        assertThat(codeIds(parseDiagnostics("xini:clock/time", text))).isEmpty();
+        assertThat(codeIds(parseDiagnostics("xini:unknown", text))).isEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///clock.xini", text))).isNotEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///xini:clock", text))).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("documentation comments follow the version the marker names")
+    void documentationCommentsFollowTheVersionTheMarkerNames() {
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.1\n//! The file.\n/// The key.\nk = 1\n")))
+                .isEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.1\n/// The key.\n\nk = 1\n")))
+                .containsExactly("XINI0100");
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.0\n/// The key.\nk = 1\n")))
+                .contains("XINI0029")
+                .doesNotContain("XINI0100");
+    }
+
     /**
      * Verifies the returned syntax tree belongs to the exact host source unit.
      */
@@ -103,23 +127,18 @@ final class XiniSyntaxProviderTest {
     }
 
     /**
-     * Verifies recovery never exposes an ambiguous secret key through a missing-delimiter diagnostic.
+     * Verifies that a missing delimiter after a secret key is reported like after any other key.
      */
     @Test
-    @DisplayName("ambiguous secret key diagnostics use the secret mask")
-    void ambiguousSecretKeyDiagnosticsUseTheSecretMask() {
-        final String marker = "MARKER_7f3a";
+    @DisplayName("a missing delimiter after a secret key names the key")
+    void missingDelimiterOfASecretKey() {
         final Diagnostics diagnostics = parseDiagnostics(
-                "file:///secret.xini", "#xini 1\n[secret]\nsecret password " + marker + "\n");
-        final Diagnostic diagnostic = diagnostics.snapshot().stream()
-                .filter(candidate -> candidate.code() == XiniSyntaxCodes.MISSING_DELIMITER)
-                .findFirst()
-                .orElseThrow();
+                "file:///secret.xini", "#xini 1\n[secret]\nsecret password hunter2\n");
 
-        assertThat(diagnostic.message().toRawString()).isEqualTo("{key=\"<secret>\"}");
-        assertThat(diagnostic.message().toPlainString())
-                .isEqualTo("expected `=` or `:` after key `<secret>`")
-                .doesNotContain(marker);
+        assertThat(diagnostics.snapshot())
+                .filteredOn(candidate -> candidate.code() == XiniSyntaxCodes.MISSING_DELIMITER)
+                .extracting(candidate -> candidate.message().toPlainString())
+                .containsExactly("`=` or `:` is missing after `hunter2`");
     }
 
     /**

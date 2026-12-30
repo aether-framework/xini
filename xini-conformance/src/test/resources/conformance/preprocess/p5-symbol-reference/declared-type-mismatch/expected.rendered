@@ -6,7 +6,7 @@ error[XINI1104]: 300 is out of range for u8
   |
   | = note: the value is the symbol `MAX`
 
-error[XINI1102]: c expects int, found string abc
+error[XINI1102]: abc is a string, but c needs int
  --> mem:/input.xini:6:10
   |
 6 | c: int = ${S}
@@ -14,7 +14,7 @@ error[XINI1102]: c expects int, found string abc
   |
   | = note: the value is the symbol `S`
 
-error[XINI1102]: g expects int, found boolean true
+error[XINI1102]: true is a boolean, but g needs int
  --> mem:/input.xini:7:10
   |
 7 | g: int = ${B}

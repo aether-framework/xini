@@ -1,0 +1,5 @@
+#xini 1
+wait: duration = 5
+cache: size = 1.5
+late: duration = 5minn
+both: duration = 2mis

@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, severities, summaries and message templates are stable API. Applications normally compare the string
  * identifier exposed by an exception rather than importing this declaration enum.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainAccessCode :
@@ -75,8 +78,7 @@ public enum XiniAccessCodes implements CodeDeclaration {
             "computed key {key} cannot be read: scripts are not allowed for its file")),
 
     /**
-     * Reports a function handle requested for a key that is no {@code fn} or {@code mut fn}, or a call of a function
-     * whose signature changed since the handle was made.
+     * Reports a function handle requested for a key that is no {@code fn} or {@code mut fn}.
      */
     NOT_A_FUNCTION(CodeSpec.of("XINI5005", Severity.ERROR, "key that is not a function",
             "{path} is not a function")),
@@ -115,7 +117,22 @@ public enum XiniAccessCodes implements CodeDeclaration {
     /**
      * Reports an internal diagnostic that reached the facade without a declared code.
      */
-    INTERNAL_ERROR(CodeSpec.of("XINI5011", Severity.BUG, "internal error", "internal error"));
+    INTERNAL_ERROR(CodeSpec.of("XINI5011", Severity.BUG, "internal error", "internal error")),
+
+    /**
+     * Reports a call through a function handle whose function now has other parameter or result types.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_CHANGED(CodeSpec.of("XINI5013", Severity.ERROR, "function whose signature changed since the handle",
+            "the signature of {path} changed since the handle was made: {old} is now {new}")),
+
+    /**
+     * Reports a load, reload or save that ended because the host cancelled it or the thread was interrupted.
+     *
+     * @since 0.2.0
+     */
+    CANCELLED(CodeSpec.of("XINI5014", Severity.ERROR, "operation that was cancelled", "the operation was cancelled"));
 
     /**
      * Immutable declaration metadata.

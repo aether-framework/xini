@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniPathCodes;
 import de.splatgames.aether.xini.model.document.DocumentNames;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReports;
 import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
@@ -52,6 +53,8 @@ import de.splatgames.aether.xini.model.path.PathSegment;
 import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.ScriptText;
@@ -75,6 +78,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -82,6 +86,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 
 /**
  * Iteratively reads typed entry views into bounded model declarations.
@@ -93,6 +99,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 public final class EntryReader {
 
     /**
@@ -118,7 +125,12 @@ public final class EntryReader {
      * @param cancellation cooperative token
      * @param scriptText whether computed sites retain their source
      * @param scriptsRun whether computed sites execute as scripts
+     * @param masksSecrets whether messages mask what a {@code secret} key holds
      * @param active evaluated branch activity and symbols
+     * @param steps items of the file in source order
+     * @param minor minor version of the language that the file uses
+     * @param annotationNames meanings of names in annotations, asked only when an annotation needs them
+     * @param exportedTypes tells for a module and a normalized name whether a file that this one sees exports the type
      * @return immutable declarations and charged work
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -127,7 +139,10 @@ public final class EntryReader {
     public static FileEntries read(@NotNull final FileKey file, @NotNull final XiniDocument document,
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                            final boolean scriptText, final boolean scriptsRun, @NotNull final ActiveItems active) {
+                            final boolean scriptText, final boolean scriptsRun, final boolean masksSecrets,
+                            @NotNull final ActiveItems active, @NotNull final List<ItemWalk.Step> steps,
+                            final int minor, @NotNull final Supplier<AnnotationNames> annotationNames,
+                            @NotNull final BiPredicate<String, String> exportedTypes) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
@@ -135,12 +150,15 @@ public final class EntryReader {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(active, "active");
+        Objects.requireNonNull(steps, "steps");
+        Objects.requireNonNull(annotationNames, "annotationNames");
+        Objects.requireNonNull(exportedTypes, "exportedTypes");
         final FileView view = document.view();
         if (document.image() == null || view == null) {
-            return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
+            return EntryAccess.entries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
         }
         if (ConditionReader.hasFrontendLimit(document, cancellation)) {
-            return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.FRONTEND_LIMIT,
+            return EntryAccess.entries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.FRONTEND_LIMIT,
                     List.of(), false);
         }
         final Budget budget = Budget.create(
@@ -154,18 +172,17 @@ public final class EntryReader {
         final DocumentNames names = DocumentNames.of(view, XiniLanguage.of(document.level(), document.options()),
                 options.iniSectionSeparator(), cancellation);
         final ReadContext read = new ReadContext(file, document, names, options, protection, diagnostics, budget,
-                cancellation, scriptText, scriptsRun, declarations, sections, paths, conditional, symbolReferences,
-                deferredComposites, active, true,
-                FileEntries.WalkTermination.COMPLETE);
+                cancellation, scriptText, scriptsRun, masksSecrets, declarations, sections, paths, conditional,
+                symbolReferences, deferredComposites, active, true,
+                FileEntries.WalkTermination.COMPLETE, minor, annotationNames, exportedTypes);
         final Diagnostics discarded = Diagnostics.builder().sink(DiagnosticSink.discarding()).retain(false).build();
         final List<Declaration> inactive = new ArrayList<>();
         final ReadContext inactiveRead = new ReadContext(file, document, names, options, protection, discarded,
-                budget, cancellation, false, scriptsRun, inactive, new ArrayList<>(), new LinkedHashSet<>(),
-                new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
-                false, FileEntries.WalkTermination.COMPLETE);
-        final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, cancellation);
+                budget, cancellation, false, scriptsRun, masksSecrets, inactive, new ArrayList<>(),
+                new LinkedHashSet<>(), new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
+                false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames, exportedTypes);
         if (document.level() == XiniLevel.XINI && !scanModifiers(steps, read, inactiveRead)) {
-            return finish(read, inactiveRead, active);
+            return finish(read, inactiveRead, active, steps);
         }
         final SectionView rootSection = view.rootSection();
         final XiniPath leading = rootSection == null || names.defines(rootSection) ? XiniPath.root() : null;
@@ -175,7 +192,7 @@ public final class EntryReader {
             cancellation.checkCancelled();
             if (step instanceof final ItemWalk.Header header) {
                 if (!readHeader(header, prefixes, read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
                 continue;
             }
@@ -185,11 +202,11 @@ public final class EntryReader {
             final XiniPath prefix = entries.section() >= 0 ? prefixes.get(entries.section()) : leading;
             if (prefix == null) {
                 if (!skipSection(entries.entries(), read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
             } else if (entries.active()) {
                 if (!readSection(entries.entries(), prefix, read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
             } else if (!inactiveClosed && !readSection(entries.entries(), prefix, inactiveRead)) {
                 if (inactiveRead.termination == FileEntries.WalkTermination.STEP_LIMIT) {
@@ -197,12 +214,12 @@ public final class EntryReader {
                             options.limits().maxLoadSteps(), "load steps",
                             "raise the limit with `LoadLimits.withMaxLoadSteps(long)`");
                     read.termination = FileEntries.WalkTermination.STEP_LIMIT;
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
                 inactiveClosed = true;
             }
         }
-        return finish(read, inactiveRead, active);
+        return finish(read, inactiveRead, active, steps);
     }
 
     /**
@@ -471,8 +488,11 @@ public final class EntryReader {
                 }
                 continue;
             }
-            final XiniPath path = sectionPath.key(relative);
-            final boolean newPath = !read.paths.contains(path);
+            final XiniPath written = sectionPath.key(relative);
+            final Declaration first = read.firstDeclarations.get(written);
+            final boolean newPath = first == null;
+            // the entries stay as long as the load, so the definitions of one key share its path
+            final XiniPath path = newPath ? written : first.path();
             if (newPath && read.paths.size() == read.options.limits().maxKeys()) {
                 read.reportLimit(keySpan, read.options.limits().maxKeys(), "keys",
                         "raise the limit with `LoadLimits.withMaxKeys(int)`");
@@ -492,7 +512,7 @@ public final class EntryReader {
                     ? local : local.union(read.protection.at(path));
             final boolean secret = effective.contains(XiniModifier.SECRET);
             read.reportModifierProblems(modifierReading);
-            final ValueResult parsedValue = readValue(entry, read, secret ? keySpan : null);
+            final ValueResult parsedValue = readValue(entry, read, secret && read.masksSecrets ? keySpan : null);
             if (parsedValue == null) {
                 if (read.diagnosticLimitReached) {
                     read.termination = FileEntries.WalkTermination.DIAGNOSTIC_LIMIT;
@@ -502,6 +522,9 @@ public final class EntryReader {
                     return false;
                 }
                 continue;
+            }
+            if (parsedValue.deferredComposite && !read.retainConditional) {
+                continue; // no type is checked in an inactive branch, and its ordinals have no gap
             }
             final int ordinal = read.nextDeclarationOrdinal++;
             if (parsedValue.deferredComposite) {
@@ -582,12 +605,14 @@ public final class EntryReader {
      * @param read completed or truncated active walk state
      * @param inactiveRead completed or closed inactive walk state
      * @param active evaluated active-item index
+     * @param steps items of the file in source order
      * @return immutable file entries
      */
     @NotNull
     private static FileEntries finish(@NotNull final ReadContext read,
                                       @NotNull final ReadContext inactiveRead,
-                                      @NotNull final ActiveItems active) {
+                                      @NotNull final ActiveItems active,
+                                      @NotNull final List<ItemWalk.Step> steps) {
         if (!read.diagnosticLimitReached) {
             read.reportValuesThatAreSections();
         }
@@ -601,19 +626,19 @@ public final class EntryReader {
                 && read.termination != FileEntries.WalkTermination.STEP_LIMIT;
         final boolean hasSecret = read.scope.mentionsSecret() || inactiveRead.scope.mentionsSecret()
                 || read.protection.mentionsSecret() || (read.document.view() != null
-                && SecretRanges.hasSecretScript(read.document.view(), active, read.cancellation));
+                && SecretRanges.hasSecretScript(steps, read.cancellation));
         if (read.document.view() != null && hasSecret) {
             final SecretRanges.Result secretRanges = SecretRanges.of(
-                    Objects.requireNonNull(read.document.view(), "document view"), read.document, active,
+                    Objects.requireNonNull(read.document.view(), "document view"), steps, read.document, active,
                     secretFileSymbolNames(read), read.scope, inactiveRead.scope, read.protection,
                     read.options.iniSectionSeparator(), read.names, read.options.limits().maxKeys(),
                     read.cancellation);
-            return new FileEntries(read.file, read.declarations, read.sections, inactiveRead.declarations,
+            return EntryAccess.entries(read.file, read.declarations, read.sections, inactiveRead.declarations,
                     read.conditional, read.budget.steps(), read.termination, secretRanges.ranges(),
                     secretRanges.complete() && read.protection.masksComplete() && completeByWalk,
                     read.symbolReferences, read.deferredComposites);
         }
-        return new FileEntries(read.file, read.declarations, read.sections, inactiveRead.declarations,
+        return EntryAccess.entries(read.file, read.declarations, read.sections, inactiveRead.declarations,
                 read.conditional, read.budget.steps(), read.termination, List.of(),
                 read.protection.masksComplete() && completeByWalk, read.symbolReferences, read.deferredComposites);
     }
@@ -901,6 +926,12 @@ public final class EntryReader {
          */
         private final boolean scriptsRun;
         /**
+         * Whether messages mask what a {@code secret} key holds.
+         *
+         * @since 0.2.0
+         */
+        private final boolean masksSecrets;
+        /**
          * Mutable declarations in document order.
          */
         @NotNull private final List<Declaration> declarations;
@@ -946,6 +977,12 @@ public final class EntryReader {
          */
         @NotNull private final Map<XiniPath, Declaration> firstDeclarations = new LinkedHashMap<>();
         /**
+         * Distinct annotations, so that equal ones are kept once.
+         *
+         * @since 0.2.0
+         */
+        @NotNull private final Map<TypeRef, TypeRef> types = new HashMap<>();
+        /**
          * First written header of each path.
          */
         @NotNull private final Map<XiniPath, SectionDeclaration> firstSections = new LinkedHashMap<>();
@@ -965,6 +1002,24 @@ public final class EntryReader {
          * Whether the diagnostic cap ended this walk.
          */
         private boolean diagnosticLimitReached;
+        /**
+         * Minor version of the language that the file uses.
+         *
+         * @since 0.2.0
+         */
+        private final int minor;
+        /**
+         * Meanings of names in annotations, asked only when an annotation needs them.
+         *
+         * @since 0.2.0
+         */
+        @NotNull private final Supplier<AnnotationNames> annotationNames;
+        /**
+         * Tells for a module and a normalized name whether a file that this one sees exports the type.
+         *
+         * @since 0.2.0
+         */
+        @NotNull private final BiPredicate<String, String> exportedTypes;
 
         /**
          * Stores one confined walk state.
@@ -979,6 +1034,7 @@ public final class EntryReader {
          * @param cancellation cooperative token
          * @param scriptText whether computed sites retain source
          * @param scriptsRun whether computed sites execute as scripts
+         * @param masksSecrets whether messages mask what a {@code secret} key holds
          * @param declarations output declaration list
          * @param sections output section list
          * @param paths path set
@@ -988,6 +1044,9 @@ public final class EntryReader {
          * @param active evaluated active-item index
          * @param retainConditional whether to record active conditional bits
          * @param termination initial walk outcome
+         * @param minor minor version of the language that the file uses
+         * @param annotationNames meanings of names in annotations
+         * @param exportedTypes tells for a module and a normalized name whether a visible file exports the type
          * @throws NullPointerException if {@code termination} is {@code null}
          */
         private ReadContext(@NotNull final FileKey file, @NotNull final XiniDocument document,
@@ -995,14 +1054,16 @@ public final class EntryReader {
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Budget budget,
                             @NotNull final Cancellation cancellation,
-                            final boolean scriptText, final boolean scriptsRun,
+                            final boolean scriptText, final boolean scriptsRun, final boolean masksSecrets,
                             @NotNull final List<Declaration> declarations,
                             @NotNull final List<SectionDeclaration> sections, @NotNull final Set<XiniPath> paths,
                             @NotNull final BitSet conditional,
                             @NotNull final Map<Integer, SymbolReference> symbolReferences,
                             @NotNull final List<FileEntries.DeferredComposite> deferredComposites,
                             @NotNull final ActiveItems active, final boolean retainConditional,
-                            @NotNull final FileEntries.WalkTermination termination) {
+                            @NotNull final FileEntries.WalkTermination termination, final int minor,
+                            @NotNull final Supplier<AnnotationNames> annotationNames,
+                            @NotNull final BiPredicate<String, String> exportedTypes) {
             this.file = file;
             this.document = document;
             this.names = names;
@@ -1013,6 +1074,7 @@ public final class EntryReader {
             this.cancellation = cancellation;
             this.scriptText = scriptText;
             this.scriptsRun = scriptsRun;
+            this.masksSecrets = masksSecrets;
             this.declarations = declarations;
             this.sections = sections;
             this.paths = paths;
@@ -1023,6 +1085,9 @@ public final class EntryReader {
             this.retainConditional = retainConditional;
             this.scope = ModifierScope.builder().build();
             this.termination = Objects.requireNonNull(termination, "termination");
+            this.minor = minor;
+            this.annotationNames = annotationNames;
+            this.exportedTypes = exportedTypes;
         }
 
         /**
@@ -1040,10 +1105,16 @@ public final class EntryReader {
                 this.reserveDiagnostic();
                 return new TypeAnnotations.Reading(null, null, 0);
             }
-            final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.diagnostics,
-                    this.document.unit().name());
+            final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.minor, this.annotationNames,
+                    this.exportedTypes, this.diagnostics, this.document.unit().name());
             this.diagnosticCount += reading.reported();
-            return reading;
+            final TypeRef type = reading.typeRef();
+            if (type == null) {
+                return reading;
+            }
+            final TypeRef known = this.types.putIfAbsent(type, type);
+            return known == null ? reading
+                    : new TypeAnnotations.Reading(reading.typeSpan(), known, reading.reported());
         }
 
         /**
@@ -1074,8 +1145,8 @@ public final class EntryReader {
                 return;
             }
             final int remaining = MAX_DIAGNOSTICS - this.diagnosticCount;
-            this.diagnosticCount += ValueReports.emit(this.diagnostics, this.document.unit().id(), inferred,
-                    secretKey, valueStart, remaining);
+            this.diagnosticCount += ValueReports.emit(this.diagnostics, this.document.unit().id(),
+                    this.document.text(), inferred, secretKey, valueStart, remaining);
         }
 
         /**

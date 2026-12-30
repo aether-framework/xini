@@ -281,7 +281,7 @@ class ExternCallTest {
 
         // a constant that calls the host is refused as well; the ring is reported all the same
         assertThat(problems).filteredOn(line -> !line.startsWith("XINI2317 ")).singleElement().asString()
-                .startsWith("XINI2505 cycle between computed values: " + ring + " |");
+                .startsWith("XINI2505 " + ring.substring(0, 3) + " needs its own value: " + ring + " |");
         assertThat(problems).filteredOn(line -> line.startsWith("XINI2317 "))
                 .hasSize(text.contains("const") ? 1 : 0);
     }

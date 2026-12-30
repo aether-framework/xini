@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[server]
+<|gate>port: int = 1
+[other]
+known = ${ root.server.has("port") }

@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.store.plan.CommentPolicy;
@@ -44,6 +45,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,6 +71,43 @@ class XiniDocumentEditorTest {
         final XiniDocument result = XiniDocumentEditor.edit(document, editor -> editor.setValue("p", 16));
 
         assertThat(result).isSameAs(document);
+    }
+
+    @Test
+    @DisplayName("edits keep the documentation of the file and of the other keys")
+    void keepsDocumentation() {
+        final String text = "#xini 1.1\n//! The shop.\n/// The port.\nport = 1\n/// The host.\nhost = a\n[s]\n";
+        final XiniDocument document = XiniDocument.parse("app.xini", text);
+        assertThat(document.diagnostics()).isEmpty();
+
+        assertAll(
+                () -> assertThat(edited("#xini 1.1\n//! f\n[s]\nk = 1\n", editor -> editor.add("a", 1)))
+                        .isEqualTo("#xini 1.1\n//! f\na = 1\n[s]\nk = 1\n"),
+                () -> assertThat(edited(text, editor -> editor.remove("port", CommentPolicy.ATTACHED)))
+                        .isEqualTo("#xini 1.1\n//! The shop.\n/// The host.\nhost = a\n[s]\n"),
+                () -> assertThat(edited(text, editor -> editor.remove("port", CommentPolicy.SAME_LINE)))
+                        .isEqualTo("#xini 1.1\n//! The shop.\n/// The host.\nhost = a\n[s]\n"),
+                () -> assertThat(edited(text, editor -> editor.remove("host", CommentPolicy.NONE)))
+                        .isEqualTo("#xini 1.1\n//! The shop.\n/// The port.\nport = 1\n[s]\n"),
+                () -> assertThat(edited(text, editor -> editor.setComment("host", List.of("c"))))
+                        .isEqualTo("#xini 1.1\n//! The shop.\n/// The port.\nport = 1\n; c\n"
+                                + "/// The host.\nhost = a\n[s]\n"),
+                () -> assertThat(edited(text, editor -> editor.setComment("host", List.of()))).isEqualTo(text));
+    }
+
+    @Test
+    @DisplayName("a text that looks like a doc comment is written so that it reads back equal")
+    void writesListTextsThatLookLikeDocumentation() {
+        final XiniDocument document = XiniDocument.parse("app.xini",
+                "#xini 1.1\nk = [\n  \"b\",\n]\nj = b\n");
+        final XiniDocument result = XiniDocumentEditor.edit(document, editor -> {
+            editor.setValue("k", XiniValue.of(List.of(XiniValue.of("///a"), XiniValue.of("//!b"))));
+            editor.setValue("j", "/// c");
+        });
+
+        assertThat(result.diagnostics()).isEmpty();
+        assertThat(result.options().docComments()).isTrue();
+        assertThat(result.text()).contains("\"///a\"", "\"//!b\"", "\nj = /// c\n");
     }
 
     @Test
@@ -480,22 +519,38 @@ class XiniDocumentEditorTest {
         for (int index = 0; index < 2_048; index++) {
             text.append("[existing").append(index).append("]\nk = 0\n");
         }
-        final AtomicInteger checks = new AtomicInteger();
-        final Cancellation cancellation = () -> {
-            checks.incrementAndGet();
-            return false;
-        };
         final XiniDocument document = XiniDocument.parse("app.xini", text.toString());
+        final AtomicInteger one = new AtomicInteger();
+        final AtomicInteger many = new AtomicInteger();
 
-        final XiniDocument result = XiniDocumentEditor.edit(document, editor -> {
-            for (int index = 0; index < 64; index++) {
-                editor.add("added" + index + ".k", index);
-            }
-        }, cancellation);
+        addSections(document, 1, one);
+        final XiniDocument result = addSections(document, 64, many);
 
+        // an addition asks about 33 times, and about 45 times when it looks for the style of the file again
         assertAll(
                 () -> assertThat(result.text()).endsWith("[added63]\nk = 63\n"),
-                () -> assertThat(checks.get()).isLessThan(14_500));
+                () -> assertThat(many.get() - one.get()).isLessThan(63 * 40));
+    }
+
+    /**
+     * Adds sections with one key each in a single edit.
+     *
+     * @param document document to edit
+     * @param count number of sections
+     * @param checks receives how often the edit asked whether it is cancelled
+     * @return the edited document
+     */
+    @NotNull
+    private static XiniDocument addSections(@NotNull final XiniDocument document, final int count,
+                                            @NotNull final AtomicInteger checks) {
+        return XiniDocumentEditor.edit(document, editor -> {
+            for (int index = 0; index < count; index++) {
+                editor.add("added" + index + ".k", index);
+            }
+        }, () -> {
+            checks.incrementAndGet();
+            return false;
+        });
     }
 
     @Test
@@ -930,5 +985,19 @@ class XiniDocumentEditorTest {
         final XiniLoadOptions options = XiniLoadOptions.of(XiniResolvers.snapshot(ResourceResolvers.denyAll()))
                 .withProfile(profile);
         return XiniDocument.parse(image, SourceUnit.standalone(source), options, Cancellation.NONE);
+    }
+
+    /**
+     * Edits one file and returns its text.
+     *
+     * @param text complete source text
+     * @param edit edit to apply
+     * @return text of the edited document, which has no diagnostics
+     */
+    @NotNull
+    private static String edited(@NotNull final String text, @NotNull final Consumer<XiniDocumentEditor> edit) {
+        final XiniDocument result = XiniDocumentEditor.edit(XiniDocument.parse("app.xini", text), edit);
+        assertThat(result.diagnostics()).isEmpty();
+        return result.text();
     }
 }

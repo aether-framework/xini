@@ -345,17 +345,19 @@ class XiniRulesTest {
                     + " restartable=" + stream.isRestartable());
         }
         assertThat(observed).containsExactly(
-                "KEY_TEXT [Line[header=true]] restartable=false",
-                "WHITESPACE [Line[header=false], Key[]] restartable=false",
-                "EQUALS [Line[header=false], Key[]] restartable=false",
-                "WHITESPACE [Line[header=false], Value[]] restartable=false",
-                "L_BRACKET [Line[header=false], Value[]] restartable=false",
-                "BARE_VALUE [Line[header=false], Value[], Composite[depth=1]] restartable=false",
-                "R_BRACKET [Line[header=false], Value[], Composite[depth=1]] restartable=false",
-                "WHITESPACE [Line[header=false], Trailer[spaced=false]] restartable=false",
-                "SEMI_COMMENT [Line[header=false], Trailer[spaced=true]] restartable=false",
-                "NEWLINE [Line[header=false], Trailer[spaced=true]] restartable=false",
-                "EOF [Line[header=false]] restartable=true");
+                "KEY_TEXT [Line[header=true, cuts=0, groups=0]] restartable=false",
+                "WHITESPACE [Line[header=false, cuts=0, groups=0], Key[]] restartable=false",
+                "EQUALS [Line[header=false, cuts=0, groups=0], Key[]] restartable=false",
+                "WHITESPACE [Line[header=false, cuts=0, groups=0], Value[]] restartable=false",
+                "L_BRACKET [Line[header=false, cuts=0, groups=0], Value[]] restartable=false",
+                "BARE_VALUE [Line[header=false, cuts=0, groups=0], Value[], "
+                        + "Composite[depth=1, indent=0, passed=-1, closes=false]] restartable=false",
+                "R_BRACKET [Line[header=false, cuts=0, groups=0], Value[], "
+                        + "Composite[depth=1, indent=0, passed=-1, closes=false]] restartable=false",
+                "WHITESPACE [Line[header=false, cuts=0, groups=0], Trailer[spaced=false]] restartable=false",
+                "SEMI_COMMENT [Line[header=false, cuts=0, groups=0], Trailer[spaced=true]] restartable=false",
+                "NEWLINE [Line[header=false, cuts=0, groups=0], Trailer[spaced=true]] restartable=false",
+                "EOF [Line[header=false, cuts=0, groups=0]] restartable=true");
     }
 
     @Test
@@ -420,7 +422,7 @@ class XiniRulesTest {
     @Test
     @DisplayName("an open composite reaches end of input without a lexer diagnostic")
     void anOpenCompositeEndsTheRunWithoutADiagnostic() {
-        final String text = "l = [1\nk = v\n[s]\n";
+        final String text = "l = [1,\n  2,\n  3\n";
         final TokenBuffer tokens = LexerSupport.xiniTokens(text);
         final TokenStream stream = Tokenizer.stream(LexerSupport.unit(text), XiniKind.VOCABULARY,
                 XiniLexer.xini().lexer(), LexerSupport.xiniOptions());

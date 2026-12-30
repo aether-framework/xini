@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="read-quantities-as-records" title="Read quantities as records">
-    <link-summary>Read a value such as 3sec of a declared quantity type as your own record or as a count, and write it back.</link-summary>
+    <link-summary id="summary">Read a value such as 3sec of a declared quantity type as your own record or as a count, and write it back.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read a <tooltip term="quantity">quantity</tooltip> such as <code>respawn: Ticks = 3sec</code> as a
         <code>Ticks</code> record of your application, with its count in the base
         <tooltip term="unit">unit</tooltip> of the type.</p>
@@ -45,6 +46,20 @@
         <code-block lang="java" src="regions/quantityCount.java"/>
         <p>The example returns the count <code>1800</code> for <code>1minute30sec</code> and the type name
             <code>Ticks</code>.</p>
+        <p>The base unit of a quantity type from the standard library, such as <code>Length</code>, can change in a
+            minor release, and so can the count. Call <code>amount()</code> for a number that does not
+            depend on the base unit. It gives one exact amount, normally in a unit that the file writes.</p>
+        <code-block lang="java" src="regions/quantityAmountRead.java"/>
+        <p>The example returns <code>1.5</code> and <code>minute</code> for <code>1minute30sec</code>. The unit is
+            chosen by these rules:</p>
+        <list>
+            <li>A written unit fits when its amount is at least one and has at most three decimal places.</li>
+            <li>An amount less than one, or with more decimal places, fits when the literal itself had such an amount.</li>
+            <li>The unit is the largest written unit that fits, or else the largest unit that holds the count
+                exactly, written or not.</li>
+        </list>
+        <p>Equal quantities can still give different amounts, such as <code>1.5kg</code> and <code>1500g</code>,
+            because the written units are not part of equality.</p>
     </chapter>
     <chapter title="Write a quantity back" id="write-a-quantity-back">
         <p>Pass a registered record, or a changed <code>XiniQuantity</code>, to <code>set</code>. The save writes a

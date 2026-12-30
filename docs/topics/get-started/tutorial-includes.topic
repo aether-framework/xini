@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-includes" title="Split the configuration into files">
-    <link-summary>Move the database and gameplay settings into their own files and load all three as one configuration.</link-summary>
+    <link-summary id="summary">Move the database and gameplay settings into their own files and load all three as one configuration.</link-summary>
+    <web-summary rel="summary"/>
     <p>Split the configuration of <code>harbor</code> into three files that load as one. Part 5 of seven moves the
         database and the gameplay settings out of <path>server.xini</path>, which keeps the server settings, two
         includes and one local override. The following file is the result.</p>

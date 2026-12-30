@@ -1,0 +1,4 @@
+#xini 1
+#include 'math/module.xini'
+#scripts allow
+v = ${ math.vector::twice(2) }

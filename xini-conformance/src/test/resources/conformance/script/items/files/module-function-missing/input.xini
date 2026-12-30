@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+v: int = ${ app.lib::levy(5) }
+w: int = ${ app.lib::taxs(5) }

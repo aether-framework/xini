@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+
+script {
+    use app.lib::helper;
+}
+
+#if true
+script { fn f() -> int = 2; }
+#endif
+a = ${ helper(2) }

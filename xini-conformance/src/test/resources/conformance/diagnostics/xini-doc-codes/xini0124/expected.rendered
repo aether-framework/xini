@@ -1,0 +1,9 @@
+exit 0
+warning[XINI0124]: `@since` is given twice
+ --> input.xini:4:5
+  |
+4 | /// @since 0.3
+  |     ^^^^^^^^^^
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0124`

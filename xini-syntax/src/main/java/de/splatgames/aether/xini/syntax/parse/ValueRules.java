@@ -19,11 +19,13 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -175,6 +177,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         int comment = -1;
         boolean openerLine = true;
         boolean closed = false;
+        int end = tokens.size() - 1;
         final char closer = this.line.kindAt(open) == XiniKind.L_BRACKET ? ']' : '}';
         for (int index = open; index < tokens.size(); index++) {
             if ((index - open) % POLL_INTERVAL == 0) {
@@ -182,13 +185,17 @@ final class ValueRules extends ParserBase<XiniKind> {
             }
             final XiniKind kind = this.line.kindAt(index);
             if (kind == XiniKind.SCRIPT_OPEN) {
-                while (index + 1 < tokens.size() && this.line.kindAt(index) != XiniKind.SCRIPT_CLOSE) {
+                while (index + 1 < tokens.size() && this.line.kindAt(index) != XiniKind.SCRIPT_CLOSE
+                        && !this.line.isCut(index)) {
                     index++;
                     if ((index - open) % POLL_INTERVAL == 0) {
                         this.parser().options().cancellation().checkCancelled();
                     }
                 }
-                continue;
+            }
+            if (this.line.isCut(index)) {
+                end = index;
+                break;
             }
             if (kind == XiniKind.NEWLINE) {
                 openerLine = false;
@@ -215,6 +222,11 @@ final class ValueRules extends ParserBase<XiniKind> {
                                         Arg.text("form", list ? "list" : "map"),
                                         Arg.code("token", list ? "]" : "}")))
                         .label(Label.primary(this.line.span(open)));
+                // the brackets inside a list or a map close first, so its own one has a place only behind them
+                final Suggestion fix = depth == 1 ? this.line.missingCloser(open, end) : null;
+                if (fix != null) {
+                    final Diagnostic.Builder _ = builder.suggest(fix);
+                }
                 final Diagnostic.Builder completed = comment < 0 ? builder
                         : builder.secondary(this.line.span(comment), "this comment runs to the end of its line");
                 this.line.report(completed.build());
@@ -240,7 +252,7 @@ final class ValueRules extends ParserBase<XiniKind> {
             final XiniKind closer = list ? XiniKind.R_BRACKET : XiniKind.R_BRACE;
             final Marker composite = this.open();
             this.bump();
-            while (!this.atEof()) {
+            while (!this.line.formEnded()) {
                 final int before = this.parser().position();
                 final XiniKind kind = this.current();
                 if (kind == XiniKind.R_BRACKET || kind == XiniKind.R_BRACE) {
@@ -255,7 +267,7 @@ final class ValueRules extends ParserBase<XiniKind> {
                 } else {
                     this.mapEntry();
                 }
-                if (!this.atEof()) {
+                if (!this.line.formEnded()) {
                     final XiniKind following = this.current();
                     if (following == XiniKind.COMMA) {
                         this.bump();
@@ -285,8 +297,7 @@ final class ValueRules extends ParserBase<XiniKind> {
                 final Marker error = this.open();
                 if (!this.line.flagged()) {
                     this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                            XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                    Arg.text("expected", expected), Arg.text("found", kind.kind().display())),
+                            ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, expected, kind.kind().display()),
                             this.line.span(this.line.index()));
                 }
                 this.bump();
@@ -306,8 +317,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         final XiniKind kind = this.current();
         if (!this.line.flagged()) {
             this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                    XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                            Arg.text("expected", "a key"), Arg.text("found", kind.kind().display())),
+                    ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a key", kind.kind().display()),
                     this.line.span(this.line.index()));
         }
         if (kind == XiniKind.L_BRACKET || kind == XiniKind.L_BRACE) {
@@ -334,8 +344,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         if (kind == XiniKind.BARE_VALUE && delimiterFollows) {
             if (!this.line.flagged() && !NameShape.isBareName(this.line.text(this.line.index()))) {
                 this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                        XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                Arg.text("expected", "a name or a quoted key"), Arg.text("found", "text")),
+                        ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a name or a quoted key", "text"),
                         this.line.span(this.line.index()));
                 final Marker error = this.open();
                 this.parser().bumpRemap(XiniKind.KEY_TEXT.kind());
@@ -346,7 +355,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         } else {
             this.bump();
         }
-        if (this.atEof()) {
+        if (this.line.formEnded()) {
             this.complete(entry, XiniKind.MAP_ENTRY);
             return;
         }
@@ -356,7 +365,7 @@ final class ValueRules extends ParserBase<XiniKind> {
             return;
         }
         this.bump();
-        if (this.atEof()) {
+        if (this.line.formEnded()) {
             this.complete(entry, XiniKind.MAP_ENTRY);
             return;
         }
@@ -364,8 +373,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         if (value == XiniKind.COMMA || value == XiniKind.R_BRACKET || value == XiniKind.R_BRACE) {
             if (!this.line.flagged()) {
                 this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                        XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                Arg.text("expected", "a value"), Arg.text("found", value.kind().display())),
+                        ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a value", value.kind().display()),
                         this.line.span(this.line.index()));
             }
         } else {

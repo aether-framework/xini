@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+
+script {
+    enum Weather { Sun, Rain hours: int } }
+
+    fn price(base: int) -> int base * 2 }
+}
+
+[shop]
+price = ${ price(4) }

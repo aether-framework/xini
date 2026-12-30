@@ -1,0 +1,9 @@
+town.ports = List<int> [7, 8]
+town.name = Hafen
+town.gates = List<string> ["north", "south"]
+town.houses = 12
+town.seats = 8
+town.berths = 5
+town.prices = Map<string, int> {"bread" = 3, "milk" = 2}
+town.closed = false
+town.wells = 10

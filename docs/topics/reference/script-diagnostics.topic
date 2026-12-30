@@ -5,13 +5,14 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-diagnostics" title="Script diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI2201 to XINI2811 that this area can report.</link-summary>
-    <p>The chapters explain 77 codes from <code>XINI2201</code> to <code>XINI2811</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary id="summary">Script diagnostics from XINI2201 to XINI2814: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
+    <p>The chapters explain 80 codes from <code>XINI2201</code> to <code>XINI2814</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI2201: script name not found" id="XINI2201">
         <secondary-label ref="error"/>
-        <p>A script name requested by a <code>use</code> item was not found in the selected module. The module is visible and has script declarations available, but none of its accepted public or private items has that exact normalized name.</p>
-        <p>Check the exported declaration spelling and the module named before <code>::</code>. A nearby exported name may be offered as help; otherwise add the missing public item or remove the import.</p>
-        <p>For example: <code>script { use app.base::Missing; }</code>.</p>
+        <p>A script uses a name that does not exist where it is written: no local variable, item, import or built-in function that is visible there has it, or the module before <code>::</code> has no such public item. Upper and lower case differ.</p>
+        <p>Check the spelling; the help offers a similar name that would work at that place. A local variable is visible only after its <code>let</code> and inside its block. A key of the configuration is read with its section, such as <code>self.slots</code> for the key <code>slots</code> of the same section. A value that is empty is written <code>None</code>. For a <code>use</code> item, check the name of the module and that the item is <code>pub</code> there.</p>
+        <p>For example: <code>script { use app.base::Missing; }</code>, or <code>total = ${ slots * 4 }</code> where <code>slots</code> is a key.</p>
     </chapter>
     <chapter title="XINI2202: unknown type in a script" id="XINI2202">
         <secondary-label ref="error"/>
@@ -21,7 +22,7 @@
     <chapter title="XINI2203: script name defined more than once" id="XINI2203">
         <secondary-label ref="error"/>
         <p>A script name is defined more than once where only one definition is allowed. Items are order-independent, but functions and constants share the value namespace while structures, enumerations, and aliases share the type namespace.</p>
-        <p>Keep one declaration or rename the later one and its references. The diagnostic identifies the later definition and labels the first accepted definition; duplicate fields, variants, parameters, methods, and import aliases follow the same rule. A type item also receives this code when it tries to shadow a built-in type name.</p>
+        <p>Keep one declaration or rename the later one and its references. The diagnostic identifies the later definition and labels the first accepted definition; duplicate fields, variants, parameters, methods, and import aliases follow the same rule. A type also receives this code under the name of a primitive type, such as <code>int</code> or <code>string</code>. In a file with <code>#xini 1.1</code> a type may be named <code>List</code>, <code>Map</code>, <code>Result</code>, <code>Section</code> or <code>Value</code>, and <code>xini.prelude::List</code> is then the built-in type; in an older file these names receive the code as well.</p>
         <p>For example: <code>script { const LIMIT: int = 1; const LIMIT: int = 2; }</code>.</p>
     </chapter>
     <chapter title="XINI2204: private script item" id="XINI2204">
@@ -45,7 +46,7 @@
     <chapter title="XINI2209: member that a type does not have" id="XINI2209">
         <secondary-label ref="error"/>
         <p>A field, variant, tuple position or method is read from a type that does not declare it. Structs have the fields and methods of their declaration, enums have their variants and methods, and a tuple has the positions <code>0</code> up to one less than its length. After an integer, a name can also be a unit: <code>30.sec</code> counts thirty <code>sec</code>, and a name that is neither a member nor a unit of a type in scope reports this error as well.</p>
-        <p>Correct the spelling, or use a member the type declares. For a unit, import the quantity type that declares it with <code>use</code>. The fields of an enum variant are read by matching on the value, and the values of a map are read with an index.</p>
+        <p><code>to_string()</code> and <code>type_name()</code> are members of every value only in a file with <code>#xini 1.1</code>; in a file with <code>#xini 1</code> they are unknown, and the diagnostic suggests raising the header. Correct the spelling, or use a member the type declares. For a unit, import the quantity type that declares it with <code>use</code>. The fields of an enum variant are read by matching on the value, and the values of a map are read with an index.</p>
         <p>For example: <code>struct Server { port: int }</code> has no field <code>cores</code>, so <code>server.cores</code> reports this error.</p>
     </chapter>
     <chapter title="XINI2210: enum variant without its enum" id="XINI2210">
@@ -57,7 +58,7 @@
     <chapter title="XINI2211: unit name not in scope" id="XINI2211">
         <secondary-label ref="error"/>
         <p>A unit literal in a script names a unit that no quantity type in scope declares. A literal such as <code>30sec</code> or <code>1minute30sec</code> gets its quantity type from the type expected at its position, or else from the unit names alone: exactly one quantity type in scope must declare every unit name of the literal. The quantity types in scope are the ones the file declares with <code>unit</code> and the ones it imports with <code>use</code>; a <code>pub</code> quantity type of another module that is not imported is not in scope, although a position typed with it still accepts its literals.</p>
-        <p>Import the quantity type with <code>use</code>, give the position a type that declares the unit, or correct the unit name. The units of a <code>duration</code> are <code>h</code>, <code>min</code>, <code>s</code>, <code>ms</code>, <code>us</code> and <code>ns</code>, and the units of a <code>size</code> are <code>B</code>, <code>KB</code>, <code>MB</code> and their relatives; they are never written as <code>sec</code>, <code>minute</code> or <code>bytes</code>. When every unit name exists but no single quantity type declares them all, the literal mixes units of two types; write two literals instead.</p>
+        <p>Import the quantity type with <code>use</code>, give the position a type that declares the unit, or correct the unit name. The units of a <code>duration</code> are <code>h</code>, <code>min</code>, <code>s</code>, <code>ms</code>, <code>us</code> and <code>ns</code>, and the units of a <code>size</code> are <code>B</code>, <code>kB</code>, <code>MB</code> and their relatives; they are never written as <code>sec</code>, <code>minute</code> or <code>bytes</code>. When every unit name exists but no single quantity type declares them all, the literal mixes units of two types; write two literals instead.</p>
         <p>The constructor form <code>M::u(e)</code> of a unit names the quantity type itself; there the error says that <code>M</code> declares no unit <code>u</code>. Correct the unit name, or write a unit that <code>M</code> declares.</p>
         <p>For example: <code>let wait = 30sec;</code> in a file that declares no unit <code>sec</code>.</p>
     </chapter>
@@ -128,7 +129,7 @@
     <chapter title="XINI2310: fields that do not match the declaration" id="XINI2310">
         <secondary-label ref="error"/>
         <p>A struct value, or the value of an enum variant with named fields, gives a field its declaration does not have, gives one field twice, or leaves out a field. Every field is required; there are no default values.</p>
-        <p>Add the missing fields, remove the unknown or repeated ones, or take the remaining fields from another value of the same struct with <code>..</code> and that value at the end. The help text of the diagnostic says which of the three problems was found. Enum variants take no base value.</p>
+        <p>Add the missing fields, remove the unknown or repeated ones, or take the remaining fields from another value of the same struct with <code>..</code> and that value at the end. The message says which of the three problems was found, and its help offers a declared field with a similar name or lists all missing fields. Enum variants take no base value.</p>
         <p>For example: with <code>struct Server { host: string, port: int }</code>, the value <code>Server { host: "a" }</code> lacks the field <code>port</code>.</p>
     </chapter>
     <chapter title="XINI2311: assignment to an immutable binding" id="XINI2311">
@@ -145,8 +146,8 @@
     </chapter>
     <chapter title="XINI2313: condition that is not a boolean" id="XINI2313">
         <secondary-label ref="error"/>
-        <p>A position that requires a <code>boolean</code> holds an expression of another type. Conditions of <code>if</code> and <code>else if</code> and both operands of <code>&amp;&amp;</code> and <code>||</code> must be booleans, and no value counts as true or false by its own nature.</p>
-        <p>Compare the value explicitly, as in <code>count != 0</code> or <code>name != ""</code>, to obtain a boolean. A bitwise operator such as <code>&amp;</code> works on integers and does not replace <code>&amp;&amp;</code>.</p>
+        <p>A position that requires a <code>bool</code> holds an expression of another type. Conditions of <code>if</code> and <code>else if</code> and both operands of <code>&amp;&amp;</code> and <code>||</code> must be <code>bool</code> values, and no value counts as true or false by its own nature.</p>
+        <p>Compare the value explicitly, as in <code>count != 0</code> or <code>name != ""</code>, to obtain a <code>bool</code>. A bitwise operator such as <code>&amp;</code> works on integers and does not replace <code>&amp;&amp;</code>.</p>
         <p>For example: <code>if count { ... }</code> with an <code>int</code> named <code>count</code>.</p>
     </chapter>
     <chapter title="XINI2314: negation of an unsigned value" id="XINI2314">
@@ -157,13 +158,13 @@
     </chapter>
     <chapter title="XINI2315: type that cannot be a map key" id="XINI2315">
         <secondary-label ref="error"/>
-        <p>A script map key cannot use the reported type. Accepted keys are <code>string</code>, <code>boolean</code>, <code>char</code>, <code>duration</code>, <code>size</code>, sized integer types, quantity types, and declared enums whose variants carry no payload.</p>
+        <p>A script map key cannot use the reported type. Accepted keys are <code>string</code>, <code>bool</code>, <code>char</code>, <code>duration</code>, <code>size</code>, sized integer types, quantity types, and declared enums whose variants carry no payload.</p>
         <p>Floating-point and decimal values are excluded because rounding and special values such as NaN make key identity unsuitable. Composite values, structs, payload enums, temporal values, paths, URIs, and dynamic values are excluded as well. Select one accepted scalar key type or encode the identity as <code>string</code>.</p>
     </chapter>
     <chapter title="XINI2316: value without a text form" id="XINI2316">
         <secondary-label ref="error"/>
         <p>An interpolation holds a value that has no text form. Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, <code>duration</code>, <code>size</code>, quantities, temporal values, <code>path</code> and <code>uri</code> can stand inside <code>\{</code> and <code>}</code>. Lists, maps, tuples, optional values, results, structs, enums and functions cannot, because more than one reasonable text exists for each of them.</p>
-        <p>Interpolate the parts you want to show, or convert the value to a string first.</p>
+        <p>Interpolate the parts you want to show, or convert the value to a string first. In a file with <code>#xini 1.1</code> every value has <code>to_string()</code> for that; a file with <code>#xini 1</code> does not, and the diagnostic suggests raising the header.</p>
         <p>For example: <code>"ports: \{ports}"</code> reports this error when <code>ports</code> is a list, and <code>"first: \{ports[0]}"</code> is accepted.</p>
     </chapter>
     <chapter title="XINI2317: constant that is not constant" id="XINI2317">
@@ -174,7 +175,7 @@
     </chapter>
     <chapter title="XINI2318: check without a verdict" id="XINI2318">
         <secondary-label ref="error"/>
-        <p>The body of a <code>check</code> yields a value that is no verdict. A check answers whether the configuration is valid: with a <code>boolean</code>, or with a <code>Result&lt;(), string&gt;</code> whose <code>Err</code> carries the reason for the user.</p>
+        <p>The body of a <code>check</code> yields a value that is no verdict. A check answers whether the configuration is valid: with a <code>bool</code>, or with a <code>Result&lt;(), string&gt;</code> whose <code>Err</code> carries the reason for the user.</p>
         <p>End the body with a comparison, or with <code>Ok(())</code> and <code>Err("the reason")</code>. A body that only runs statements needs such a last expression too.</p>
         <p>For example: <code>check ports { self.port }</code> with a number in <code>port</code>. Write <code>check ports { self.port &gt; 1024 }</code>.</p>
     </chapter>
@@ -210,9 +211,15 @@
     </chapter>
     <chapter title="XINI2324: malformed unit literal" id="XINI2324">
         <secondary-label ref="error"/>
-        <p>A unit literal in a script is not a valid value of its quantity type. A literal with several amounts must name its units from the largest to the smallest, each unit at most once, and only its last amount may have a fraction. A fraction must also come to a whole number of the base unit, because a quantity counts whole base units.</p>
+        <p>A unit literal in a script is not a valid value of its quantity type, of <code>duration</code> or of <code>size</code>. A literal with several amounts must name its units from the largest to the smallest, each unit at most once, and only its last amount may have a fraction. A fraction must also come to a whole number of the base unit, because a quantity counts whole base units, a <code>duration</code> whole nanoseconds and a <code>size</code> whole bytes. A <code>size</code> has one amount only.</p>
         <p>Reorder the parts from the largest unit to the smallest, move the fraction to the last amount, or write the value in a smaller unit so that it is whole.</p>
-        <p>For example: <code>let wait: Ticks = 30sec1minute;</code>, which is written <code>1minute30sec</code>, or <code>let life: Health = 0.5hp;</code> when <code>hp</code> is the base unit of <code>Health</code>.</p>
+        <p>For example: <code>let wait: Ticks = 30sec1minute;</code>, which is written <code>1minute30sec</code>, <code>30min1h</code>, which is written <code>1h30min</code>, or <code>let life: Health = 0.5hp;</code> when <code>hp</code> is the base unit of <code>Health</code>.</p>
+    </chapter>
+    <chapter title="XINI2325: body without its result" id="XINI2325">
+        <secondary-label ref="error"/>
+        <p>A return statement is missing: a function or a closure has a result type, and its body can reach the closing brace without giving a value. The mark is on that brace.</p>
+        <p>End the body with the value to give back, either as <code>return</code> with a value or as a last expression without a semicolon. An <code>if</code> without <code>else</code>, a loop and a value that is followed by <code>;</code> give no value.</p>
+        <p>For example: <code>fn port() -&gt; int { let port = 8080; }</code> declares an <code>int</code> and gives nothing; <code>fn port() -&gt; int { return 8080; }</code> does.</p>
     </chapter>
     <chapter title="XINI2401: match that does not cover every value" id="XINI2401">
         <secondary-label ref="error"/>
@@ -261,7 +268,14 @@
         <p>Checking whether a <code>match</code> covers every value took more work than the checker allows. This happens when many patterns with alternatives are combined in tuples or structs, because the number of combinations multiplies.</p>
         <p>Add a last arm <code>_</code>, which covers every value without a search, or split the match into several smaller ones that test one part at a time.</p>
         <p>The same limit holds for the pattern of a <code>let</code>, a <code>for</code> or a closure parameter. Take such a value apart in several steps instead.</p>
-        <p>For example: a match over a tuple of 24 <code>boolean</code> values, each tested with <code>true | false</code>, has more than sixteen million combinations.</p>
+        <p>For example: a match over a tuple of 24 <code>bool</code> values, each tested with <code>true | false</code>, has more than sixteen million combinations.</p>
+    </chapter>
+    <chapter title="XINI2409: match without an arm for later variants" id="XINI2409">
+        <secondary-label ref="warning"/>
+        <p>A <code>match</code> over an enum of the standard library that later versions extend, such as <code>Value</code>, names every variant of today but has no arm that takes the variants a later version adds. Such a <code>match</code> works now, and stops working once the library gains a variant. The message names the arm to add. The same holds for the pattern of a <code>let</code>, a <code>for</code> or a closure parameter that takes every variant apart with <code>|</code>: it fails once a variant is added, so take the value apart with a <code>match</code> that has an arm <code>_</code>.</p>
+        <p>Add a last arm <code>_</code>, or <code>Some(_)</code> when the value sits in an <code>Option</code>. An arm with a name, such as <code>other =&gt; ...</code>, counts as well; an arm with a guard, such as <code>other if ok =&gt; ...</code>, does not. A file can silence the warning for one function or other item with <code>@allow("missing-catch-all")</code>. A <code>match</code> written directly in <code>${ ... }</code> belongs to no item and cannot carry <code>@allow</code>: add the arm <code>_</code> there, or move the <code>match</code> into a function of a <code>script</code> block that carries <code>@allow("missing-catch-all")</code>. The lint is named <code>missing-catch-all</code>; a later version may make it an error.</p>
+        <p><code>Other</code> is no catch-all: a type whose values arrive in <code>Other</code> today may get a variant of its own in a later version.</p>
+        <p>For example: <code>match section.get("port") { Some(Value::Int(p)) =&gt; p, ..., Some(Value::Other(_)) =&gt; 0, None =&gt; 0 }</code> lists all eleven variants of <code>Value</code> and still needs a last arm <code>Some(_) =&gt; 0</code>.</p>
     </chapter>
     <chapter title="XINI2501: configuration path not found" id="XINI2501">
         <secondary-label ref="error"/>
@@ -325,8 +339,8 @@
     </chapter>
     <chapter title="XINI2513: module not visible from a script" id="XINI2513">
         <secondary-label ref="error"/>
-        <p>A <code>use</code> item or qualified script type names no uniquely visible module from the current file. The module may be absent, outside the include visibility graph, or claimed by more than one visible file.</p>
-        <p>Check the target file's <code>#module</code> directive and whether an include path makes that file visible. Give duplicate module claimants distinct names; script name resolution intentionally refuses to choose one claimant by traversal order.</p>
+        <p>The part before <code>::</code> names no module that the current file can see, and in a script no type either. The name may be mistyped, the file may not be included, or more than one included file may claim the module name.</p>
+        <p>Correct the name, or include the file whose <code>#module</code> line has it. Give two files with the same module name distinct names. Where the message offers a <code>use</code>, the name is a type of an included file that the script has not imported yet.</p>
         <p>For example: <code>script { use app.missing::Value; }</code>.</p>
     </chapter>
     <chapter title="XINI2601: write outside a mut fn" id="XINI2601">
@@ -465,6 +479,12 @@
         <p>A pattern is a bare name that starts with an upper-case letter and means nothing in this file. Such a name does not test anything: it matches every value and binds it to a new variable. Usually a variant of an enum was meant.</p>
         <p>Write the variant with the name of its enum. If a new variable was intended, start its name with a lower-case letter.</p>
         <p>For example: <code>match env { Dev =&gt; 1, Env::Prod =&gt; 2 }</code> always yields <code>1</code>; write <code>Env::Dev</code>.</p>
+    </chapter>
+    <chapter title="XINI2814: name that hides a check function" id="XINI2814">
+        <secondary-label ref="warning"/>
+        <p>A name of this file is also the name of a check function of the language, such as <code>assert</code>, <code>fail</code> or <code>unreachable</code>. A check function stops a script. Where the name of the file is visible, a line that reads like a check may do something else.</p>
+        <p>Rename the declaration, the import or the variable. To call the function of the language under a hidden name, write its full path.</p>
+        <p>For example: after <code>fn assert(ok: bool) -&gt; int = 0</code>, the line <code>assert(x &gt; 0)</code> checks nothing; <code>xini.prelude::assert(x &gt; 0)</code> does. Where the name is meant, write <code>@allow("shadowed-check")</code> before the item that contains it.</p>
     </chapter>
     <seealso>
         <category ref="reference">

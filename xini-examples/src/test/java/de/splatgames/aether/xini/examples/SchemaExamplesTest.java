@@ -52,6 +52,12 @@ final class SchemaExamplesTest {
     }
 
     @Test
+    @DisplayName("Scope example reports only the unknown key inside its scope.")
+    void validatesTheScopeExample() {
+        assertEquals(List.of("XINI5063"), SchemaExamples.validateScope());
+    }
+
+    @Test
     @DisplayName("Template example emits its exact deterministic document.")
     void generatesTheTemplate() {
         assertEquals("""

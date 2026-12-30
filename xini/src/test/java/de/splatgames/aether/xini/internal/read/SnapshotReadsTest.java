@@ -22,7 +22,7 @@ import de.splatgames.aether.xini.internal.session.LoadSession;
 import de.splatgames.aether.xini.internal.session.LoadSettings;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.junit.jupiter.api.Test;
 
@@ -111,18 +111,18 @@ class SnapshotReadsTest {
                 () -> assertThat(classifyScript.value()).isInstanceOf(XiniValue.Script.class),
                 () -> assertThat(readPlainSecret.kind()).isEqualTo(EntryRead.Kind.VALUE),
                 () -> assertThat(readPlainSecret.value()).isInstanceOfSatisfying(XiniValue.Secret.class,
-                        secret -> assertThat(SecretPayloads.reveal(secret)).isInstanceOfSatisfying(XiniValue.Text.class,
+                        secret -> assertThat(SecretValues.reveal(secret)).isInstanceOfSatisfying(XiniValue.Text.class,
                                 text -> assertThat(text.toJava()).isEqualTo("plain-secret"))),
                 () -> assertThat(classifyPlainSecret.kind()).isEqualTo(EntryRead.Kind.VALUE),
                 () -> assertThat(classifyPlainSecret.value()).isInstanceOfSatisfying(XiniValue.Secret.class,
-                        secret -> assertThat(SecretPayloads.reveal(secret)).isInstanceOfSatisfying(XiniValue.Text.class,
+                        secret -> assertThat(SecretValues.reveal(secret)).isInstanceOfSatisfying(XiniValue.Text.class,
                                 text -> assertThat(text.toJava()).isEqualTo("plain-secret"))),
                 () -> assertThat(readSecretScript.kind()).isEqualTo(EntryRead.Kind.COMPUTED),
                 () -> assertThat(readSecretScript.value()).isInstanceOfSatisfying(XiniValue.Secret.class,
-                        secret -> assertThat(SecretPayloads.reveal(secret)).isInstanceOf(XiniValue.Script.class)),
+                        secret -> assertThat(SecretValues.reveal(secret)).isInstanceOf(XiniValue.Script.class)),
                 () -> assertThat(classifySecretScript.kind()).isEqualTo(EntryRead.Kind.COMPUTED),
                 () -> assertThat(classifySecretScript.value()).isInstanceOfSatisfying(XiniValue.Secret.class,
-                        secret -> assertThat(SecretPayloads.reveal(secret)).isInstanceOf(XiniValue.Script.class)));
+                        secret -> assertThat(SecretValues.reveal(secret)).isInstanceOf(XiniValue.Script.class)));
     }
 
     @Test

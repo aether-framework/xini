@@ -54,14 +54,22 @@ public final class Usage {
             migrate does not read standard input; `-` is a usage error.
             An export writes below its output directory and removes the outputs earlier runs recorded in that
             directory and this run no longer writes, so give each export its own directory. A computed key fails
-            its file with XINI4100 unless --omit-computed leaves it out.
+            its file with XINI4100 unless --omit-computed or --computed omit leaves it out; --computed source
+            fails it with XINI4102, because the command line grants no script.
 
             Options follow the command. Run `xini check --help` or `xini export --help` for the options
             of check and export, among them
             --root <dir>, below which includes resolve; it defaults to the working directory. A file outside
             the root loads with the directory operand it was found in as root, or with the working directory
-            when it was named as a file.
-            Exit status: 0 clean, 1 errors, 2 usage, 3 unreadable input, 4 internal error, 130 cancelled.
+            when it was named as a file. A file named outside the working directory is refused (AN0824); name the
+            directory it lies in instead.
+            Exit status, the same for every command: 0 success, 1 the command's findings (errors for check and
+            export, a file that would change for format --check, a refusal for migrate, a known code without
+            explanation text for explain), 2 usage, no file found or an operand the command does not take, such
+            as a file outside the working directory or a named pipe, 3 a file is missing or cannot be read or
+            written, which wins over 2, 4 internal error, 5 a file has errors, does not load or is refused by the
+            formatter (format and migrate), 130 cancelled. `xini <command> --help` names the statuses of each
+            command.
             """;
 
     /**
@@ -75,7 +83,7 @@ public final class Usage {
             Prints the explanation of one diagnostic code: a XINI code such as XINI0001 or an Aether Nodes code
             such as AN0891. The identifier is matched without regard to ASCII case.
             Exit status: 0 explained, 1 a known code without explanation text, 2 an unknown code or a wrong count
-            of arguments.
+            of arguments, 4 internal error.
             """;
 
     /**
@@ -86,16 +94,22 @@ public final class Usage {
             Usage: xini format [--check] <files or directories>
 
             Formats .xini files in place. Directories expand to the .xini and .ini files below them, the same
-            files that check sees. INI-level files are kept byte for byte. A byte-order mark, the charset and
-            the line endings of a file are kept. Nothing is printed when every file is formatted.
+            files that check sees. INI-level files are kept byte for byte. A file with a syntax error, or one the
+            formatter refuses, is reported with its first error and left as it is. A byte-order mark, the charset
+            and the line endings of a file are kept. Nothing is printed when every file is formatted.
+
+            The layout is not stable before XINI 1.0: any 0.x release may change it, so pin the XINI version
+            that runs format --check in CI. The layout becomes stable with 1.0.
 
             Options:
               --check      write nothing; report every file that formatting would change
               --help, -h   print this text
               --           treat every following argument as a file
 
-            Exit status: 0 formatted, 1 a file would change or does not load, 2 usage, 3 a file cannot be
-            read or written, 4 internal error, 130 cancelled.
+            Exit status: 0 formatted, 1 a file would change, 2 usage, no file found or an operand that is outside
+            the working directory or not a regular file, 3 a file is missing or cannot be read or written, which
+            wins over 2, 4 internal error, 5 a file has a syntax error, does not load or is refused by the
+            formatter, and its first error is printed, 130 cancelled.
             """;
 
     /**
@@ -107,9 +121,10 @@ public final class Usage {
 
             Rewrites one INI file as a XINI-level file with the same sections, keys and values, read under the
             profile the file was written for. The result is written beside the input with .ini replaced by
-            .xini, as UTF-8 with the line endings of the input. Values that XINI would read differently are
-            quoted, and lines the profile ignores become comments. Nothing is written when the file
-            already is a XINI-level file, does not load at INI level or the result would differ.
+            .xini (.xini by .migrated.xini), never over the input, as UTF-8 with the line endings of the input.
+            Values that XINI would read differently are quoted, and lines the profile ignores become comments.
+            Nothing is written when the file already is a XINI-level file, does not load at INI level or the
+            result would differ.
 
             Options:
               --profile <profile>   ini-1 (the default), windows or configparser
@@ -119,8 +134,21 @@ public final class Usage {
               --help, -h            print this text
               --                    treat the following argument as the file
 
-            Exit status: 0 migrated, 1 refused, 2 usage, 3 a file cannot be read or written, 4 internal error,
-            130 cancelled.
+            Exit status: 0 migrated, 1 refused, 2 usage, also a directory or a named pipe as the file, 3 the file
+            is missing or a file cannot be read or written, 4 internal error, 5 the file does not load at INI
+            level, 130 cancelled.
+            """;
+
+    /**
+     * Exit status line that ends the driver's help of {@code xini check} and {@code xini export}.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String DRIVER_STATUS = """
+            Exit status: 0 clean, 1 errors, or a warning under --werror, 2 usage, no file found or an operand that
+            is outside the working directory or not a regular file, 3 missing or unreadable input, which wins
+            over 2, 4 internal error, 130 cancelled.
             """;
 
     /**
@@ -160,6 +188,17 @@ public final class Usage {
     @NotNull
     public static String formatText() {
         return FORMAT_TEXT;
+    }
+
+    /**
+     * Returns the exit status line that follows the driver's help of {@code xini check} and {@code xini export}.
+     *
+     * @return one paragraph ending in a line feed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String driverStatusText() {
+        return DRIVER_STATUS;
     }
 
     /**

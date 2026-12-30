@@ -6,7 +6,7 @@
 | Title | Editor plugin colours |
 | Project | Kanna |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -123,7 +123,8 @@ what the host application reads, stands out in orange. Seeing `self.pvp` in whit
 
 From 0.2.0, a type that the prelude or a library module declares (`List`, `Map`, `Result` and the types of
 `xini:types`) is coloured purple like a class, because its colour comes from its declaration. The scalar type names
-that the grammar fixes stay red.
+that the grammar fixes stay red. A file's own `List` (XIP-0001) has the colour of its own declaration, without the
+modifier `defaultLibrary`.
 
 Roles not named by a rule keep the colours of 0.1.0: section names purple as classes, directives in the annotation
 colour of the scheme, constants (`const`) and units in the light blue of static final fields, strings, numbers and
@@ -137,7 +138,7 @@ comments as Java's.
 | section name, section read, `extern` capability | `namespace` | - | none |
 | parameter | `parameter` | `declaration` at the declaration | none |
 | local | `variable` | `declaration` at the binding | **pattern shorthand**: `{ hearts }` in a pattern and `Zone { name }` in a literal are `variable` tokens, the binding resp. the local read |
-| struct field | custom `field`, fallback `property` | `declaration` at the declaration | **new**: field declarations, `name:` in literals and patterns, `.name` on a struct value, `self.name` inside `impl` |
+| struct field | custom `field`, fallback `variable` | `declaration` at the declaration | **new**: field declarations, `name:` in literals and patterns, `.name` on a struct value, `self.name` inside `impl` |
 | constant | `variable` | `readonly` | none |
 | `_` | custom `wildcard`, fallback `variable` | - | none |
 | function, method | `function`, `method` | `declaration` at the declaration | none |
@@ -152,8 +153,6 @@ comments as Java's.
 | module path before `::` | custom `module`, fallback `namespace` | - | none |
 | annotation | `decorator` | - | **the name after `@` joins the `@` token** |
 | keyword, modifier, directive, string, number, comment, operator | `keyword`, `modifier`, `macro`, `string`, `number`, `comment`, `operator` | - | none |
-
-A token never starts or ends inside a masked `secret` value, as today.
 
 ### IntelliJ entries
 
@@ -187,9 +186,9 @@ VS Code colours by theme, and an extension cannot ship colours for one theme wit
 The extension therefore:
 
 - declares the custom token types `unit`, `field`, `module` and `wildcard` in `contributes.semanticTokenTypes`, with
-  the super types `enumMember`, `property`, `namespace` and `variable`;
+  the super types `enumMember`, `variable`, `namespace` and `variable`;
 - maps them in `contributes.semanticTokenScopes` to TextMate scopes that common themes colour: `unit` to
-  `constant.other.unit.xini`, `field` to `variable.other.property.xini`, `module` to `entity.name.namespace.xini`,
+  `constant.other.unit.xini`, `field` to `variable.other.field.xini`, `module` to `entity.name.namespace.xini`,
   `wildcard` to `variable.language.wildcard.xini`;
 - documents, in its README and on the editor page of the user documentation
   (`docs.splatgames.de/user/aether/xini`), an `editor.semanticTokenColorCustomizations` block that reproduces the
@@ -229,15 +228,13 @@ whose name resolves to a declaration, which is every file once XIP-0001 is built
 
 No file, API or command-line output changes. Clients see a different token on four sites: struct fields (before: no
 token), shorthand pattern names (before: no token), annotation names (before: no token) and declared library types
-(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as properties. `INI-1` is
-untouched: an INI-level file gets section, key, string and comment tokens only, as before.
+(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as variables, never as keys.
+`INI-1` is untouched: an INI-level file gets section, key, string and comment tokens only, as before.
 
 ## Security
 
 - **Authority.** None.
-- **Secrets.** Tokens carry ranges and categories, never text. The rule that no token starts or ends inside a masked
-  value holds for the new tokens; the secret token sweep test gains a fixture with a `secret` key next to each new
-  role.
+- **Secrets.** Tokens carry ranges and categories, never text. The value of a `secret` key is coloured like any other.
 - **Limits.** The number of tokens grows by at most one per field, binding and annotation name; the provider's
   existing cancellation polling applies.
 - **Supply chain.** None. No dependency is added to either plugin; the VS Code change is manifest data.
@@ -254,7 +251,6 @@ type, modifiers).
 - `module-path`: `skyharbor.units::Ticks` is `module`, `operator`, `type`.
 - `wildcard`: `_` in a `match` arm.
 - `builtin-type`: `int` is `type` with `defaultLibrary`; `List` is `class` with `defaultLibrary` once XIP-0001 is built.
-- `secret-neighbours`: no new token inside a masked value.
 
 In `editors/intellij`, a colour contract test reads `XiniGitHubDarkMaterial.xml` and the entry fallbacks and asserts
 each row of the rules table, so a change to the scheme that breaks a rule fails the plugin build. `XiniColorsTest`
@@ -289,10 +285,11 @@ scopes.
 
 ## Open questions
 
-1. **Struct literal shorthand.** `Zone { name }` names a field and reads a local. Default: a `variable` token (blue),
-   like the pattern shorthand, because the name is what the reader must find.
-2. **Directives.** Not covered by a rule. Default: the scheme's annotation colour, as in 0.1.0.
-3. **Scalar type names after XIP-0001.** If the prelude also declares `string` or `int` as types, they could become
-   purple. Default: they stay red; only generic and library types become purple.
-4. **A second bundled scheme.** Default: none; only "GitHub Dark (Material)" is the owner's scheme.
-5. **VS Code colours for the owner's rules.** Default: documented as a customization block, not applied.
+None. The questions of the draft are settled:
+
+- **Struct literal shorthand.** `Zone { name }` names a field and reads a local. It is a `variable` token (blue), like
+  the pattern shorthand, because the name is what the reader must find.
+- **Directives.** The scheme's annotation colour, as in 0.1.0.
+- **Scalar type names after XIP-0001.** They stay red; only generic and library types become purple.
+- **A second bundled scheme.** None; only "GitHub Dark (Material)" is the owner's scheme.
+- **VS Code colours for the owner's rules.** Documented as a customization block, not applied.

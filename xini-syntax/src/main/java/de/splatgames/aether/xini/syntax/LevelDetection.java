@@ -19,9 +19,11 @@ package de.splatgames.aether.xini.syntax;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -47,6 +49,9 @@ public final class LevelDetection {
     /**
      * Identifies the rule that selected the effective language level.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -57,7 +62,8 @@ public final class LevelDetection {
          */
         FORCED,
         /**
-         * A marker candidate selected XINI level.
+         * A marker selected XINI level: a well-formed one, or a malformed one that gives a version or stands in a file
+         * named {@code .xini}.
          */
         MARKER,
         /**
@@ -72,6 +78,9 @@ public final class LevelDetection {
 
     /**
      * Classifies the marker candidate in its permitted source position.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -127,6 +136,13 @@ public final class LevelDetection {
      * Exclusive marker offset, or {@code -1}.
      */
     private final int markerEnd;
+    /**
+     * What is wrong with a malformed marker, or {@code null} for every other state.
+     *
+     * @since 0.2.0
+     */
+    @Nullable
+    private final MarkerScan.Fault markerFault;
 
     /**
      * Stores one already-resolved detection.
@@ -138,6 +154,7 @@ public final class LevelDetection {
      * @param markerMinor marker minor or {@code -1}
      * @param markerStart marker start or {@code -1}
      * @param markerEnd marker end or {@code -1}
+     * @param markerFault what is wrong with a malformed marker, or {@code null} for every other state
      * @throws NullPointerException if {@code level}, {@code reason} or {@code marker} is {@code null}
      */
     LevelDetection(@NotNull final XiniLevel level,
@@ -146,7 +163,8 @@ public final class LevelDetection {
                    final int markerMajor,
                    final int markerMinor,
                    final int markerStart,
-                   final int markerEnd) {
+                   final int markerEnd,
+                   @Nullable final MarkerScan.Fault markerFault) {
         this.level = Objects.requireNonNull(level, "level");
         this.reason = Objects.requireNonNull(reason, "reason");
         this.marker = Objects.requireNonNull(marker, "marker");
@@ -154,6 +172,7 @@ public final class LevelDetection {
         this.markerMinor = markerMinor;
         this.markerStart = markerStart;
         this.markerEnd = markerEnd;
+        this.markerFault = markerFault;
     }
 
     /**
@@ -233,7 +252,8 @@ public final class LevelDetection {
      * Builds the level-resolution diagnostic associated with the marker state.
      *
      * <p>The source id must identify the text that was scanned. A supported marker normally produces no diagnostic.
-     * Unsupported and malformed markers are errors at XINI level; any marker candidate is an informational ignored
+     * Unsupported and malformed markers are errors at XINI level. A malformed marker that did not select XINI level
+     * is an ordinary comment and gets the warning {@code XINI0004}. Any marker candidate is an informational ignored
      * marker under a forced INI level.
      *
      * @param unit source unit that owns the scanned text
@@ -253,12 +273,20 @@ public final class LevelDetection {
                     ? Integer.toString(this.markerMajor) : this.markerMajor + "." + this.markerMinor;
             return List.of(Diagnostic.builder(XiniSyntaxCodes.UNSUPPORTED_VERSION,
                             XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
-                                    Arg.code("version", version), Arg.code("max", "1")))
+                                    Arg.code("version", version),
+                                    Arg.code("max", XiniLanguage.versionMajor() + "." + XiniLanguage.versionMinor())))
                     .label(Label.primary(span)).build());
         }
         if (this.level == XiniLevel.XINI && this.marker == MarkerState.MALFORMED) {
             return List.of(Diagnostic.builder(XiniSyntaxCodes.MALFORMED_MARKER,
-                            XiniSyntaxCodes.MALFORMED_MARKER.message())
+                            XiniSyntaxCodes.MALFORMED_MARKER.message(Arg.text("problem", problem(
+                                    Objects.requireNonNull(this.markerFault, "markerFault")))))
+                    .label(Label.primary(span)).build());
+        }
+        if (this.marker == MarkerState.MALFORMED && this.reason != Reason.FORCED) {
+            return List.of(Diagnostic.builder(XiniSyntaxCodes.MARKER_IS_COMMENT,
+                            Message.text("this `#xini` line is read as a comment: " + problem(
+                                    Objects.requireNonNull(this.markerFault, "markerFault"))))
                     .label(Label.primary(span)).build());
         }
         if (this.level == XiniLevel.INI && this.reason == Reason.FORCED) {
@@ -270,10 +298,26 @@ public final class LevelDetection {
     }
 
     /**
+     * Says what is wrong with a malformed marker.
+     *
+     * @param fault what is wrong
+     * @return the text of the message
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String problem(@NotNull final MarkerScan.Fault fault) {
+        return switch (fault) {
+            case NO_VERSION -> "`#xini` needs a version, such as `#xini 1` or `#xini 1.1`";
+            case NOT_A_VERSION -> "this is not a version of XINI; write `#xini 1` or `#xini 1.1`";
+            case TEXT_BEHIND_VERSION -> "nothing may follow the version here, not even a comment";
+        };
+    }
+
+    /**
      * Compares all resolved values and offsets.
      *
      * @param other value to compare
-     * @return {@code true} when all seven properties are equal
+     * @return {@code true} when all properties are equal
      */
     @Override
     @Contract(value = "null -> false", pure = true)
@@ -281,7 +325,8 @@ public final class LevelDetection {
         return this == other || (other instanceof final LevelDetection that
                 && this.level == that.level && this.reason == that.reason && this.marker == that.marker
                 && this.markerMajor == that.markerMajor && this.markerMinor == that.markerMinor
-                && this.markerStart == that.markerStart && this.markerEnd == that.markerEnd);
+                && this.markerStart == that.markerStart && this.markerEnd == that.markerEnd
+                && this.markerFault == that.markerFault);
     }
 
     /**

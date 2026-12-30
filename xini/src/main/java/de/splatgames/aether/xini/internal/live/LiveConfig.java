@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.edit.XiniTransaction;
 import de.splatgames.aether.xini.event.XiniChange;
 import de.splatgames.aether.xini.event.XiniChangeListener;
 import de.splatgames.aether.xini.event.XiniSubscription;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniCheckFailedException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
@@ -38,6 +39,7 @@ import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.access.EditResults;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
 import de.splatgames.aether.xini.internal.access.ReloadResults;
 import de.splatgames.aether.xini.internal.bind.Encoded;
 import de.splatgames.aether.xini.internal.bind.KeyWrites;
@@ -74,10 +76,11 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.KeyWrite;
+import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.runtime.ScriptOutcome;
 import de.splatgames.aether.xini.runtime.eval.CallFailures;
 import de.splatgames.aether.xini.schema.UnknownKeys;
@@ -198,6 +201,13 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * set comes from the call's own thread, from a function of the host the script called, and is refused.
      */
     private volatile boolean calling;
+
+    /**
+     * {@link System#nanoTime()} of the start of the running writing function, meaningful while {@link #calling}.
+     *
+     * @since 0.2.0
+     */
+    private volatile long callingSince;
 
     /**
      * Whether the checks of a change of this configuration run, guarded by {@link #writer}.
@@ -464,7 +474,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
         try {
             converted = this.convert(absolute, value);
         } catch (final XiniException failure) {
-            return XiniEditResult.failure(failure);
+            return EditResults.editFailed(failure);
         }
         return this.tryWrite(absolute, converted, null);
     }
@@ -614,7 +624,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                     return EditResults.edited(List.of(), this.current.state().plan());
                 } catch (final XiniException failure) {
                     if (this.open.wasThrown(failure)) {
-                        return XiniEditResult.failure(failure);
+                        return EditResults.editFailed(failure);
                     }
                     throw failure;
                 }
@@ -631,12 +641,12 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                 try {
                     changed = this.commit(transaction.layer(), transaction.touched(), XiniChange.Cause.EDIT);
                 } catch (final XiniCheckFailedException refused) {
-                    return XiniEditResult.failure(refused);
+                    return EditResults.editFailed(refused);
                 }
                 return EditResults.edited(changed, transaction.diagnostics(), base.plan());
             } catch (final XiniException failure) {
                 if (transaction.wasThrown(failure)) {
-                    return XiniEditResult.failure(failure);
+                    return EditResults.editFailed(failure);
                 }
                 throw failure;
             } finally {
@@ -767,6 +777,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @return outcome of every file
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an open transaction
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @NotNull
     @Blocking
@@ -774,15 +785,21 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     @Override
     public XiniSaveResult trySave(@NotNull final XiniSaveOptions options) {
         Objects.requireNonNull(options, "options");
-        PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final XiniSaveResult result = this.saveOnce(state, options);
-            if (result != null) {
-                return result;
+        try {
+            PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final XiniSaveResult result = this.saveOnce(state, options);
+                if (result != null) {
+                    return result;
+                }
+                state = this.stateOutsideEdit(SAVE_IN_EDIT);
             }
-            state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            return Exceptions.save(keepsChanging(state), List.of()).result();
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
-        return Exceptions.save(keepsChanging(state), List.of()).result();
     }
 
     /**
@@ -967,12 +984,19 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @throws IllegalArgumentException if the destination cannot be used
      * @throws IllegalStateException inside an open transaction
      * @throws XiniSaveException if the destination could not be written
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public void saveTo(@NotNull final Path file) {
         Objects.requireNonNull(file, "file");
-        this.saves.saveTo(this.stateOutsideEdit(SAVE_IN_EDIT), file);
+        try {
+            this.saves.saveTo(this.stateOutsideEdit(SAVE_IN_EDIT), file);
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
+        }
     }
 
     /**
@@ -1020,6 +1044,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @return what changed and which changes were not kept, or the diagnostics of the files
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an open transaction
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @NotNull
     @Blocking
@@ -1027,19 +1052,25 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     @Override
     public XiniReloadResult tryReload(@NotNull final ReloadOptions options) {
         Objects.requireNonNull(options, "options");
-        PublishedState state = this.stateOutsideEdit(RELOAD_IN_EDIT);
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final LoadOutcome loaded = this.saves.load();
-            if (!loaded.isLoaded()) {
-                return XiniReloadResult.failure(Exceptions.load(previousKept(loaded.failure())));
+        try {
+            PublishedState state = this.stateOutsideEdit(RELOAD_IN_EDIT);
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final LoadOutcome loaded = this.saves.load();
+                if (!loaded.isLoaded()) {
+                    return ReloadResults.failed(Exceptions.load(previousKept(loaded.failure())));
+                }
+                final XiniReloadResult result = this.replaceFiles(state, loaded.state(), options);
+                if (result != null) {
+                    return result;
+                }
+                state = this.stateOutsideEdit(RELOAD_IN_EDIT);
             }
-            final XiniReloadResult result = this.replaceFiles(state, loaded.state(), options);
-            if (result != null) {
-                return result;
-            }
-            state = this.stateOutsideEdit(RELOAD_IN_EDIT);
+            return ReloadResults.failed(Exceptions.load(previousKept(keepsChanging(state))));
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
-        return XiniReloadResult.failure(Exceptions.load(previousKept(keepsChanging(state))));
     }
 
     /**
@@ -1049,23 +1080,30 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * current. So a difference counts only if it is still there while no save writes.
      *
      * @return whether at least one file is no longer the one that was loaded or last saved
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public boolean isStale() {
-        if (!this.saves.isStale(this.state())) {
-            return false;
-        }
         try {
-            this.writing.lockInterruptibly();
-        } catch (final InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw CancelledException.shared();
-        }
-        try {
-            return this.saves.isStale(this.state());
-        } finally {
-            this.writing.unlock();
+            if (!this.saves.isStale(this.state())) {
+                return false;
+            }
+            try {
+                this.writing.lockInterruptibly();
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw CancelledException.shared();
+            }
+            try {
+                return this.saves.isStale(this.state());
+            } finally {
+                this.writing.unlock();
+            }
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
@@ -1141,22 +1179,29 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @throws IllegalArgumentException if the document belongs to no file of this configuration
      * @throws IllegalStateException if called inside an edit
      * @throws XiniSaveException if the document is refused or cannot be written
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public void saveDocument(@NotNull final XiniDocument document) {
         Objects.requireNonNull(document, "document");
-        PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
-        final ChangeLog known = state.live().pending();
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final XiniSaveResult result = this.saveDocumentOnce(state, document, known);
-            if (result != null) {
-                result.orThrow();
-                return;
+        try {
+            PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            final ChangeLog known = state.live().pending();
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final XiniSaveResult result = this.saveDocumentOnce(state, document, known);
+                if (result != null) {
+                    result.orThrow();
+                    return;
+                }
+                state = this.stateOutsideEdit(SAVE_IN_EDIT);
             }
-            state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            throw Exceptions.save(keepsChanging(state), List.of());
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
-        throw Exceptions.save(keepsChanging(state), List.of());
     }
 
     /**
@@ -1237,7 +1282,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             }
             this.saves.bind(loaded);
             final LiveReplay.Result replayed = LiveReplay.replay(this, before, loaded, options, Set.of());
-            final List<XiniPath> discarded = options.keepsPending() ? List.of() : before.live().pending().paths();
+            final List<XiniPath> discarded = ReloadResults.keepsPending(options)
+                    ? List.of() : before.live().pending().paths();
             final List<Diagnostic> diagnostics = new ArrayList<>();
             loaded.diagnostics().forEach(diagnostics::add);
             if (!discarded.isEmpty()) {
@@ -1252,8 +1298,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             if (published) {
                 this.publish(after, XiniChange.Cause.RELOAD);
             }
-            return ReloadResults.reloaded(new XiniReloadResult.Outcome(published, changed, discarded,
-                    replayed.dropped()), diagnostics, loaded.plan());
+            return ReloadResults.reloaded(published, changed, discarded, replayed.dropped(), diagnostics,
+                    loaded.plan());
         } finally {
             this.release();
         }
@@ -1359,7 +1405,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                     final List<Diagnostic> diagnostics = this.open.setConverted(path, value, into, verify);
                     return EditResults.edited(List.of(), diagnostics, this.current.state().plan());
                 } catch (final XiniException failure) {
-                    return XiniEditResult.failure(failure);
+                    return EditResults.editFailed(failure);
                 }
             }
             final PublishedState state = this.current.state();
@@ -1371,7 +1417,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                 final List<XiniPath> changed = this.commit(mutation.next(), List.of(path), XiniChange.Cause.SET);
                 return EditResults.edited(changed, mutation.diagnostics(), state.plan());
             } catch (final XiniException failure) {
-                return XiniEditResult.failure(failure);
+                return EditResults.editFailed(failure);
             }
         } finally {
             this.release();
@@ -1742,8 +1788,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     public ScriptCalls.Written callWriting(@NotNull final XiniPath function, @NotNull final Duration deadline,
                                     @NotNull final Function<PublishedState, ScriptOutcome> run) {
         if (this.writer.isHeldByCurrentThread()) {
-            throw new IllegalStateException(
-                    "a mut fn cannot be called inside edit() or another change of this configuration");
+            throw new IllegalStateException("a mut fn cannot be called through a handle of the configuration inside"
+                    + " edit() or another change of it; inside edit, call tx.function(path)");
         }
         final Duration bound = this.current.state().scripts().requestBoundOrNull();
         try {
@@ -1755,6 +1801,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             Thread.currentThread().interrupt();
             return ScriptCalls.Written.refused(CallFailures.lockCancelled(function));
         }
+        this.callingSince = System.nanoTime();
         this.calling = true;
         try {
             final PublishedState state = this.current.state();
@@ -1796,14 +1843,61 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     }
 
     /**
+     * Runs a writing function inside an open edit, writing into its transaction.
+     *
+     * <p>The edit holds the writer lock already, so the call takes no lock and cannot wait for its own edit. The
+     * function runs against the transaction's candidate state, and the writes of a call that returned are applied to
+     * the transaction in the order the function made them. Nothing is checked and nothing is published here: the
+     * edit runs the checks once and publishes everything when it commits. A call that failed, a write the files
+     * refuse and a write over a bound leave the transaction as it was before the call. A change of the configuration
+     * or of the transaction that a function of the host makes on the calling thread while the function runs is refused.
+     *
+     * @param transaction the open transaction the call joins
+     * @param run runs the function against the state it is given
+     * @return the outcome, the refusal that replaced it, and the paths the call wrote into the transaction
+     * @throws IllegalStateException if the transaction is closed, rolled back or used from another thread
+     * @since 0.2.0
+     */
+    @NotNull
+    public ScriptCalls.Written callJoined(@NotNull final LiveTransaction transaction,
+                                          @NotNull final Function<PublishedState, ScriptOutcome> run) {
+        final PublishedState state = transaction.writableState();
+        final boolean outer = this.calling;
+        if (!outer) {
+            this.callingSince = System.nanoTime();
+        }
+        this.calling = true;
+        try {
+            final ScriptOutcome outcome = run.apply(state);
+            final boolean returned = outcome instanceof ScriptOutcome.Value || outcome instanceof ScriptOutcome.Nothing;
+            if (!returned || outcome.writes().isEmpty()) {
+                return new ScriptCalls.Written(outcome, null, List.of());
+            }
+            final ScriptFailure refusal = transaction.applyJoined(outcome.writes(),
+                    path -> this.isSecret(state, path));
+            if (refusal != null) {
+                return ScriptCalls.Written.refused(refusal);
+            }
+            final Set<XiniPath> written = new LinkedHashSet<>();
+            for (final KeyWrite write : outcome.writes()) {
+                written.add(write.path());
+            }
+            return new ScriptCalls.Written(outcome, null, List.copyOf(written));
+        } finally {
+            this.calling = outer;
+        }
+    }
+
+    /**
      * Takes the writer lock for a change, refusing a change from inside a running writing function or check.
      *
      * <p>The call publishes its writes as one change once it returned, and the checks judge the state a change would
      * publish, so nothing may commit while either runs. A thread that waits for the lock while a writing function
      * holds it for longer than a quarter of the script deadline, or than a request of an executor that bounds its
      * requests itself, gives up, so a function of the host that hands a
-     * change to another thread and waits for it ends by a failure and does not block for good. Every other holder is
-     * waited for.
+     * change to another thread and waits for it ends by a failure and does not block for good. The time counted is that
+     * of the one running call, so an edit that holds the lock for long and makes short calls fails no waiter. Every
+     * other holder is waited for.
      *
      * @throws IllegalStateException if the calling thread runs a writing function or the checks of this
      *                               configuration, or waited too long for a writing function
@@ -1825,7 +1919,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                         interrupted = true;
                         continue;
                     }
-                    if (this.calling) {
+                    // the time of the call, not of this wait: an edit may hold the lock long between short calls
+                    if (this.calling && System.nanoTime() - this.callingSince >= bound) {
                         throw new IllegalStateException("a writing function of this configuration did not end within "
                                 + (request == null ? "a quarter of its deadline" : request)
                                 + "; change the configuration after the call returned");
@@ -1975,7 +2070,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             final String expectedName = expected == null ? "value" : expected.name();
             final String foundName = foundValue.type().name();
             if (expected != null && numeric(expected.kind()) && numeric(foundValue.type().kind())
-                    && SecretPayloads.convert(foundValue, expected) instanceof XiniConversion.OutOfRange) {
+                    && SecretValues.convert(foundValue, expected) instanceof XiniConversion.OutOfRange) {
                 final Failure failure = WriteFailures.numericTypeFailure(state, entry, path, expectedName, foundName);
                 return Exceptions.type(failure, path, expectedName, foundName);
             }
@@ -2148,7 +2243,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      */
     @NotNull
     private static XiniValue reveal(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**
@@ -2161,8 +2256,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     static boolean sameRevealed(@NotNull final XiniValue left, @NotNull final XiniValue right) {
         final XiniValue expected = reveal(left);
         final XiniValue candidate = reveal(right);
-        final XiniConversion.Outcome expectedValue = SecretPayloads.convert(expected, expected.type());
-        final XiniConversion.Outcome candidateValue = SecretPayloads.convert(candidate, expected.type());
+        final XiniConversion.Outcome expectedValue = SecretValues.convert(expected, expected.type());
+        final XiniConversion.Outcome candidateValue = SecretValues.convert(candidate, expected.type());
         return expectedValue instanceof final XiniConversion.Converted expectedCarrier
                 && candidateValue instanceof final XiniConversion.Converted candidateCarrier
                 && expectedCarrier.value().equals(candidateCarrier.value());

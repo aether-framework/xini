@@ -1,0 +1,6 @@
+#xini 1
+#include 'm.xini'
+#scripts allow
+script { use m::List; use m::Short as int; fn f(x: List<int>) -> int = x.len(); }
+[t]
+a = ${ f([1, 2]) }

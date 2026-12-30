@@ -62,6 +62,27 @@ public interface VariantTypes {
     Layout layout(@NotNull final XiniType declared, @NotNull final String variant);
 
     /**
+     * Returns the resolver for the type of one field.
+     *
+     * <p>A key type names a declared type without the file that declares it, and two files may use one name for
+     * different types. A resolver that answers for one declaration returns here the one for the declaration its field
+     * names. A resolver that looks types up by name alone answers for its fields as well and need not override this.
+     *
+     * <p>An override returns the same object for the same field every time: a value that occurs several times in one
+     * conversion is converted once for each resolver.
+     *
+     * @param declared non-optional declared type, for which {@link #layout} knows {@code variant}
+     * @param variant struct type name or enum variant name
+     * @param index number of the field, beginning with zero
+     * @return resolver for the declared type the field contains, by default this resolver
+     * @since 0.2.0
+     */
+    @NotNull
+    default VariantTypes field(@NotNull final XiniType declared, @NotNull final String variant, final int index) {
+        return this;
+    }
+
+    /**
      * Describes the ordered field types and stable tag of a declared layout.
      *
      * @param isStruct whether the layout is the declared struct itself

@@ -1,0 +1,10 @@
+===
+constant-of-the-file-does-not-turn-a-binding
+:ok
+===
+#xini 1.1
+#scripts allow
+[t]
+a = ${ match 4 { PI => PI } }
+---
+t.a = int 4

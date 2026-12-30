@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-sections" title="Group the settings in sections">
-    <link-summary>Nest the TLS and limit settings under the server section and read them through section views.</link-summary>
+    <link-summary id="summary">Nest the TLS and limit settings under the server section and read them through section views.</link-summary>
+    <web-summary rel="summary"/>
     <p>Group the Transport Layer Security (TLS) and limit settings of <code>harbor</code> under its server
         section, and read them through section views. Part 3 of seven adds two sections to
         <path>config/server.xini</path> and two methods to the class. The following output is the line the program

@@ -5,8 +5,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="java-api-diagnostics" title="Java API diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI4010 to XINI5063 that this area can report.</link-summary>
-    <p>The chapters explain 30 codes from <code>XINI4010</code> to <code>XINI5063</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary id="summary">Java API diagnostics from XINI4010 to XINI5063: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
+    <p>The chapters explain 32 codes from <code>XINI4010</code> to <code>XINI5063</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI4010: change refused by checks" id="XINI4010">
         <secondary-label ref="error"/>
         <p>A change was made to a configuration whose scripts run, and after it at least one <code>check</code> of the file was false or failed. The change is rolled back: no value changes, no listener hears of it, and the configuration stays as it was before the call.</p>
@@ -93,13 +94,14 @@ port = 8080
     </chapter>
     <chapter title="XINI5005: key that is not a function" id="XINI5005">
         <secondary-label ref="error"/>
-        <p><code>function(path)</code> makes a handle that calls a function key, so the key must be defined with <code>fn</code> or <code>mut fn</code>. A plain value, a computed value, a check and a section are no functions. A handle of a live configuration also reports this code when a later state defines the function with another signature than the one the handle was made for.</p>
+        <p><code>function(path)</code> makes a handle that calls a function key, so the key must be defined with <code>fn</code> or <code>mut fn</code>. A plain value, a computed value, a check and a section are no functions. A handle of a live configuration also reports this code when a later state defines a value instead of the function at its path; a function that only changed its signature is <code>XINI5013</code>.</p>
         <p>For example, <code>config.function("pool.size")</code> is invalid when the file contains <code>size: int = 4</code>. Read the key with a getter, or define <code>fn size() -&gt; int = 4</code> and call that.</p>
     </chapter>
     <chapter title="XINI5006: arguments that do not fit the function" id="XINI5006">
         <secondary-label ref="error"/>
         <p>A call of a function key must pass exactly as many arguments as the function has parameters, and every argument must be exactly representable in the type of its parameter. <code>null</code> is accepted only for a parameter of an optional type, where it stands for <code>None</code>. The call is refused before anything runs, so nothing is read or written.</p>
         <p>For example, <code>config.function("math.twice").call("five")</code> is invalid for <code>fn twice(x: long) -&gt; long = x * 2</code>. Pass a number: <code>call(5L)</code>.</p>
+        <p>The code also reports a function that Java cannot open, because a parameter or the result has a type that no configuration key can have, such as <code>fn(int)</code> or <code>(int, int)</code>. Scripts can still call such a function. To call it from Java, give it a type that a key can have, such as a struct or a list.</p>
     </chapter>
     <chapter title="XINI5007: text that names no constant of the enum" id="XINI5007">
         <secondary-label ref="error"/>
@@ -124,6 +126,16 @@ port = 8080
         <secondary-label ref="bug"/>
         <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
     </chapter>
+    <chapter title="XINI5013: function whose signature changed since the handle" id="XINI5013">
+        <secondary-label ref="error"/>
+        <p>A function handle fixes the parameter types and the result type of its function when it is made. After a reload or a change that gives the function other parameter or result types, or makes it writing, read-only, secret or not secret, the handle refuses every call. The call is refused before anything runs. A changed body or a renamed parameter keeps the handle working.</p>
+        <p>For example, a handle made for <code>fn delay(attempt: long) -&gt; long</code> refuses <code>call(3L)</code> once the file declares <code>fn delay(attempt: long, base: long) -&gt; long</code>. Ask <code>isCurrent()</code> before a call, and get a current handle with <code>renew()</code> or <code>function(path)</code>, then pass the arguments of the new signature.</p>
+    </chapter>
+    <chapter title="XINI5014: operation that was cancelled" id="XINI5014">
+        <secondary-label ref="error"/>
+        <p>A load, a reload or a save ended before it was complete, because the token the host passed in its options reported cancellation. A save and a staleness check also end this way when their thread is interrupted while it waits for a file or writes one; an interrupt alone does not cancel a load or a reload. The call throws <code>XiniCancelledException</code>, in its throwing and in its <code>try</code> form, since a cancelled operation has no outcome to report.</p>
+        <p>Nothing half-done is published: a cancelled load returns no configuration, a cancelled reload keeps the previous state, and a save that was cancelled before its first file leaves the files and the pending changes untouched. When the thread was interrupted, its interrupt status stays set. Run the operation again once the reason for the cancellation has passed.</p>
+    </chapter>
     <chapter title="XINI5050: type that cannot be bound" id="XINI5050">
         <secondary-label ref="error"/>
         <p>The requested Java type cannot be bound as a reachable record. Binding accepts records only, and the canonical constructor must be accessible to the lookup supplied by the caller.</p>
@@ -147,9 +159,9 @@ maxPlayers = 20
 max_players = 30]]></code-block>
     </chapter>
     <chapter title="XINI5053: key that no record component binds" id="XINI5053">
-        <secondary-label ref="warning"/>
-        <p>A direct configuration key or child section is not bound by any component of the target record. This is a warning by default because extra configuration may be intentional.</p>
-        <p>Remove the unused key, add a corresponding component, or explicitly ignore unknown keys. Strict binding raises the same condition as an error when complete shape matching is required.</p>
+        <secondary-label ref="error"/>
+        <p>A direct configuration key or child section is not bound by any component of the target record. This is an error by default, because a key that nothing reads is most often a misspelt one, and binding without it would silently use a default or fail elsewhere.</p>
+        <p>Correct the spelling, remove the unused key, or add a corresponding component. Where extra keys are intended, bind with <code>ignoreUnknownKeys()</code>, or with <code>warnUnknownKeys()</code> to keep them as warnings in the result of <code>tryBind</code>.</p>
         <code-block lang="ini"><![CDATA[#xini 1
 [server]
 port = 8080

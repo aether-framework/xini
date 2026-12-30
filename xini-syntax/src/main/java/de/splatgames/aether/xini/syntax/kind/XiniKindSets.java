@@ -17,10 +17,10 @@
 package de.splatgames.aether.xini.syntax.kind;
 
 import de.splatgames.aether.nodes.kind.KindSet;
+import de.splatgames.aether.xini.syntax.internal.ReservedSpellings;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -35,21 +35,21 @@ import java.util.Set;
 public final class XiniKindSets {
 
     /**
-     * Contains whitespace, newlines, retained file marks and all five comment kinds.
+     * Contains whitespace, newlines, retained file marks and all seven comment kinds.
      */
     @NotNull
     public static final KindSet TRIVIA = XiniKind.KINDS.setOf(
             XiniKind.WHITESPACE, XiniKind.NEWLINE, XiniKind.BYTE_ORDER_MARK, XiniKind.EOF_CHARACTER,
             XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-            XiniKind.DOC_COMMENT);
+            XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE);
 
     /**
-     * Contains hash, semicolon, line, block and documentation comments.
+     * Contains hash, semicolon, line and block comments and the three forms of documentation comments.
      */
     @NotNull
     public static final KindSet COMMENTS = XiniKind.KINDS.setOf(
             XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-            XiniKind.DOC_COMMENT);
+            XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE);
 
     /**
      * Contains all nine contextual modifier kinds.
@@ -141,8 +141,8 @@ public final class XiniKindSets {
     @NotNull
     public static final KindSet DIRECTIVES = XiniKind.KINDS.setOf(
             XiniKind.XINI_DIRECTIVE, XiniKind.MODULE_DIRECTIVE, XiniKind.INCLUDE_DIRECTIVE,
-            XiniKind.SCRIPTS_DIRECTIVE, XiniKind.DEFINE_DIRECTIVE, XiniKind.UNDEF_DIRECTIVE,
-            XiniKind.ERROR_DIRECTIVE, XiniKind.WARNING_DIRECTIVE, XiniKind.REGION_DIRECTIVE,
+            XiniKind.SCRIPTS_DIRECTIVE, XiniKind.FEATURE_DIRECTIVE, XiniKind.DEFINE_DIRECTIVE,
+            XiniKind.UNDEF_DIRECTIVE, XiniKind.ERROR_DIRECTIVE, XiniKind.WARNING_DIRECTIVE, XiniKind.REGION_DIRECTIVE,
             XiniKind.ENDREGION_DIRECTIVE, XiniKind.RESERVED_DIRECTIVE);
 
     /**
@@ -248,10 +248,8 @@ public final class XiniKindSets {
                 result.add(text);
             }
         }
-        result.addAll(List.of("trait", "where", "dyn", "mod", "static", "async", "await", "yield", "macro", "try",
-                "catch", "throw", "hook", "on", "action", "priv", "crate"));
-        result.addAll(List.of("null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-                "unsafe", "byte", "short"));
+        result.addAll(ReservedSpellings.LATER);
+        result.addAll(ReservedSpellings.GUIDING);
         return Set.copyOf(result);
     }
 }

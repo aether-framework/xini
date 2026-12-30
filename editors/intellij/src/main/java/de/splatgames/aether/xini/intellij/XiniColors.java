@@ -78,6 +78,15 @@ final class XiniColors {
             createTextAttributesKey("JAVA_LINE_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT);
 
     /**
+     * Java documentation-comment entry, with the Java plugin's fallback.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final TextAttributesKey JAVA_DOC_COMMENT =
+            createTextAttributesKey("JAVA_DOC_COMMENT", DefaultLanguageHighlighterColors.DOC_COMMENT);
+
+    /**
      * Java operator entry, with the Java plugin's fallback.
      */
     @NotNull
@@ -133,6 +142,15 @@ final class XiniColors {
     @NotNull
     private static final TextAttributesKey JAVA_PARAMETER =
             createTextAttributesKey("PARAMETER_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER);
+
+    /**
+     * Java type-parameter entry, with the Java plugin's fallback.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final TextAttributesKey JAVA_TYPE_PARAMETER =
+            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER);
 
     /**
      * Java local-variable entry, with the Java plugin's fallback.
@@ -220,10 +238,28 @@ final class XiniColors {
     static final TextAttributesKey UNIT = createTextAttributesKey("XINI_UNIT", JAVA_STATIC_FINAL_FIELD);
 
     /**
-     * Comments of every form; inherits the Java line comment.
+     * Comments that are no documentation; inherits the Java line comment.
      */
     @NotNull
     static final TextAttributesKey COMMENT = createTextAttributesKey("XINI_COMMENT", JAVA_LINE_COMMENT);
+
+    /**
+     * Documentation comments, {@code ///} and {@code //!}; inherits the Java documentation comment.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final TextAttributesKey DOC_COMMENT = createTextAttributesKey("XINI_DOC_COMMENT", JAVA_DOC_COMMENT);
+
+    /**
+     * Names that a documentation comment refers to, as {@code [port]} or the name behind {@code @see}; inherits the
+     * value of a tag in a documentation comment, as Java colours the target of {@code {@link}}.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final TextAttributesKey DOC_REFERENCE = createTextAttributesKey("XINI_DOC_REFERENCE",
+            DefaultLanguageHighlighterColors.DOC_COMMENT_TAG_VALUE);
 
     /**
      * Operators and the separators {@code :} and {@code =}; inherits the Java operator.
@@ -303,6 +339,16 @@ final class XiniColors {
     static final TextAttributesKey PARAMETER = createTextAttributesKey("XINI_PARAMETER", JAVA_PARAMETER);
 
     /**
+     * Type parameters such as {@code T} of library functions and types, declared or used; inherits the Java type
+     * parameter.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final TextAttributesKey TYPE_PARAMETER =
+            createTextAttributesKey("XINI_TYPE_PARAMETER", JAVA_TYPE_PARAMETER);
+
+    /**
      * Local variables of scripts, declared or read; inherits the Java local variable.
      */
     @NotNull
@@ -317,13 +363,22 @@ final class XiniColors {
     static final TextAttributesKey WILDCARD = createTextAttributesKey("XINI_WILDCARD", PARAMETER);
 
     /**
+     * Fields of structs and enum variants, declared, read or assigned; inherits the Java instance field, the same
+     * parent as {@link #KEY}, so that a scheme can colour keys without colouring fields.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final TextAttributesKey FIELD = createTextAttributesKey("XINI_FIELD", JAVA_INSTANCE_FIELD);
+
+    /**
      * Every XINI entry, in the order the colour settings page lists them.
      */
     @NotNull
     static final @Unmodifiable List<TextAttributesKey> ALL = List.of(
-            SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, OPERATOR,
-            FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER, LOCAL_VARIABLE, WILDCARD, MODULE,
-            BUILTIN_TYPE, TYPE, STRUCT, ENUM, ENUM_MEMBER);
+            SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, DOC_COMMENT,
+            DOC_REFERENCE, OPERATOR, FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER,
+            LOCAL_VARIABLE, WILDCARD, FIELD, MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
 
     /**
      * Standard token modifier of a declaration site.
@@ -344,6 +399,14 @@ final class XiniColors {
     private static final String DEFAULT_LIBRARY = "defaultLibrary";
 
     /**
+     * Standard token modifier of a comment that documents something.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String DOCUMENTATION = "documentation";
+
+    /**
      * Prevents construction of the constant holder.
      */
     private XiniColors() {
@@ -353,12 +416,13 @@ final class XiniColors {
      * Returns the XINI entry of a semantic token.
      *
      * <p>The XINI server sends {@code namespace} for sections and extern capabilities, {@code property} for keys,
-     * {@code macro} for directives, {@code function} with {@code declaration} where a function or check is declared
+     * {@code macro} for directives, {@code comment} with {@code documentation} for documentation comments and
+     * without it for others, {@code function} with {@code declaration} where a function or check is declared
      * and without it where a function is called, {@code method} for methods in the same way, {@code variable} with
      * {@code readonly} for constants and without it for local variables, {@code parameter} for parameters,
      * {@code enumMember} for enum variants, {@code type} with {@code defaultLibrary} for built-in type names, and its
-     * own types {@code unit} for units, {@code module} for module paths and {@code wildcard} for {@code _}. Types the
-     * server does not send get no XINI entry.
+     * own types {@code unit} for units, {@code module} for module paths, {@code wildcard} for {@code _} and
+     * {@code field} for fields of structs and enum variants. Types the server does not send get no XINI entry.
      *
      * @param tokenType token type from the server's legend
      * @param modifiers token modifiers from the server's legend
@@ -379,15 +443,17 @@ final class XiniColors {
             case "string" -> STRING;
             case "number" -> NUMBER;
             case XiniTokenTypes.UNIT -> UNIT;
-            case "comment" -> COMMENT;
+            case "comment" -> modifiers.contains(DOCUMENTATION) ? DOC_COMMENT : COMMENT;
             case "operator" -> OPERATOR;
             case "function" -> modifiers.contains(DECLARATION) ? FUNCTION_DECLARATION : FUNCTION_CALL;
             case "method" -> modifiers.contains(DECLARATION) ? FUNCTION_DECLARATION : METHOD_CALL;
             case XiniTokenTypes.MODULE -> MODULE;
             case XiniTokenTypes.WILDCARD -> WILDCARD;
+            case XiniTokenTypes.FIELD -> FIELD;
             case "variable" -> modifiers.contains(READONLY) ? CONSTANT : LOCAL_VARIABLE;
             case "parameter" -> PARAMETER;
             case "type" -> modifiers.contains(DEFAULT_LIBRARY) ? BUILTIN_TYPE : TYPE;
+            case "typeParameter" -> TYPE_PARAMETER;
             case "struct" -> STRUCT;
             case "enum" -> ENUM;
             case "enumMember" -> ENUM_MEMBER;

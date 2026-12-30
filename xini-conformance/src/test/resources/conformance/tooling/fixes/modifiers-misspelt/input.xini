@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+read-olny a = 1
+fianl b = 2
+depricated("old") c = 3
+opn e = ${ 5 }

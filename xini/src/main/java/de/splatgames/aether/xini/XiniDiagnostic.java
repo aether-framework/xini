@@ -108,7 +108,7 @@ public interface XiniDiagnostic {
      *
      * <p>The end is exclusive and counted like {@link #line()}: together with {@link #endColumn()} it names the
      * position just after the last character of the primary span. A diagnostic whose span is empty ends where it
-     * starts.
+     * starts, and so does one whose span touches a {@code secret} value: its end would tell how far the secret reaches.
      *
      * @return positive line at or after {@link #line()}, or zero for a locationless diagnostic
      */
@@ -142,10 +142,15 @@ public interface XiniDiagnostic {
      *
      * <p>The value is the text of the line holding the diagnostic's primary position, without its line terminator,
      * taken from the same source view the annotated rendering reads. In a load that defines a {@code secret} value and
-     * still renders source excerpts, that view is masked: every secret character is replaced, the line keeps its
-     * Unicode code-point length, and {@link #column()} still points at the same character. Tabs and control characters
-     * are returned as they are; the renderer substitutes them for display. The line is the physical line of the file
-     * that {@link #line()} counts; XINI has no construct that renumbers lines, so no presumed line differs from it.
+     * still renders source excerpts, that view is masked: each secret value is replaced by the same fixed placeholder
+     * {@code ***}, whatever its length, and a value that spans several lines is shown on its first line only, the lines
+     * it covers being empty. The text in front of a secret is unchanged, so {@link #column()} points at the same
+     * character up to the start of the first secret on the line; a place on a secret is reported at the start of its
+     * value, where the placeholder stands, and a place behind one at the start of that value as well. Tabs and control
+     * characters are returned as they are; the renderer substitutes them for display. The line is the physical line of
+     * the file that {@link #line()} counts, also behind a secret that spans lines; XINI has no construct that renumbers
+     * lines, so no presumed line differs from it. Line numbers behind such a secret are those of the file and so show
+     * how many lines it spans; nothing else about its extent is reported.
      *
      * <p>The value is {@code null} whenever the facade's own rendering prints no source excerpt: for a locationless
      * diagnostic, for every diagnostic of a load whose secrets cannot be masked completely (compact rendering), for
@@ -168,8 +173,9 @@ public interface XiniDiagnostic {
     /**
      * Classifies a facade diagnostic without exposing framework types.
      *
-     * <p>The declaration order and constant set are frozen. Framework informational and hint diagnostics both map to
-     * {@link #NOTE}.
+     * <p>Framework informational and hint diagnostics both map to {@link #NOTE}.
+     *
+     * <p>The constants are closed: they are the complete set, and adding one is a major change.
      *
      * @author Erik Pförtner
      * @since 0.1.0

@@ -1,4 +1,4 @@
-error[XINI2316]: `fn() -> int` is not displayable; convert it explicitly
+error[XINI2316]: `fn() -> int` cannot be written as text; convert it first
  --> mem:/input.xini:3:12
   |
 3 | v = ${ "\{ || 1 }" }

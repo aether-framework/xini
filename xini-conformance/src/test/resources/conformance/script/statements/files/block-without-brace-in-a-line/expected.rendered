@@ -1,0 +1,17 @@
+error[XINI2100]: missing `{` before this
+ --> mem:/input.xini:5:30
+  |
+5 |     enum Weather { Sun, Rain hours: int } }
+  |                              ^^^^^
+  |
+  | = help: a `}` further down ends this block
+
+error[XINI2100]: missing `{` before this
+ --> mem:/input.xini:7:32
+  |
+7 |     fn price(base: int) -> int base * 2 }
+  |                                ^^^^
+  |
+  | = help: a `}` further down ends this block
+
+error: aborting due to 2 previous errors

@@ -1,0 +1,7 @@
+#xini 1.1
+#module m
+#scripts allow
+script { pub fn max(a: string) -> string = a; }
+[u]
+c = ${ max("c") }
+d = ${ xini.prelude::max(3, 4) }

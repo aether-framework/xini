@@ -27,6 +27,9 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>Identifiers, severities, summaries and templates are stable API. Constants are immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -71,10 +74,18 @@ public enum XiniPreprocessSyntaxCodes implements CodeDeclaration {
             "entry after a conditional group that contains a section header; repeat the section header")),
 
     /**
+     * Reports a line in a list or map that starts with the name of a directive.
+     *
+     * @since 0.2.0
+     */
+    DIRECTIVE_IN_VALUE(CodeSpec.of("XINI1717", Severity.ERROR, "conditional directive between brackets",
+            "{name} cannot stand between brackets or braces")),
+
+    /**
      * Reports malformed or unsupported condition syntax.
      */
     INVALID_CONDITION(CodeSpec.of("XINI1720", Severity.ERROR, "invalid condition",
-            "invalid condition: {reason}")),
+            "this condition is not valid: {reason}")),
 
     /**
      * Reports condition nesting beyond the effective parser limit.

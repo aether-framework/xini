@@ -17,9 +17,9 @@
 package de.splatgames.aether.xini.model.internal.modifier;
 
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
+import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.internal.merge.ModelQueries;
 import de.splatgames.aether.xini.model.internal.secret.SecretSpellings;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -121,9 +121,8 @@ public final class ProtectionScan {
                 result.markMasksIncomplete();
                 continue;
             }
-            final ActiveItems active = context.get(XiniModelQueries.ACTIVE_ITEMS, file);
-            final ModifierScan.Result scan = ModifierScan.run(view, document, options, active, null,
-                    context.cancellation(), ignored -> { });
+            final ModifierScan.Result scan = ModifierScan.run(context.get(ItemWalk.STEPS, file), document, options,
+                    null, context.cancellation(), ignored -> { });
             if (scan == null) {
                 throw new IllegalStateException("an uncharged modifier scan cannot exhaust a budget");
             }

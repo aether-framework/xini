@@ -45,26 +45,25 @@ class ConfigurationCostTest {
      * Measures the processor time for finding the script of every section function of a file.
      *
      * @param count number of sections, each with one function
-     * @return nanoseconds of this thread, the least of three runs
+     * @return nanoseconds of this thread for one run
      */
     private static long lookups(final int count) {
         final StringBuilder text = new StringBuilder();
         for (int index = 0; index < count; index++) {
             text.append("[s").append(index).append("]\nfn f() -> int = 1\n");
         }
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
+        final long cost = CpuCost.of(() -> {
             final KeyLoads loads = KeyLoads.script(text.toString());
             assertThat(loads.keyScript("root.xini", "s0.f").node()).isNotNull();
-            best = Math.min(best, CpuCost.of(() -> {
+            return () -> {
                 for (int index = 0; index < count; index++) {
                     loads.keyScript("root.xini", "s" + index + ".f");
                 }
-            }));
-        }
+            };
+        });
         assertThat(KeyLoads.script(text.toString()).keyScript("root.xini", "s" + (count - 1) + ".f").section())
                 .isEqualTo(XiniPath.of("s" + (count - 1)));
-        return best;
+        return cost;
     }
 
     @Test
@@ -79,16 +78,14 @@ class ConfigurationCostTest {
      * Measures the processor time for checking every body of a load.
      *
      * @param text the file
-     * @return nanoseconds of this thread, the least of three runs
+     * @return nanoseconds of this thread for one run
      */
     private static long checked(@NotNull final String text) {
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
+        return CpuCost.of(() -> {
             final KeyLoads loads = KeyLoads.script(text);
             loads.table();
-            best = Math.min(best, CpuCost.of(loads::dependencies));
-        }
-        return best;
+            return loads::dependencies;
+        });
     }
 
     /**
@@ -167,21 +164,18 @@ class ConfigurationCostTest {
      *
      * @param kind what the file declares
      * @param count number of declarations
-     * @return nanoseconds of this thread, the least of three runs
+     * @return nanoseconds of this thread for one run
      */
     private static long bound(@NotNull final String kind, final int count) {
         final String text = externs(kind, count);
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
+        return CpuCost.of(() -> {
             final KeyLoads loads = KeyLoads.script(text);
             assertThat(loads.table()).isNotNull();
             assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, loads.file("root.xini")))
                     .isNotNull();
-            best = Math.min(best, CpuCost.of(() ->
-                    assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_BINDINGS, loads.load().key()))
-                            .isNotNull()));
-        }
-        return best;
+            return () -> assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_BINDINGS, loads.load().key()))
+                    .isNotNull();
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -213,7 +207,7 @@ class ConfigurationCostTest {
         final Diagnostics diagnostics = Diagnostics.create();
         final Budget budget = Budget.builder().build();
         new ReadCollector(loads.load().key().root(), XiniPath.of("t"), false, false, loads.table(),
-                loads.scopes(), diagnostics, budget).collect(Objects.requireNonNull(script.node(), "node"));
+                loads.scopes(), diagnostics, budget, 0, true).collect(Objects.requireNonNull(script.node(), "node"));
         assertThat(budget.steps()).isLessThan(200_000L);
         return String.join(",", diagnostics.snapshot().iterator().next().notes().stream()
                 .map(note -> note.message().toPlainString()).toList()) + " " + diagnostics.snapshot().size();
@@ -222,7 +216,7 @@ class ConfigurationCostTest {
     @Test
     @DisplayName("a suggestion examines a bounded number of names, and finds a name that differs in case among all")
     void suggestions() {
-        assertThat(misspelled("KEY4999")).isEqualTo("`s.key4999` exists 400");
-        assertThat(misspelled("kez100")).isEqualTo("`s.key100` exists 400");
+        assertThat(misspelled("KEY4999")).isEqualTo("did you mean `key4999`? 400");
+        assertThat(misspelled("kez100")).isEqualTo("did you mean `key100`? 400");
     }
 }

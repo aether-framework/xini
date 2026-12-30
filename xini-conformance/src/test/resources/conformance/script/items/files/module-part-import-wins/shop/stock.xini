@@ -1,0 +1,7 @@
+#xini 1.1
+#module shop
+#scripts allow
+script {
+  use tools::tax;
+  pub fn imported_tax() -> int { tax() }
+}

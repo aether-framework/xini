@@ -46,9 +46,10 @@ final class PreprocessConformanceTest {
      * Required group names and minimum direct case counts in lexical order.
      */
     private static final List<GroupMinimum> GROUPS = List.of(
+            new GroupMinimum("elifdef", 6),
             new GroupMinimum("p1-structure", 8),
             new GroupMinimum("p2-placement", 12),
-            new GroupMinimum("p3-symbols", 17),
+            new GroupMinimum("p3-symbols", 18),
             new GroupMinimum("p4-conditions", 18),
             new GroupMinimum("p5-symbol-reference", 18),
             new GroupMinimum("p6-inactive", 20),
@@ -67,7 +68,7 @@ final class PreprocessConformanceTest {
     }
 
     @Test
-    @DisplayName("the seven preprocess groups retain their complete portable layout")
+    @DisplayName("the eight preprocess groups retain their complete portable layout")
     void layoutIsComplete() throws IOException {
         final Path preprocess = root();
         final List<Path> actualGroups = directories(preprocess);

@@ -1,0 +1,3 @@
+#xini 1
+#inlcude 'lib.xini'
+a = 1

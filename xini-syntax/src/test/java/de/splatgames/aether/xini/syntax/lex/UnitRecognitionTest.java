@@ -134,7 +134,7 @@ final class UnitRecognitionTest {
     @Test
     @DisplayName("an unclosed body remains lossless without lexer diagnostics or flags")
     void unclosedBodyRunsToTheEnd() {
-        final TokenBuffer tokens = LexerSupport.xiniTokens("unit T {\n t = 1\nx = 2");
+        final TokenBuffer tokens = LexerSupport.xiniTokens("unit T {\n t = 1\n x = 2");
 
         assertThat(tokens.diagnostics()).isEmpty();
         assertThat(LexerSupport.compact(tokens)).endsWith("BARE_VALUE<x> WS< > EQUALS<=> WS< > BARE_VALUE<2>");

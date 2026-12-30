@@ -54,7 +54,7 @@ public final class TypeNames {
             case "short" -> "`i16` is the signed 16-bit type, `u16` the unsigned one";
             case "String", "str" -> "the text type is `string`";
             case "Integer" -> "`int` is the signed 32-bit type";
-            case "Boolean" -> "the truth type is `boolean`";
+            case "Boolean" -> "the truth type is `bool`";
             case "uint" -> "`u32` is the unsigned 32-bit type";
             case "usize" -> "`u64` is the unsigned 64-bit type; a list index is an `int`";
             default -> null;

@@ -2,7 +2,7 @@
 
 unit Ticks: long { t = 1, sec = 20, minute = 1200 }
 
-delay: Ticks = 90sec
-l: List<Ticks> = [1sec, 2sec]
-o: Ticks? = 2sec
-z: Ticks = 0t
+delay: Ticks = 1minute30sec
+l: List<Ticks> = [20t, 40t]
+o: Ticks? = 40t
+z: Ticks = 0sec

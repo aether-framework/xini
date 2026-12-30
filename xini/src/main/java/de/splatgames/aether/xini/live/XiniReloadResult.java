@@ -125,7 +125,10 @@ public final class XiniReloadResult {
     /**
      * Creates a successful result.
      *
-     * @param outcome what the reload published and left behind
+     * @param changed whether a new state was published
+     * @param changedPaths paths that read differently
+     * @param discarded unsaved changes that were not to be kept
+     * @param dropped kept changes that no longer apply
      * @param diagnostics warning and note diagnostics in report order
      * @param plan safe rendering plan of the new files
      * @return a new successful result
@@ -133,8 +136,10 @@ public final class XiniReloadResult {
      * @throws IllegalArgumentException if {@code diagnostics} contains an error
      */
     @NotNull
-    static XiniReloadResult success(@NotNull final Outcome outcome, @NotNull final List<Diagnostic> diagnostics,
-                                    @NotNull final RenderPlan plan) {
+    static XiniReloadResult success(final boolean changed, @NotNull final List<XiniPath> changedPaths,
+                                    @NotNull final List<XiniPath> discarded, @NotNull final List<XiniPath> dropped,
+                                    @NotNull final List<Diagnostic> diagnostics, @NotNull final RenderPlan plan) {
+        final Outcome outcome = new Outcome(changed, changedPaths, discarded, dropped);
         Objects.requireNonNull(plan, "plan");
         final DiagnosticList list = DiagnosticList.of(Objects.requireNonNull(diagnostics, "diagnostics"));
         if (list.hasErrors()) {
@@ -150,13 +155,29 @@ public final class XiniReloadResult {
      * @param failure captured load failure
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static XiniReloadResult failure(@NotNull final XiniLoadException failure) {
+        return failed(failure);
+    }
+
+    /**
+     * Creates a failed result retaining the exact exception.
+     *
+     * @param failure captured load failure
+     * @return a new failed result
+     * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static XiniReloadResult failed(@NotNull final XiniLoadException failure) {
         final XiniLoadException checked = Objects.requireNonNull(failure, "failure");
-        return new XiniReloadResult(checked, checked.diagnostics(), Exceptions.plan(checked), checked.humanBlocks(),
+        return new XiniReloadResult(checked, checked.diagnostics(), Exceptions.plan(checked),
+                Exceptions.humanBlocks(checked),
                 new Outcome(false, List.of(), List.of(), List.of()));
     }
 
@@ -303,8 +324,11 @@ public final class XiniReloadResult {
      * @param dropped kept changes that no longer apply
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0. The accessors of
+     *     {@link XiniReloadResult} report the same facts
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public record Outcome(boolean changed, @NotNull List<XiniPath> changedPaths, @NotNull List<XiniPath> discarded,
                    @NotNull List<XiniPath> dropped) {
 

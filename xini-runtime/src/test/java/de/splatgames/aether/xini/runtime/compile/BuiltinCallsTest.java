@@ -86,6 +86,8 @@ class BuiltinCallsTest {
      */
     @NotNull
     private static final String CALLS = """
+            Any.to_string ~ [80, 443].to_string() ~ [80, 443]
+            Any.type_name ~ [80, 443].type_name() ~ List<int>
             List.concat ~ [1].concat([2, 3])[2] ~ 3
             List.all ~ [2, 4].all(|x| x % 2 == 0) ~ true
             List.any ~ [1, 2].any(|x| x > 1) ~ true
@@ -678,7 +680,7 @@ class BuiltinCallsTest {
     }
 
     /**
-     * Compiles a function with the {@link #PARAMETERS}.
+     * Compiles a function with the {@link #PARAMETERS} in a file of the newest version.
      *
      * @param type result type as written in source
      * @param body text between the braces
@@ -686,7 +688,7 @@ class BuiltinCallsTest {
      */
     @NotNull
     private static CompiledFunction function(@NotNull final String type, @NotNull final String body) {
-        final Program program = Program.of("fn t(" + PARAMETERS + ") -> " + type + " { " + body + " }");
+        final Program program = Program.newer("fn t(" + PARAMETERS + ") -> " + type + " { " + body + " }");
         return ClosureBackend.create(program).compileFunction(program.item("t"));
     }
 

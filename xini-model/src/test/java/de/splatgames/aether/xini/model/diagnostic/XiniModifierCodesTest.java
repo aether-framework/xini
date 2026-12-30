@@ -43,6 +43,7 @@ final class XiniModifierCodesTest {
         CodeSpaceVerifier.assertValid(XiniModifierCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniModifierCodes.codes"),
                 new CodeRange(1302, 1304, "modifier conflicts and applicability"),
+                new CodeRange(1306, 1306, "secret keys beside open sections"),
                 new CodeRange(1310, 1312, "required declarations and deprecation"),
                 new CodeRange(1315, 1316, "override lint and incompatible modifiers"),
                 new CodeRange(1319, 1319, "required declaration types"));
@@ -53,8 +54,8 @@ final class XiniModifierCodesTest {
     void declaresCodesInOrder() {
         assertAll(
                 () -> assertThat(XiniModifierCodes.values()).extracting(XiniModifierCodes::id).containsExactly(
-                        "XINI1302", "XINI1303", "XINI1304", "XINI1310", "XINI1311", "XINI1312",
-                        "XINI1315", "XINI1316", "XINI1319"),
+                        "XINI1302", "XINI1303", "XINI1304", "XINI1306", "XINI1310", "XINI1311",
+                        "XINI1312", "XINI1315", "XINI1316", "XINI1319"),
                 () -> assertThat(XiniModifierCodes.DEPRECATED_OVERRIDE.spec().defaultSeverity())
                         .isEqualTo(Severity.WARNING),
                 () -> assertThat(XiniModifierCodes.IMPLICIT_OVERRIDE.spec().defaultSeverity())
@@ -62,8 +63,14 @@ final class XiniModifierCodesTest {
                 () -> assertThat(XiniModifierCodes.IMPLICIT_OVERRIDE.lint()).satisfies(lint -> assertAll(
                         () -> assertThat(lint.name()).isEqualTo("implicit-override"),
                         () -> assertThat(lint.defaultLevel()).isEqualTo(LintLevel.ALLOW))),
+                () -> assertThat(XiniModifierCodes.SECRET_KEY_OPEN_SECTION.spec().defaultSeverity())
+                        .isEqualTo(Severity.WARNING),
+                () -> assertThat(XiniModifierCodes.SECRET_KEY_OPEN_SECTION.lint()).satisfies(lint -> assertAll(
+                        () -> assertThat(lint.name()).isEqualTo("secret-key-section"),
+                        () -> assertThat(lint.defaultLevel()).isEqualTo(LintLevel.WARN))),
                 () -> assertThat(XiniModifierCodes.values()).filteredOn(
-                        code -> code != XiniModifierCodes.IMPLICIT_OVERRIDE)
+                        code -> code != XiniModifierCodes.IMPLICIT_OVERRIDE
+                                && code != XiniModifierCodes.SECRET_KEY_OPEN_SECTION)
                         .allMatch(code -> code.lint() == null));
     }
 

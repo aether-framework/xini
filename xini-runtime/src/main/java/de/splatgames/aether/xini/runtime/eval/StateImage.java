@@ -19,7 +19,7 @@ package de.splatgames.aether.xini.runtime.eval;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
@@ -256,7 +256,7 @@ public final class StateImage {
             if (path.isRoot()) {
                 throw new IllegalArgumentException("a change never names the root");
             }
-            if (SecretPayloads.unmask(value) instanceof XiniValue.Script) {
+            if (SecretValues.unmask(value) instanceof XiniValue.Script) {
                 throw new IllegalArgumentException("a change holds a data value");
             }
             if (removedCopy.contains(path)) {

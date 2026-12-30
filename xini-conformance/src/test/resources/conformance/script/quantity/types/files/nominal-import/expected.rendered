@@ -1,4 +1,4 @@
-error[XINI2301]: mismatched types: expected Ticks, found Ticks
+error[XINI2301]: expected Ticks, but this is Ticks
   --> mem:/input.xini:12:24
    |
 12 |         let b: Ticks = a;
@@ -6,7 +6,7 @@ error[XINI2301]: mismatched types: expected Ticks, found Ticks
    |
    | = note: the expected `Ticks` is declared in `input.xini`, the found `Ticks` in `base.xini`
 
-warning[XINI2801]: unused variable `b`
+warning[XINI2801]: variable `b` is never used
   --> mem:/input.xini:12:13
    |
 12 |         let b: Ticks = a;

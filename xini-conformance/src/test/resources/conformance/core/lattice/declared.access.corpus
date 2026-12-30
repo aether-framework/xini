@@ -113,7 +113,7 @@ x u64 mismatch | unparsable
 x bigint mismatch | unparsable
 x float Float 0.1 | Float 0.1
 x double Double 0.10000000149011612 | Double 0.10000000149011612
-x decimal BigDecimal 0.100000001490116119384765625 | BigDecimal 0.100000001490116119384765625
+x decimal BigDecimal 0.1 | BigDecimal 0.1
 x char mismatch | unparsable
 x string String "0.1" | String "0.1"
 x duration mismatch | unparsable

@@ -28,10 +28,12 @@ import de.splatgames.aether.xini.internal.read.StringRead;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
 import de.splatgames.aether.xini.internal.script.ScriptState;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniOrigin;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.secret.SecretReports;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -124,6 +126,13 @@ public final class PublishedState {
      */
     @NotNull
     private final QuantityRecords quantityRecords;
+
+    /**
+     * Whether {@code getString} refuses a key declared with another type than string.
+     *
+     * @since 0.2.0
+     */
+    private final boolean strictStrings;
 
     /**
      * Scripts of this publication.
@@ -250,7 +259,7 @@ public final class PublishedState {
                            @NotNull final ScriptState scripts) {
         this(snapshot, diagnostics, sources, plan, evaluator, live,
                 Objects.requireNonNull(plan, "plan").show(Objects.requireNonNull(diagnostics, "diagnostics")),
-                revision, null, null, quantityRecords, scripts);
+                revision, null, null, quantityRecords, scripts, false);
     }
 
     /**
@@ -268,6 +277,7 @@ public final class PublishedState {
      * @param declaredQuantities already-collected quantity types, or {@code null}
      * @param quantityRecords quantity records the loader registered
      * @param scripts scripts of the publication
+     * @param strictStrings whether {@code getString} refuses a key declared with another type
      * @throws NullPointerException if a required reference argument is {@code null}
      * @throws IllegalArgumentException if {@code revision} is below one or diagnostics contain an error
      */
@@ -282,7 +292,9 @@ public final class PublishedState {
                            @Nullable final KeyIndex keyIndex,
                            @Nullable final DeclaredQuantities declaredQuantities,
                            @NotNull final QuantityRecords quantityRecords,
-                           @NotNull final ScriptState scripts) {
+                           @NotNull final ScriptState scripts,
+                           final boolean strictStrings) {
+        this.strictStrings = strictStrings;
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.sources = Objects.requireNonNull(sources, "sources");
@@ -323,7 +335,8 @@ public final class PublishedState {
         }
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator,
                 replacement, this.warnings, this.revision + 1L, this.keyIndex,
-                this.declaredQuantities, this.quantityRecords, this.relayered(replacement));
+                this.declaredQuantities, this.quantityRecords, this.relayered(replacement),
+                this.strictStrings);
     }
 
     /**
@@ -343,7 +356,8 @@ public final class PublishedState {
                                      @NotNull final LiveLayer replacement) {
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator,
                 Objects.requireNonNull(replacement, "replacement"), this.warnings, number, this.keyIndex,
-                this.declaredQuantities, this.quantityRecords, this.relayered(replacement));
+                this.declaredQuantities, this.quantityRecords, this.relayered(replacement),
+                this.strictStrings);
     }
 
     /**
@@ -360,7 +374,34 @@ public final class PublishedState {
     public PublishedState withScripts(@NotNull final ScriptState replacement) {
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator, this.live,
                 this.warnings, this.revision, this.keyIndex, this.declaredQuantities, this.quantityRecords,
-                Objects.requireNonNull(replacement, "replacement"));
+                Objects.requireNonNull(replacement, "replacement"), this.strictStrings);
+    }
+
+    /**
+     * Returns this publication with the strict string reads of the loader switched on or off.
+     *
+     * @param strict whether {@code getString} refuses a key declared with another type than string
+     * @return this state when nothing changes, otherwise a state with the same values and revision
+     * @since 0.2.0
+     */
+    @NotNull
+    public PublishedState withStrictStrings(final boolean strict) {
+        if (strict == this.strictStrings) {
+            return this;
+        }
+        return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator, this.live,
+                this.warnings, this.revision, this.keyIndex, this.declaredQuantities, this.quantityRecords,
+                this.scripts, strict);
+    }
+
+    /**
+     * Reports whether {@code getString} refuses a key declared with another type than string.
+     *
+     * @return the strict string reads flag
+     * @since 0.2.0
+     */
+    public boolean strictStrings() {
+        return this.strictStrings;
     }
 
     /**
@@ -456,6 +497,21 @@ public final class PublishedState {
     @NotNull
     public QueryEvaluator evaluator() {
         return this.evaluator;
+    }
+
+    /**
+     * Reports whether a file of the load writes {@code secret}, before a key, a function, a field or anywhere else.
+     *
+     * <p>A load for which this is {@code false} holds no secret that a script could read. It is the question to ask
+     * where the scripts were never analysed, as under script mode {@code text}.
+     *
+     * @return whether the load declares, or may declare, something secret
+     * @since 0.2.0
+     */
+    public boolean writesSecret() {
+        return SecretReports.writtenSecret(
+                this.evaluator.get(XiniModelQueries.SOURCE_GRAPH, this.snapshot.load()),
+                DiagnosticList.of(List.of()), Cancellation.NONE);
     }
 
     /**

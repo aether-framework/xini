@@ -1,0 +1,7 @@
+error[XINI1419]: unknown include prefix `acme:`
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'acme:base.xini'
+  |          ^^^^^^^^^^^^^^^^
+  |
+  | = help: an include names a relative path, or `xini:` and a module of the standard library

@@ -6,7 +6,7 @@
 | Title | Script host API refinements |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -95,8 +95,16 @@ Rules:
   write is `XINI5009` before anything runs.
 - The change is published with the cause `EDIT`, not `SCRIPT`: one edit, one change, whatever wrote it.
 - A handle of the configuration (not of the transaction) called inside an edit stays `IllegalStateException`; its
-  message names the remedy: "inside `edit`, call `tx.function(path)`".
+  message names the remedy: "inside edit, call tx.function(path)".
+- A failure of a call through a transaction's handle that escapes the callback is a failure of the transaction:
+  `tryEdit` returns it as its result.
 - `rollback()` drops the writes of joined calls with the others.
+- While a call through a transaction's handle runs, a function of the host can neither change the transaction,
+  `rollback()` included, nor call through it: both are `IllegalStateException`, which fails the call with `XINI3018`
+  if it escapes. The same holds for a call from inside an evaluation of the configuration on its thread. A call that
+  fails therefore leaves the transaction as before it, whatever the host function tried.
+- Another thread that waits to change the configuration gives up only when one call runs for a quarter of the script
+  deadline, not for the time the edit holds the lock between calls.
 
 ### B. Changed signatures
 
@@ -109,6 +117,7 @@ instead of `XINI5005`. `XINI5005` keeps its meaning: the key is not a function. 
  * Tells whether the function at the path still has the signature of this handle.
  *
  * @return {@code false} when the key is gone, no longer a function, or has another signature
+ * @throws IllegalStateException for a handle of a transaction used on another thread or after the callback
  */
 @ApiStatus.Experimental
 boolean isCurrent();
@@ -124,6 +133,13 @@ boolean isCurrent();
 @ApiStatus.Experimental
 XiniFunction renew();
 ```
+
+The signature a handle depends on is the parameter types, the result type and whether the function writes or is
+secret. Parameter names are not part of it: Java passes arguments by position, so a renamed parameter keeps a handle
+current. A handle of a transaction renews into the same transaction. A function is secret when it is declared
+`secret` or reads a secret; `XINI5013` writes `secret ` before the signature of a secret one. A handle of a
+transaction outside its thread or callback does not answer: `isCurrent()` and `renew()` throw, as `function(path)`
+does there, since `false` would claim a change of the signature.
 
 Silent re-binding, which the open question of 0.1.0 offered, is rejected: a call with `(int)` arguments against a
 function that now takes `(long, string)` would either fail later with a worse error or, worse, succeed with a
@@ -176,7 +192,8 @@ ScriptPolicy policy = ScriptPolicy.allow()
         .build();
 ```
 
-- **The text** is the structural display of the value, the form `\{x}` interpolation uses.
+- **The text** is the text of `Any.to_string` (XIP-0001): what `\{x}` writes for a type with a text form, the structural
+  text for every other.
 - **The limit.** `ScriptLimits.withMaxOutput(int)` in `xini-runtime`, with the facade shortcut
   `XiniLimits.withMaxScriptOutput(int)` beside the existing `withMaxScriptSteps`; default 65,536 UTF-16 units per
   evaluation, at most 16,777,216. A call charges the UTF-16 units it writes. When the limit is reached, further
@@ -207,8 +224,6 @@ None. Hover on `debug` shows its declaration from the prelude (XIP-0001), with t
 text goes.
 
 ### Diagnostics
-
-The new number is provisional.
 
 | Code | Severity | Message | Help |
 |---|---|---|---|
@@ -248,7 +263,7 @@ it is promoted in 0.2.0 with these changes in place.
 | Test or case | Expectation |
 |---|---|
 | `ScriptHostEditTest.joinsTransaction` | `tx.set("pool.max", 100)` then `tx.function("pool.resize").call(90)` publishes one change with cause `EDIT` |
-| `ScriptHostEditTest.checksAtCommit` | a joined call that breaks a check fails the edit with `XINI3022`, nothing published |
+| `ScriptHostEditTest.checksAtCommit` | a joined call that breaks a check fails the edit with `XINI4010`, as every edit whose result breaks a check does; nothing published |
 | `ScriptHostEditTest.failedCallKeepsTransaction` | a trapping call inside the callback leaves earlier writes, and the callback can continue |
 | `ScriptHostEditTest.outerHandleRefused` | a configuration handle inside `edit` is `IllegalStateException` naming `tx.function` |
 | `ScriptHostHandleTest.signatureChanged` | after `replaceScript` with other parameter types, `call` is `XINI5013`, `isCurrent()` is false, `renew()` works |
@@ -282,11 +297,12 @@ it is promoted in 0.2.0 with these changes in place.
 
 ## Open questions
 
-1. **Checks per joined call.** Default: once at commit. Running them per call would refuse an intermediate state the
-   callback is about to repair, which is the problem this solves.
-2. **Cause of a joined write.** Default: `EDIT`. A listener that must know that a script wrote reads the changed paths.
-3. **Default output limit.** Default: 65,536 UTF-16 units per evaluation.
-4. **`debug` at load.** Default: load-time evaluations (constants, checks) reach the sink like any other. A host that
-   does not want load output installs the sink after the first load with `toBuilder()`.
-5. **Code number.** Default: `XINI5013`; a number taken when this is built moves to the next free one of the access
-   range.
+None. The questions of the draft are settled:
+
+- **Checks per joined call.** Once at commit. Running them per call would refuse an intermediate state the callback is
+  about to repair, which is the problem this solves.
+- **Cause of a joined write.** `EDIT`. A listener that must know that a script wrote reads the changed paths.
+- **Default output limit.** 65,536 UTF-16 units per evaluation.
+- **`debug` at load.** Load-time evaluations (constants, checks) reach the sink like any other. A host that does not
+  want load output installs the sink after the first load with `toBuilder()`.
+- **Code number.** `XINI5013`.

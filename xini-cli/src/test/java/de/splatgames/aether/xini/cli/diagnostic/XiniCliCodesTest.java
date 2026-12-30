@@ -42,7 +42,7 @@ class XiniCliCodesTest {
     void matchesLockFileAndExplanations() {
         CodeSpaceVerifier.assertValid(XiniCliCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniCliCodes.codes"),
-                new CodeRange(7_100, 7_112, "command line"), new CodeRange(7_150, 7_153, "migration"));
+                new CodeRange(7_100, 7_112, "command line"), new CodeRange(7_150, 7_154, "migration"));
     }
 
     @Test
@@ -52,12 +52,13 @@ class XiniCliCodesTest {
                 () -> assertThat(XiniCliCodes.values()).extracting(XiniCliCodes::id)
                         .containsExactly("XINI7100", "XINI7101", "XINI7102", "XINI7103", "XINI7104", "XINI7105",
                                 "XINI7106", "XINI7107", "XINI7108", "XINI7109", "XINI7110",
-                                "XINI7111", "XINI7112", "XINI7150", "XINI7151", "XINI7152", "XINI7153"),
+                                "XINI7111", "XINI7112", "XINI7150", "XINI7151", "XINI7152", "XINI7153",
+                                "XINI7154"),
                 () -> assertThat(XiniCliCodes.values()).extracting(XiniCliCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.WARNING, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.ERROR, Severity.BUG),
+                                Severity.ERROR, Severity.ERROR, Severity.BUG, Severity.ERROR),
                 () -> assertThat(XiniCliCodes.UNKNOWN_COMMAND.toString()).isEqualTo("XINI7100"));
     }
 

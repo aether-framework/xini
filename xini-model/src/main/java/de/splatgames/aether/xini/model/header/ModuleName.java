@@ -114,6 +114,24 @@ public final class ModuleName implements Comparable<ModuleName> {
     }
 
     /**
+     * Creates a module name for a lookup, accepting the reserved namespace of the standard library.
+     *
+     * <p>Only a module of the standard library declares a name in the {@code xini} namespace, but a user file names
+     * such a module to reach its members, as in {@code xini.units::Length}.
+     *
+     * @param text candidate spelling, without quotes or surrounding whitespace
+     * @return a new module name, or {@code null} when the spelling violates anything but the reserved namespace
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public static ModuleName lookup(@NotNull final String text) {
+        final Violation violation = check(text);
+        return violation == null || violation == Violation.RESERVED ? new ModuleName(text) : null;
+    }
+
+    /**
      * Checks a candidate against the complete bounded module-name grammar.
      *
      * <p>Checks run in a stable order: empty, length, the first invalid character or part shape, part count, then the
@@ -289,6 +307,9 @@ public final class ModuleName implements Comparable<ModuleName> {
      *
      * <p>The declaration order is the validation order used by {@link ModuleName#check(String)}. Values are immutable
      * and thread-safe.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,6 +41,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Pins stable sealed hierarchies and classifies every stable non-diagnostic enum.
+ *
+ * <p>A pinned hierarchy is frozen, except one whose JavaDoc announces that later minor releases may add permitted
+ * subtypes. Such a type may gain subtypes, and keeps the pinned ones in their order.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -73,6 +77,12 @@ class FrozenApiTest {
      */
     private static final String ENUM_RESOURCE =
             "xini-architecture-tests/src/test/resources/api/enums.txt";
+
+    /**
+     * Sealed types whose JavaDoc announces further permitted subtypes.
+     */
+    private static final Set<String> GROWABLE_SEALED_TYPES =
+            Set.of("de.splatgames.aether.xini.model.value.XiniValue");
 
     @Test
     @DisplayName("every stable sealed type pins its permitted set in declaration order")
@@ -134,7 +144,7 @@ class FrozenApiTest {
             if (pin == null) {
                 findings.add(type.binaryName() + " is a stable sealed type without a pin; add `" + required
                         + "` to " + SEALED_RESOURCE + " at its sorted position");
-            } else if (!type.permitted().equals(pin)) {
+            } else if (!keepsPin(type, pin)) {
                 findings.add(type.binaryName() + " permits " + type.permitted() + " but the pin says " + pin
                         + "; adding, removing or reordering a permitted subtype breaks exhaustive switches; replace "
                         + "its line in " + SEALED_RESOURCE + " with `" + required + "`");
@@ -148,6 +158,20 @@ class FrozenApiTest {
         }
         findings.sort(String::compareTo);
         return List.copyOf(findings);
+    }
+
+    /**
+     * Reports whether a permitted set still honors its pin.
+     *
+     * @param type scanned sealed declaration
+     * @param pin pinned permitted names
+     * @return whether the set equals the pin, or a growable type only gained names
+     */
+    private static boolean keepsPin(@NotNull final ApiSurface.SealedType type, @NotNull final List<String> pin) {
+        if (!GROWABLE_SEALED_TYPES.contains(type.binaryName())) {
+            return type.permitted().equals(pin);
+        }
+        return type.permitted().stream().filter(pin::contains).toList().equals(pin);
     }
 
     /**
@@ -173,8 +197,7 @@ class FrozenApiTest {
         for (final ApiSurface.EnumType type : stableEnums.values()) {
             final EnumPin pin = parsed.entries().get(type.binaryName());
             if (pin == null) {
-                final String required = "frozen " + type.binaryName() + " = "
-                        + String.join(", ", type.constants());
+                final String required = "open " + type.binaryName();
                 findings.add(type.binaryName() + " is a stable enum without a frozen/open classification; add `"
                         + required + "` to " + ENUM_RESOURCE + " at its sorted position");
             } else if (pin.frozen() && !type.constants().equals(pin.constants())) {
@@ -349,6 +372,18 @@ class FrozenApiTest {
         }
 
         @Test
+        @DisplayName("allows a sealed type that announces growth to gain subtypes, and nothing else")
+        void allowsAdditionsToAGrowableSealedType() {
+            final String name = "de.splatgames.aether.xini.model.value.XiniValue";
+            final List<String> pin = List.of(name + " = XiniValue$A, XiniValue$B");
+
+            assertThat(sealedViolations(List.of(sealed(name, "XiniValue$A", "XiniValue$New", "XiniValue$B")), pin))
+                    .isEmpty();
+            assertThat(sealedViolations(List.of(sealed(name, "XiniValue$A")), pin)).hasSize(1);
+            assertThat(sealedViolations(List.of(sealed(name, "XiniValue$B", "XiniValue$A")), pin)).hasSize(1);
+        }
+
+        @Test
         @DisplayName("reports unpinned stable and pinned experimental sealed types")
         void reportsWrongSealedCoverage() {
             final ApiSurface.SealedType stable = sealed("p.Stable", "Stable$A");
@@ -370,8 +405,8 @@ class FrozenApiTest {
             final ApiSurface.EnumType type = enumeration("p.Mode", "A", "B");
 
             assertThat(enumViolations(List.of(type), List.of()))
-                    .containsExactly("p.Mode is a stable enum without a frozen/open classification; add `frozen "
-                            + "p.Mode = A, B` to " + ENUM_RESOURCE + " at its sorted position");
+                    .containsExactly("p.Mode is a stable enum without a frozen/open classification; add `open "
+                            + "p.Mode` to " + ENUM_RESOURCE + " at its sorted position");
             assertThat(enumViolations(List.of(type), List.of("frozen p.Mode = A, C")))
                     .containsExactly("p.Mode constants are [A, B] but the frozen pin says [A, C]; replace its line "
                             + "in " + ENUM_RESOURCE + " with `frozen p.Mode = A, B`");

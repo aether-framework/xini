@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-change-and-save" title="Change a value and save the file">
-    <link-summary>Raise the player limit of a game server from Java and save it, with only that line changed.</link-summary>
+    <link-summary id="summary">Raise the player limit of a game server from Java and save it, with only that line changed.</link-summary>
+    <web-summary rel="summary"/>
     <p>Raise the player limit of <code>harbor</code> from an admin command and write it back to its file. Part 7 of
         seven adds one method that changes one line of <path>config/server.xini</path>. The following output is the
         complete output of the finished program on a fresh copy of the files.</p>

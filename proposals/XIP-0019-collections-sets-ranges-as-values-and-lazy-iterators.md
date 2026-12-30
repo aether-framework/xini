@@ -61,7 +61,10 @@ free: int = ${ {
 | `scripts.ranges` | range expressions anywhere, the type `Range<T>` and its methods |
 | `scripts.iterators` | the type `Iter<T>`, `iter()` on every collection and range, adapters and terminals |
 
-Every new member is declared in the prelude of XIP-0001, with the stage and feature columns of XIP-0003.
+Every new member is declared in the prelude of XIP-0001, with the stage and feature columns of XIP-0003. `Set`, `Range`
+and `Iter` have the lowest rank there, like every name of the prelude: a file that declares its own `struct Set` keeps
+it, also after it enables the feature, and reaches the built-in type as `xini.prelude::Set`. Range expressions always
+have the built-in type.
 
 ### `Set<T>`
 
@@ -171,15 +174,16 @@ lint block `XINI2800`-`XINI2899`.
 Each feature enters at **preview** with the lowest language version 1.1, in the release line that builds it; the
 example writes `for 0.4` for that line. In a file without the feature, `Set`, `Iter` and `Range` stay unknown type
 names and a range outside a `for` head stays `XINI2100`; each is reported as `XINI0228` where recognition applies
-(the type name, and the `..` token that the parser already rejects). The `for` loop over `a..b` keeps its 0.1.0
-meaning in every file.
+(the type name where the file has no type of that name, and the `..` token that the parser already rejects). The `for`
+loop over `a..b` keeps its 0.1.0 meaning in every file.
 
 ## Compatibility
 
 Every new form is an error in 0.1.0 (see Motivation). Member names are added to the built-in types `List`, `Map`
 and `string` (`iter`, `to_set`, `slice_range`, `substring_range`); a call of such a name is `XINI2209` "no field or
 method" in 0.1.0, so no loading file changes. The eager methods, their results and their charges are unchanged.
-`INI-1` is untouched: an INI-level file has no scripts.
+In 0.1.0 a file may already declare its own `struct Set`, `struct Range` or `struct Iter` (`Set` and `Range` probed); it
+keeps its meaning. `INI-1` is untouched: an INI-level file has no scripts.
 
 ## Security
 
@@ -196,6 +200,7 @@ method" in 0.1.0, so no loading file changes. The eager methods, their results a
 | `script/collections/sets.results` | insertion order, equality ignoring order, set operations, `insert` on a `let mut` set |
 | `script/collections/set-errors.diagnostics` | a float or a struct with a float as element is `XINI8191`; a set as key type is `XINI8190` |
 | `script/collections/ranges.results` | `len`, `contains`, inclusive and exclusive, `char` ranges, `rev`, `step_by` |
+| `script/collections/own-names.results` | a file with its own `struct Set` gives the same result with and without the feature; `xini.prelude::Set` is the built-in |
 | `script/collections/range-errors.diagnostics` | mixed bound types are `XINI8192` |
 | `script/collections/iterators.results` | each adapter and terminal; reuse of one `Iter` gives the same result |
 | `script/collections/laziness.results` | a `map` that would trap on the fifth element does not trap under `first()` |

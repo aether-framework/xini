@@ -22,7 +22,7 @@ required-computed
 required k = ${ 1 }
 ---
 error XINI1304 2:1
-warning XINI2015 2:10
+warning XINI2015 2:14
 ===
 required-fn
 :error
@@ -31,7 +31,7 @@ required-fn
 required fn f() -> int = 1
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 required-mut-fn
 :error
@@ -40,7 +40,7 @@ required-mut-fn
 required mut fn g() { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:14
 ===
 required-check
 :error
@@ -49,7 +49,7 @@ required-check
 required check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 required-script
 :error
@@ -58,7 +58,7 @@ required-script
 required script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 read-only-required
 :error

@@ -19,9 +19,9 @@ package de.splatgames.aether.xini.cli.internal;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.render.ShortRenderer;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.load.XiniLimits;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
+import de.splatgames.aether.xini.format.XiniFormatOptions;
 import de.splatgames.aether.xini.format.XiniFormatResult;
 import de.splatgames.aether.xini.format.XiniFormatter;
 import de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes;
@@ -41,6 +42,10 @@ import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.store.io.AtomicFileWriter;
 import de.splatgames.aether.xini.store.io.WriteOutcome;
 import de.splatgames.aether.xini.store.io.XiniFileStore;
+import de.splatgames.aether.xini.syntax.LevelDetection;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,11 +56,14 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -64,7 +72,8 @@ import java.util.function.Function;
  * <p>The file is decoded with XINI's strict, mark-detecting decoder within the facade's file byte limit, formatted with
  * the default options (INI-level files are kept) and, when the text changed, written back through the atomic writer
  * with its original byte-order mark and charset. A file that does not decode is reported through the facade, so its
- * bytes never reach the output. Every diagnostic is rendered in the short form without source lines, which keeps
+ * bytes never reach the output. A file with a syntax error is reported and left as it is, so that no part of it is
+ * rewritten and a check of it fails. Every diagnostic is rendered in the short form without source lines, which keeps
  * secret values out of the report. Reasons of failed writes come from {@link WriteOutcome#reason()}, never from an
  * exception message, because those hold absolute paths.
  *
@@ -92,7 +101,7 @@ final class FileFormatter {
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Outcome(@NotNull ExitCode status, @NotNull String report) {
+    record Outcome(@NotNull ExitStatus status, @NotNull String report) {
 
         /**
          * Validates the components.
@@ -132,23 +141,38 @@ final class FileFormatter {
         try (InputStream input = Files.newInputStream(file)) {
             bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, limit + 1L));
             if (bytes.length > limit) {
-                return facade(file, working);
+                return facade(file, working, name);
             }
         } catch (final IOException exception) {
-            return failure(XiniCliCodes.READ_FAILED, name, readReason(exception), ExitCode.ENVIRONMENT);
+            return failure(XiniCliCodes.READ_FAILED, name, readReason(exception), ExitStatus.UNREADABLE);
         }
         final LoadResult decoded = XiniResolvers.decoder(StandardCharsets.UTF_8, limit).decode(name, bytes);
         if (!(decoded instanceof final LoadResult.Loaded loaded) || loaded.replacedMalformedInput()) {
-            return facade(file, working);
+            return facade(file, working, name);
         }
         final XiniFileImage image = XiniFileImage.ofBytes(ResourceId.file(file), OriginKind.FILE, bytes, loaded);
         final SourceMap sources = SourceMap.create();
         final SourceUnit unit = sources.addRoot(SourceText.of(name, image.text().asString()));
-        final XiniFormatResult result = XiniFormatter.create().format(unit, cancellation);
+        final XiniParse parse = parse(unit, cancellation);
+        final List<Diagnostic> broken = parse.diagnostics().stream()
+                .filter(diagnostic -> diagnostic.severity() == Severity.ERROR
+                        || diagnostic.severity() == Severity.BUG)
+                .toList();
+        List<XiniDiagnostic> reported = List.of();
+        if (!broken.isEmpty()) {
+            reported = ownErrors(file, broken);
+            if (!reported.isEmpty() && !refusedForMarker(parse, reported, cancellation)) {
+                final FileNames names = new FileNames(working);
+                return new Outcome(ExitStatus.INPUT_ERRORS,
+                        shortForm(reported, diagnostic -> shownFile(names, diagnostic, name)));
+            }
+        }
+        final XiniFormatResult result = XiniFormatter.create().format(parse, cancellation);
         final StringBuilder report = new StringBuilder();
         boolean bug = false;
         for (final Diagnostic diagnostic : result.diagnostics()) {
-            if (diagnostic.code() != null && XiniFormatCodes.INI_LEVEL_KEPT.id().equals(diagnostic.code().id())) {
+            if (diagnostic.code() != null && XiniFormatCodes.INI_LEVEL_KEPT.id().equals(diagnostic.code().id())
+                    || broken.contains(diagnostic)) {
                 continue;
             }
             bug |= diagnostic.severity() == Severity.BUG;
@@ -159,15 +183,102 @@ final class FileFormatter {
             }
         }
         return switch (result.status()) {
-            case UNCHANGED, INI_LEVEL_KEPT -> new Outcome(ExitCode.SUCCESS, report.toString());
-            case REFUSED -> new Outcome(bug ? ExitCode.INTERNAL_ERROR : ExitCode.COMPILATION_FAILED,
-                    report.toString());
+            case UNCHANGED, INI_LEVEL_KEPT -> new Outcome(ExitStatus.SUCCESS, report.toString());
+            case REFUSED -> bug
+                    ? new Outcome(ExitStatus.INTERNAL_ERROR, report.toString())
+                    : new Outcome(ExitStatus.INPUT_ERRORS, firstError(file, working, name, reported) + report);
             case FORMATTED -> check
-                    ? new Outcome(ExitCode.COMPILATION_FAILED, report + rendered(Diagnostic.builder(
+                    ? new Outcome(ExitStatus.FINDINGS, report + rendered(Diagnostic.builder(
                             XiniCliCodes.NOT_FORMATTED, XiniCliCodes.NOT_FORMATTED.message(
                                     Arg.code("file", name))).build()))
                     : write(file, name, image, result.text(), report.toString());
         };
+    }
+
+    /**
+     * Parses a unit the way the formatter with default options does. The level detection and the parse options here
+     * are a copy of those in {@code XiniFormatter.format(SourceUnit, Cancellation)} and change together with them.
+     *
+     * @param unit the unit
+     * @param cancellation the cancellation polled by the parser
+     * @return the parse
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniParse parse(@NotNull final SourceUnit unit, @NotNull final Cancellation cancellation) {
+        final XiniFormatOptions options = XiniFormatOptions.defaults();
+        final LevelDetection detection = XiniLanguage.detectLevel(unit.text(), options.forcedLevel(), unit.name());
+        return XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
+                .parse(unit, cancellation);
+    }
+
+    /**
+     * Reports whether the only errors are about a misplaced marker and the formatter refuses the file because its
+     * layout would make that line the marker. The formatter's refusal then names the reason.
+     *
+     * @param parse the parse of the file
+     * @param reported the errors of the file, not empty
+     * @param cancellation the cancellation polled by the formatter
+     * @return whether the formatter's refusal replaces the errors
+     * @since 0.2.0
+     */
+    private static boolean refusedForMarker(@NotNull final XiniParse parse,
+                                            @NotNull final List<XiniDiagnostic> reported,
+                                            @NotNull final Cancellation cancellation) {
+        if (!reported.stream()
+                .allMatch(diagnostic -> XiniSyntaxCodes.MISPLACED_MARKER.id().equals(diagnostic.code()))) {
+            return false;
+        }
+        return XiniFormatter.create().format(parse, cancellation).diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() != null
+                        && XiniFormatCodes.MARKER_POSITION.id().equals(diagnostic.code().id()));
+    }
+
+    /**
+     * Finds the syntax errors that the facade reports for the file itself. An error the facade reports only as a
+     * warning, as in an inactive branch, or one of an included file, does not count. The messages hide secret values.
+     *
+     * @param file the file
+     * @param broken the error diagnostics of the file's own parse
+     * @return the facade's errors about this file that carry one of the parse's codes
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    private static List<XiniDiagnostic> ownErrors(@NotNull final Path file, @NotNull final List<Diagnostic> broken) {
+        final Set<String> codes = new HashSet<>();
+        for (final Diagnostic diagnostic : broken) {
+            final DiagnosticCode code = diagnostic.code();
+            if (code != null) {
+                codes.add(code.id());
+            }
+        }
+        return load(file).stream()
+                .filter(diagnostic -> (diagnostic.severity() == XiniDiagnostic.Severity.ERROR
+                        || diagnostic.severity() == XiniDiagnostic.Severity.BUG)
+                        && codes.contains(diagnostic.code())
+                        && isAbout(diagnostic.resource(), file))
+                .toList();
+    }
+
+    /**
+     * Reports whether a resource of a facade diagnostic is the given file.
+     *
+     * @param resource the resource, or {@code null} for a diagnostic without a file
+     * @param file the loaded file
+     * @return whether the diagnostic is about that file
+     * @since 0.2.0
+     */
+    @Blocking
+    private static boolean isAbout(@Nullable final String resource, @NotNull final Path file) {
+        if (resource == null) {
+            return true;
+        }
+        try {
+            return Files.isSameFile(Path.of(resource), file);
+        } catch (final IOException | InvalidPathException _) {
+            return false;
+        }
     }
 
     /**
@@ -194,14 +305,14 @@ final class FileFormatter {
         System.arraycopy(body, 0, bytes, mark.length, body.length);
         final WriteOutcome outcome = AtomicFileWriter.of(XiniFileStore.disk()).write(file, bytes);
         if (outcome.isWritten()) {
-            return new Outcome(ExitCode.SUCCESS, report);
+            return new Outcome(ExitStatus.SUCCESS, report);
         }
         if (outcome.failure() == WriteOutcome.Failure.CANCELLED) {
-            return new Outcome(ExitCode.CANCELLED, report);
+            return new Outcome(ExitStatus.CANCELLED, report);
         }
         final String reason = outcome.reason();
         final Outcome failed = failure(XiniCliCodes.WRITE_FAILED, name,
-                reason == null ? "the write failed" : reason, ExitCode.ENVIRONMENT);
+                reason == null ? "the write failed" : reason, ExitStatus.UNREADABLE);
         return new Outcome(failed.status(), report + failed.report());
     }
 
@@ -224,15 +335,75 @@ final class FileFormatter {
      *
      * @param file the file
      * @param working the working directory
+     * @param name the name shown for the file, used for a diagnostic that names no file itself
      * @return a failed outcome with the facade's diagnostics in the short form
      */
     @Blocking
     @NotNull
-    private static Outcome facade(@NotNull final Path file, @NotNull final Path working) {
-        final Path parent = file.getParent();
+    private static Outcome facade(@NotNull final Path file,
+                                  @NotNull final Path working,
+                                  @NotNull final String name) {
         final FileNames names = new FileNames(working);
-        return new Outcome(ExitCode.COMPILATION_FAILED, shortForm(Xini.loader().root(parent == null ? file : parent)
-                .scripts(ScriptMode.DENY).tryLoad(file).diagnostics(), names::name));
+        return new Outcome(ExitStatus.INPUT_ERRORS,
+                shortForm(load(file), diagnostic -> shownFile(names, diagnostic, name)));
+    }
+
+    /**
+     * Renders the first error of a file the formatter refuses, so that the refusal names its cause. The errors of the
+     * file's own parse are used when there are any; otherwise the file is loaded through the facade and its first
+     * error, if it has one, is taken. The facade's messages hide secret values.
+     *
+     * @param file the file
+     * @param working the working directory, against which file names are shown
+     * @param name the shown name of the file
+     * @param reported the facade's errors that match the file's own parse, possibly empty
+     * @return the rendered line, or an empty string when the file loads without an error
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    private static String firstError(@NotNull final Path file,
+                                     @NotNull final Path working,
+                                     @NotNull final String name,
+                                     @NotNull final List<XiniDiagnostic> reported) {
+        final List<XiniDiagnostic> errors = reported.isEmpty()
+                ? load(file).stream().filter(diagnostic -> diagnostic.severity() == XiniDiagnostic.Severity.ERROR)
+                        .limit(1).toList()
+                : reported.subList(0, 1);
+        final FileNames names = new FileNames(working);
+        return shortForm(errors, diagnostic -> shownFile(names, diagnostic, name));
+    }
+
+    /**
+     * Loads a file through the facade without scripts, for its diagnostics.
+     *
+     * @param file the file
+     * @return the diagnostics, whose messages are safe to print
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    private static List<XiniDiagnostic> load(@NotNull final Path file) {
+        final Path parent = file.getParent();
+        return Xini.loader().root(parent == null ? file : parent)
+                .scripts(ScriptMode.DENY).tryLoad(file).diagnostics();
+    }
+
+    /**
+     * Names the file of a facade diagnostic, or the loaded file when the diagnostic names none.
+     *
+     * @param names the shown names
+     * @param diagnostic the diagnostic
+     * @param name the name of the loaded file
+     * @return the shown name
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String shownFile(@NotNull final FileNames names,
+                                    @NotNull final XiniDiagnostic diagnostic,
+                                    @NotNull final String name) {
+        final String shown = names.name(diagnostic);
+        return shown == null ? name : shown;
     }
 
     /**
@@ -250,8 +421,11 @@ final class FileFormatter {
             final String raw = names.apply(diagnostic);
             final String shown = raw == null ? null : CliText.clean(raw);
             if (shown != null) {
-                report.append(shown).append(':').append(diagnostic.line()).append(':')
-                        .append(diagnostic.column()).append(": ");
+                report.append(shown).append(':');
+                if (diagnostic.line() > 0) {
+                    report.append(diagnostic.line()).append(':').append(diagnostic.column()).append(':');
+                }
+                report.append(' ');
             }
             report.append(diagnostic.severity().name().toLowerCase(Locale.ROOT))
                     .append('[').append(diagnostic.code()).append("]: ")
@@ -299,7 +473,7 @@ final class FileFormatter {
     private static Outcome failure(@NotNull final XiniCliCodes code,
                                    @NotNull final String name,
                                    @NotNull final String reason,
-                                   @NotNull final ExitCode status) {
+                                   @NotNull final ExitStatus status) {
         return new Outcome(status, rendered(Diagnostic.builder(code, code.message(
                 Arg.code("file", name), Arg.text("reason", reason))).build()));
     }

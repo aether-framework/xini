@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { fn f(<|b>a: int) -> int { let b = 2; a * 10 + b } }
+k = ${ f(1) }

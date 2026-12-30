@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.access.ReadResults;
 import de.splatgames.aether.xini.internal.bind.CodecReads;
 import de.splatgames.aether.xini.internal.bind.CollectingSection;
 import de.splatgames.aether.xini.internal.bind.RecordBinder;
@@ -63,6 +64,7 @@ import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.schema.UnknownKeys;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.schema.XiniSchema;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -1479,9 +1481,9 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
     @Override
     public final <T> XiniResult<T> tryGet(@NotNull final String path, @NotNull final Class<T> type) {
         try {
-            return XiniResult.success(this.get(path, type));
+            return ReadResults.succeeded(this.get(path, type));
         } catch (final XiniAccessException | XiniBindException exception) {
-            return XiniResult.failure(exception);
+            return ReadResults.failed(exception);
         }
     }
 
@@ -2087,6 +2089,74 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
     }
 
     /**
+     * Returns listed values keyed by canonical relative paths, with computed keys handled as the option says.
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable flat map in first-definition order
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException with {@code XINI5004} if a listed computed key is denied under
+     *                                   {@code EVALUATE}, or keeps no script text under {@code SOURCE}
+     * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Override
+    public final Map<String, Object> toMap(@NotNull final XiniExport.Computed computed) {
+        return this.listing(computed, "toMap").flatMap();
+    }
+
+    /**
+     * Returns listed values as nested maps, with computed keys handled as the option says.
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable nested map in first-definition order
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException with {@code XINI5004} if a listed computed key is denied under
+     *                                   {@code EVALUATE}, or keeps no script text under {@code SOURCE}
+     * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Override
+    public final Map<String, Object> toTree(@NotNull final XiniExport.Computed computed) {
+        return this.listing(computed, "toTree").treeMap();
+    }
+
+    /**
+     * Captures the listing of this view and prepares its computed reads for one option.
+     *
+     * <p>{@code OMIT} and {@code SOURCE} evaluate nothing; {@code SOURCE} is refused for a key whose file keeps no
+     * script text, with the failure the listing without an option reports.
+     *
+     * @param computed how computed keys appear
+     * @param operation listing operation name for the failure message
+     * @return a listing whose values convert
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException with {@code XINI5004} if a computed key has no value or text to show
+     * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    private SectionListing listing(@NotNull final XiniExport.Computed computed, @NotNull final String operation) {
+        Objects.requireNonNull(computed, "computed");
+        final PublishedState state = this.state();
+        final SectionListing listing = SectionListing.of(state, this.base);
+        return switch (computed) {
+            case OMIT -> listing.withoutComputed();
+            case SOURCE -> {
+                this.requireListingValues(state, listing, operation + "(SOURCE)");
+                yield listing.withSources(state.writesSecret());
+            }
+            case EVALUATE -> {
+                this.requireListingValues(state, listing, operation + "(EVALUATE)");
+                yield this.evaluated(state, listing, operation);
+            }
+        };
+    }
+
+    /**
      * Implements {@code lenient} for this view.
      *
      * @return operation result
@@ -2341,8 +2411,11 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
         final PublishedState state = this.state();
         final XiniPath absolute = this.base.resolve(path);
         final EntryRead located = this.evaluated(state, this.locate(state, path, absolute), operation);
-        return finish(state, located, this.base, absolute, path, operation,
-                TypedReads.read(located, target, TypedReads.Shape.SCALAR, lenient), required);
+        ReadOutcome<T> outcome = TypedReads.read(located, target, TypedReads.Shape.SCALAR, lenient);
+        if (state.strictStrings() && ("getString".equals(operation) || "findString".equals(operation))) {
+            outcome = TypedReads.declaredStringOnly(located, outcome);
+        }
+        return finish(state, located, this.base, absolute, path, operation, outcome, required);
     }
 
     /**

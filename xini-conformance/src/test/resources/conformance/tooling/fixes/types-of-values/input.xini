@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+script { enum Mode { Fast, Slow } }
+wait: Ticks = 5secc
+on: boolean = True
+off: boolean = FALSE
+mode: Mode = Fats
+other = 5

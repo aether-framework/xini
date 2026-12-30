@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+hook = ${ 2 }
+open size = ${ 4 }

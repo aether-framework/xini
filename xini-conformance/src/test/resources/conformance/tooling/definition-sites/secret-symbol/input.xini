@@ -1,0 +1,5 @@
+#xini 1
+#define TOKEN "Kq7-pass"
+#ifdef TOKEN
+secret password = ${TOKEN}
+#endif

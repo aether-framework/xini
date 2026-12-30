@@ -47,7 +47,7 @@ class UnitLiteralsTest {
                 () -> assertThat(UnitLiterals.DURATION.units())
                         .containsExactly("h", "min", "s", "ms", "us", "ns"),
                 () -> assertThat(UnitLiterals.SIZE.units())
-                        .containsExactly("PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"),
+                        .containsExactly("PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B"),
                 () -> assertThat(UnitLiterals.DURATION.units())
                         .containsExactlyInAnyOrderElementsOf(UnitLiteralShape.DURATION_UNITS),
                 () -> assertThat(UnitLiterals.SIZE.units())
@@ -73,6 +73,7 @@ class UnitLiteralsTest {
                 () -> assertThat(UnitLiterals.SIZE.factor("MB")).isEqualTo(BigInteger.valueOf(1_000_000L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("KiB")).isEqualTo(BigInteger.valueOf(1_024L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("KB")).isEqualTo(BigInteger.valueOf(1_000L)),
+                () -> assertThat(UnitLiterals.SIZE.factor("kB")).isEqualTo(BigInteger.valueOf(1_000L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("B")).isEqualTo(BigInteger.ONE),
                 () -> assertThat(UnitLiterals.SIZE.factor("KIB")).isNull(),
                 () -> assertThat(UnitLiterals.SIZE.factor("")).isNull());
@@ -280,6 +281,38 @@ class UnitLiteralsTest {
                     () -> assertEvaluation(UnitLiterals.DURATION.evaluate(repeatedUnknown),
                             UnitLiterals.Outcome.UNKNOWN_UNIT, 0));
         });
+    }
+
+    @Test
+    @DisplayName("a count is printed like its literal: whole amounts, else one readable amount, else canonical")
+    void printingLikeALiteral() {
+        final UnitLiterals ticks = UnitLiterals.of(XiniType.quantity("Ticks", XiniType.LONG,
+                List.of(XiniUnit.of("t", 1), XiniUnit.of("sec", 20), XiniUnit.of("minute", 1_200))));
+        final UnitLiterals size = UnitLiterals.SIZE;
+        assertAll(
+                () -> assertThat(size.printLike(BigInteger.valueOf(2_500_000), "10MB")).isEqualTo("2.5MB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(2_000_000), "10MB")).isEqualTo("2MB"),
+                () -> assertThat(size.printLike(BigInteger.ZERO, "10MB")).isEqualTo("0MB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_536), "1KiB")).isEqualTo("1.5KiB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_000), "1KiB")).isEqualTo("1kB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(3), "1GiB")).isEqualTo("3B"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(Long.MAX_VALUE), "1KiB"))
+                        .isEqualTo("9223372036854775807B"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_234_567), "1MB")).isEqualTo("1234567B"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_234_500), "1MB")).isEqualTo("1234500B"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(2_345_678), "1.234567MB")).isEqualTo("2.345678MB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_500_000), "1MB512KiB")).isEqualTo("1.5MB"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_536), null)).isEqualTo("1536B"),
+                () -> assertThat(size.printLike(BigInteger.valueOf(1_536), "soon")).isEqualTo("1536B"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(2_400), "1minute1sec")).isEqualTo("2minute"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(1_820), "1minute30sec")).isEqualTo("1minute31sec"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(1_210), "1minute")).isEqualTo("1210t"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(1_201), "1sec")).isEqualTo("60.05sec"),
+                () -> assertThat(ticks.printLike(BigInteger.ONE, "2sec")).isEqualTo("1t"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(-30), "1sec")).isEqualTo("-1.5sec"),
+                () -> assertThat(ticks.printLike(BigInteger.valueOf(1_800), "1sec1t")).isEqualTo("90sec"),
+                () -> assertThatThrownBy(() -> size.printLike(null, "1MB"))
+                        .isInstanceOf(NullPointerException.class));
     }
 
     @Test

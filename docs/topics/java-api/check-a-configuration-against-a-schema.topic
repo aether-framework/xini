@@ -3,9 +3,10 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="check-a-configuration-against-a-schema" title="Check a configuration against a schema">
-    <link-summary>Declare the keys your application reads and get every mistake of a file in one load at start-up.</link-summary>
-    <p>Get every mistake of a configuration file in one load, before your application reads a value. Declare the keys
-        your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
+    <link-summary id="summary">Declare the keys your application reads, and one load reports missing keys, wrong values and, if you ask for it, unknown keys.</link-summary>
+    <web-summary rel="summary"/>
+    <p>Find missing keys, wrong values and, if you ask for it, unknown keys in one load, before your application
+        reads a value. Declare the keys your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
     <chapter title="Before you start" id="before-you-start">
         <p>You need the <code>xini</code> dependency and a file to check, as in
             <a href="load-a-configuration.topic">Load a configuration</a>. The following file of a game server holds
@@ -79,6 +80,20 @@
             <code>"INFO"</code> in quotes too. Declared types, required keys and checks are checked whenever the
             schema runs. Unknown keys depend on <code>unknownKeys</code>: <code>ALLOW</code>, the default, accepts
             them, <code>WARN</code> reports a warning and still loads, and <code>ERROR</code> fails the load.</p>
+    </chapter>
+    <chapter title="Check only the sections your application owns" id="check-only-your-sections">
+        <p>A file that your application shares with plugins holds sections your schema does not declare. Call
+            <code>scope</code> with the prefixes your application owns, and unknown keys are reported only inside
+            them. The following sample checks the section <code>app</code> and leaves <code>plugin</code> alone.</p>
+        <code-block lang="java" src="regions/schemaScope.java"/>
+        <p>The result holds one <code>XINI5063</code>, for <code>app.extra</code>. A prefix matches whole section
+            names: <code>[app.db]</code> lies inside the scope <code>app</code>, <code>[application]</code> does not.
+            The scope changes only the report of unknown keys, so it has no visible effect under
+            <code>ALLOW</code>. It works the same way on a schema installed on the loader.</p>
+        <p>Every declared key must lie inside a prefix, or <code>scope</code> throws
+            <code>IllegalArgumentException</code>. A later <code>and</code> or <code>nest</code> that adds a key
+            outside the scope throws it too. A schema with a scope cannot be nested in another schema: give
+            the scope to the outer schema instead.</p>
     </chapter>
     <chapter title="XINI5060: a required key is missing" id="required-key-missing">
         <p>A key is required when it has neither a default nor <code>optional()</code>. A file without that key fails

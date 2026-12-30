@@ -1,0 +1,2 @@
+error XINI0008 mem:/input.xini:3:8-3:25
+  help: raise the header to `#xini 1.1`

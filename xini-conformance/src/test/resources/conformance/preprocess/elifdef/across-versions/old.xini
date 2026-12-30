@@ -1,0 +1,7 @@
+#xini 1
+#include 'inner.xini'
+#if false
+skipped = 1
+#elifdef S
+old = 2
+#endif

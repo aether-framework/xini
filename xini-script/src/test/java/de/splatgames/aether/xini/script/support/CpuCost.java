@@ -20,12 +20,17 @@ import org.jetbrains.annotations.NotNull;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Measures how long the current thread computes, also where the clock of the thread advances in large steps.
  *
- * <p>Windows advances the processor time of a thread by about 15.6 milliseconds at once. Work shorter than a few steps
- * is therefore measured by the elapsed time, which is never less than the processor time.
+ * <p>Windows advances the processor time of a thread by about 15.6 milliseconds at once. Work of a few milliseconds
+ * therefore reads as nothing or as a whole step. Such work is repeated, each time on fresh state, until all runs
+ * together span {@value #STEPS} steps, and the cost is their mean. Only processor time is used: a comparison of two
+ * costs never mixes it with the elapsed time.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -33,9 +38,19 @@ import java.lang.management.ThreadMXBean;
 public final class CpuCost {
 
     /**
-     * Steps the processor time must span to be used.
+     * Steps of the clock that a measurement must span, so that one step more or less changes a cost by a few per cent.
      */
-    private static final long STEPS = 5L;
+    private static final long STEPS = 32L;
+
+    /**
+     * Fewest runs of a measurement.
+     */
+    private static final int LEAST_RUNS = 3;
+
+    /**
+     * Most runs of a measurement, which a clock that does not advance would exceed.
+     */
+    private static final int MOST_RUNS = 10_000;
 
     /**
      * Measures the processor time of threads.
@@ -57,18 +72,46 @@ public final class CpuCost {
     }
 
     /**
-     * Runs work once on the current thread.
+     * Measures work on the current thread.
      *
-     * @param work work to measure
-     * @return nanoseconds of processor time, or of elapsed time when the work is too short for the clock
+     * @param fresh prepares one run, on state that no earlier run has touched; preparing is not measured
+     * @return nanoseconds of processor time for one run: of the fastest one if every run spans {@value #STEPS} steps of
+     *         the clock, else the mean of all runs
+     * @throws AssertionError if the clock does not advance
      */
-    public static long of(@NotNull final Runnable work) {
-        final long begun = System.nanoTime();
-        final long started = THREADS.getCurrentThreadCpuTime();
-        work.run();
-        final long spent = THREADS.getCurrentThreadCpuTime() - started;
-        final long elapsed = System.nanoTime() - begun;
-        return spent >= STEPS * STEP ? spent : Math.max(1L, elapsed);
+    public static long of(@NotNull final Supplier<? extends Runnable> fresh) {
+        return of(fresh, THREADS::getCurrentThreadCpuTime, STEP);
+    }
+
+    /**
+     * Measures work with a given clock.
+     *
+     * @param fresh prepares one run
+     * @param clock nanoseconds that advance while the work computes
+     * @param step nanoseconds by which the clock advances at once
+     * @return nanoseconds for one run, at least one
+     * @throws AssertionError if the clock does not advance far enough in the most runs
+     */
+    static long of(@NotNull final Supplier<? extends Runnable> fresh, @NotNull final LongSupplier clock,
+                   final long step) {
+        Objects.requireNonNull(fresh, "fresh");
+        Objects.requireNonNull(clock, "clock");
+        long least = Long.MAX_VALUE;
+        long total = 0L;
+        int runs = 0;
+        while (runs < LEAST_RUNS || total < STEPS * step) {
+            if (runs == MOST_RUNS) {
+                throw new AssertionError("the processor time advanced by " + total + " ns in " + runs + " runs");
+            }
+            final Runnable work = fresh.get();
+            final long started = clock.getAsLong();
+            work.run();
+            final long spent = clock.getAsLong() - started;
+            least = Math.min(least, spent);
+            total += spent;
+            runs++;
+        }
+        return Math.max(1L, least >= STEPS * step ? least : total / runs);
     }
 
     /**
@@ -79,7 +122,7 @@ public final class CpuCost {
     private static long step() {
         long least = Long.MAX_VALUE;
         long last = THREADS.getCurrentThreadCpuTime();
-        for (int seen = 0; seen < STEPS;) {
+        for (int seen = 0; seen < 5;) {
             final long now = THREADS.getCurrentThreadCpuTime();
             if (now > last) {
                 least = Math.min(least, now - last);

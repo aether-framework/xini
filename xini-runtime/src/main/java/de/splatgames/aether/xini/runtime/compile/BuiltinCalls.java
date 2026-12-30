@@ -29,6 +29,8 @@ import de.splatgames.aether.xini.runtime.builtin.BuiltinFunction;
 import de.splatgames.aether.xini.runtime.builtin.BuiltinTable;
 import de.splatgames.aether.xini.runtime.builtin.FunctionCode;
 import de.splatgames.aether.xini.runtime.builtin.GuestFunction;
+import de.splatgames.aether.xini.runtime.value.StructuralText;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -351,6 +353,31 @@ final class BuiltinCalls implements BuiltinCall {
     @Override
     public int maxLength(@NotNull final Frame frame) {
         return Composites.maxLength(frame);
+    }
+
+    /**
+     * Returns the writer of the structural text of the first argument.
+     *
+     * @return writer by the static type of the argument
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public StructuralText text() {
+        final Linker linker = this.expressions.linker();
+        return linker.texts().of(this.type(0), linker.source().shapes());
+    }
+
+    /**
+     * Returns the name of the static type of the first argument.
+     *
+     * @return the name, with the modules of declared types
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public String typeName() {
+        return StructuralTexts.typeName(this.type(0), this.expressions.linker().source().shapes());
     }
 
     /**

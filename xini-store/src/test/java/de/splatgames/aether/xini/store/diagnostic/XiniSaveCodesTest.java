@@ -44,23 +44,26 @@ class XiniSaveCodesTest {
         CodeSpaceVerifier.assertValid(XiniSaveCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniSaveCodes.codes"),
                 new CodeRange(4031, 4035, "file conflicts and write failures"),
-                new CodeRange(4037, 4043, "save defects, notes and partial saves"));
+                new CodeRange(4037, 4044, "save defects, notes and partial saves"));
     }
 
     @Test
-    @DisplayName("the enum declares twelve codes in id order")
-    void declaresTwelveCodesInIdOrder() {
+    @DisplayName("the enum declares thirteen codes in id order")
+    void declaresThirteenCodesInIdOrder() {
         assertAll(
                 () -> assertThat(XiniSaveCodes.values()).extracting(Enum::name).containsExactly(
                         "FILE_CHANGED_ON_DISK", "FILE_DELETED", "REPLACE_REFUSED", "NOT_ATOMIC", "WRITE_FAILED",
                         "REPARSE_MISMATCH", "VALUE_MISMATCH", "WRITTEN_IN_PLACE", "EDIT_IN_CONDITIONAL_BRANCH",
-                        "SAVE_INCOMPLETE", "EXTERNAL_CHANGE_OVERWRITTEN", "STILL_DEFINED_IN_INACTIVE_BRANCH"),
+                        "SAVE_INCOMPLETE", "EXTERNAL_CHANGE_OVERWRITTEN", "STILL_DEFINED_IN_INACTIVE_BRANCH",
+                        "INCLUDES_NOT_MOVABLE"),
                 () -> assertThat(XiniSaveCodes.values()).extracting(XiniSaveCodes::id).containsExactly(
                         "XINI4031", "XINI4032", "XINI4033", "XINI4034", "XINI4035", "XINI4037", "XINI4038",
-                        "XINI4039", "XINI4040", "XINI4041", "XINI4042", "XINI4043"),
+                        "XINI4039", "XINI4040", "XINI4041", "XINI4042", "XINI4043",
+                        "XINI4044"),
                 () -> assertThat(XiniSaveCodes.values()).extracting(XiniSaveCodes::defaultSeverity).containsExactly(
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.BUG,
-                        Severity.BUG, Severity.INFO, Severity.INFO, Severity.ERROR, Severity.INFO, Severity.INFO));
+                        Severity.BUG, Severity.INFO, Severity.INFO, Severity.ERROR, Severity.INFO, Severity.INFO,
+                        Severity.ERROR));
     }
 
     @Test
@@ -85,7 +88,7 @@ class XiniSaveCodesTest {
                 "saved text would not load as the intended value", "file was rewritten in place, not atomically",
                 "the edit lies in a conditional branch and is effective only while its condition holds",
                 "save stopped after writing some files", "an external modification was overwritten",
-                "a removed key is still defined in an inactive branch");
+                "a removed key is still defined in an inactive branch", "includes do not work from the destination");
     }
 
     @Test
@@ -122,7 +125,10 @@ class XiniSaveCodesTest {
                         .toPlainString()).isEqualTo("an external modification of `server.ini` was overwritten"),
                 () -> assertThat(XiniSaveCodes.STILL_DEFINED_IN_INACTIVE_BRANCH.message(
                         Arg.code("path", "server.port")).toPlainString())
-                        .isEqualTo("the removed key `server.port` is still defined in an inactive branch"));
+                        .isEqualTo("the removed key `server.port` is still defined in an inactive branch"),
+                () -> assertThat(XiniSaveCodes.INCLUDES_NOT_MOVABLE.message(Arg.code("file", "server.ini"),
+                        Arg.text("reason", "it lies elsewhere")).toPlainString())
+                        .isEqualTo("`server.ini` was not written: it lies elsewhere"));
     }
 
     @Test
@@ -130,7 +136,7 @@ class XiniSaveCodesTest {
     void explanationsExistForErrorsOnly() {
         final List<XiniSaveCodes> explained = List.of(XiniSaveCodes.FILE_CHANGED_ON_DISK, XiniSaveCodes.FILE_DELETED,
                 XiniSaveCodes.REPLACE_REFUSED, XiniSaveCodes.NOT_ATOMIC, XiniSaveCodes.WRITE_FAILED,
-                XiniSaveCodes.SAVE_INCOMPLETE);
+                XiniSaveCodes.SAVE_INCOMPLETE, XiniSaveCodes.INCLUDES_NOT_MOVABLE);
         for (final XiniSaveCodes code : XiniSaveCodes.values()) {
             if (explained.contains(code)) {
                 assertThat(XiniCodeSpace.SPACE.explanation(code)).startsWith("# " + code.id());

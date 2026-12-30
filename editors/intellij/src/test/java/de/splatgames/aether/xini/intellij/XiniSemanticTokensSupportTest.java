@@ -75,7 +75,8 @@ class XiniSemanticTokensSupportTest {
         assertSame(XiniColors.METHOD_CALL, this.support.getTextAttributesKey("method", List.of()));
         assertSame(XiniColors.MODULE, this.support.getTextAttributesKey("module", List.of()));
         assertSame(XiniColors.WILDCARD, this.support.getTextAttributesKey("wildcard", List.of()));
-        assertTrue(this.support.getTokenTypes().containsAll(List.of("module", "wildcard")));
+        assertSame(XiniColors.FIELD, this.support.getTextAttributesKey("field", List.of()));
+        assertTrue(this.support.getTokenTypes().containsAll(List.of("module", "wildcard", "field")));
     }
 
     @Test

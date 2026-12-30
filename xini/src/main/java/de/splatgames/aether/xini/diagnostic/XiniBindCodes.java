@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, severities, summaries and message templates are stable API. Binding reports all problems it can find
  * in one result so callers can repair a complete record shape at once.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -57,7 +60,7 @@ public enum XiniBindCodes implements CodeDeclaration {
     /**
      * Reports a direct key or section that no record component claims.
      */
-    UNKNOWN_KEY(CodeSpec.of("XINI5053", Severity.WARNING, "key that no record component binds",
+    UNKNOWN_KEY(CodeSpec.of("XINI5053", Severity.ERROR, "key that no record component binds",
             "{key} is not bound by any component of {record}")),
 
     /**

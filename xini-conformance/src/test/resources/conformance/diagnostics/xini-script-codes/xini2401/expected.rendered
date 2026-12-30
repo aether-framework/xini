@@ -1,4 +1,4 @@
-error[XINI2401]: non-exhaustive `match`: `_` not covered
+error[XINI2401]: this `match` has no arm for `_`
  --> mem:/input.xini:4:34
   |
 4 | r = ${ let a: Ticks = 40t; match a { 0t => 1, 1sec => 2 } }

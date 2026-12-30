@@ -1,0 +1,9 @@
+error[XINI1100]: unknown type Ticks
+ --> mem:/input.xini:4:4
+  |
+4 | z: Ticks = 5tick
+  |    ^^^^^
+  |
+  | = help: write `app.lib::Ticks`
+
+error: aborting due to 1 previous error

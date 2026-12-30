@@ -17,6 +17,9 @@
 
 package de.splatgames.aether.xini.cli.internal;
 
+import org.junit.jupiter.params.provider.ValueSource;
+import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
@@ -74,6 +77,8 @@ class MigrationTest {
                 Arguments.of(XiniProfile.INI_1, "k = ' x\n", "#xini 1\nk = \"' x\"\n"),
                 Arguments.of(XiniProfile.INI_1, "k = [1, 2]\n", "#xini 1\nk = '[1, 2]'\n"),
                 Arguments.of(XiniProfile.INI_1, "k = ${HOME}\n", "#xini 1\nk = '${HOME}'\n"),
+                Arguments.of(XiniProfile.INI_1, "k = <redacted>\n", "#xini 1\nk = '<redacted>'\n"),
+                Arguments.of(XiniProfile.INI_1, "k = <redacted> x\n", "#xini 1\nk = <redacted> x\n"),
                 Arguments.of(XiniProfile.WINDOWS, "[s]\n#debug = 1\n", "#xini 1\n[s]\n\"#debug\" = 1\n"),
                 Arguments.of(XiniProfile.WINDOWS, "k = v\n[s]\na = 1\n", "#xini 1\n;k = v\n[s]\na = 1\n"),
                 Arguments.of(XiniProfile.WINDOWS, "[t] ; note\nk = v\n", "#xini 1\n[t]\nk = v\n"),
@@ -107,6 +112,27 @@ class MigrationTest {
         assertThat(result).isInstanceOfSatisfying(Migration.Refused.class, refused -> assertAll(
                 () -> assertThat(refused.code()).isEqualTo(XiniCliCodes.ALREADY_XINI),
                 () -> assertThat(refused.causes()).isEmpty()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#xini rocks", "#xini", "#xini(x)"})
+    @DisplayName("a marker-like first line without a version is migrated as an ordinary comment")
+    void markerLikeCommentIsMigrated(@NotNull final String line) {
+        final Migration.Migrated result = Migration.migrate(line + "\n[a]\nk=v\n", XiniProfile.INI_1,
+                Cancellation.NONE);
+        assertThat(result).isInstanceOfSatisfying(Migration.Text.class, text -> assertAll(
+                () -> assertThat(text.xini()).startsWith("#xini 1\n# xini" + line.substring(5) + "\n"),
+                () -> assertThat(Xini.loader().tryLoad(XiniSource.text("out.xini", text.xini())).diagnostics())
+                        .isEmpty()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#xini 1.", "#xini 01", "#xini 1 ; note"})
+    @DisplayName("a marker with a version and a mistake is a XINI-level file")
+    void brokenMarkerIsRefused(@NotNull final String line) {
+        assertThat(Migration.migrate(line + "\nk = v\n", XiniProfile.INI_1, Cancellation.NONE))
+                .isInstanceOfSatisfying(Migration.Refused.class,
+                        refused -> assertThat(refused.code()).isEqualTo(XiniCliCodes.ALREADY_XINI));
     }
 
     @Test

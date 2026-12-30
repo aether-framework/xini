@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+open hook = ${ 1 }
+open size = ${ 3 }

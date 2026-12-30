@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="quantity-arithmetic-and-postfix-units" title="Quantity arithmetic and postfix units">
-    <link-summary>Look up what a script can compute with quantities such as 40t, which type the result has, and which mistake reports which code.</link-summary>
+    <link-summary id="summary">Look up what a script can compute with quantities such as 40t, which type the result has, and which mistake reports which code.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>Each entry is one rule for a <tooltip term="quantity type">quantity type</tooltip> in scripts, the code a
         mistake reports, and the <tooltip term="conformance case">conformance case</tooltip> that proves it. Ids start in
@@ -38,7 +39,7 @@
             <tr><td><code>m *= b</code>, <code>m /= b</code>, <code>m += 5</code> on a <code>let mut m: Ticks</code></td><td><code>XINI2307</code>, <a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a>, <code>XINI2302</code></td><td><code>#arith-table-78</code></td></tr>
         </table>
         <p>Durations and sizes follow the same rules. <code>2 * 30s</code> and <code>-30s</code> are durations, and
-            <code>1KB - 2KB</code> is a size (<code>arithmetic.types#arith-table-64</code> to <code>#arith-table-66</code>). The literal <code>-1KB</code> is <a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a>, because a size has no
+            <code>1kB - 2kB</code> is a size (<code>arithmetic.types#arith-table-64</code> to <code>#arith-table-66</code>). The literal <code>-1kB</code> is <a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a>, because a size has no
             sign (<code>arithmetic.diagnostics#arith-table-68</code>).</p>
     </chapter>
     <chapter title="Unit literals in scripts" id="unit-literals">
@@ -69,7 +70,9 @@
     <chapter title="Postfix units" id="postfix-units">
         <p>The postfix form <code>e.u</code> counts the integer <code>e</code> in the unit <code>u</code>, so
             <code>n.sec</code> equals <code>n * 1sec</code>. A unit of <code>duration</code> or <code>size</code> is
-            looked up first, then the expected type, the other operand and the types in scope.</p>
+            looked up first, then the expected type, the other operand and the types in scope. In a file with
+            <code>#xini 1.1</code>, the types that the file declares come before the types that it imports
+            (<code>prelude/units/files/own-before-imported</code>).</p>
         <code-block lang="ini" src="samples/lg-script-quantities-postfix-variable.xini"/>
         <p>Both receivers widen to the base type <code>long</code>, and both results are <code>Ticks</code>:</p>
         <code-block lang="plain text" src="samples/lg-script-quantities-postfix-variable-expected.txt"/>
@@ -124,7 +127,7 @@
             <tr id="not-public"><td><code>use</code> of a type without <code>pub</code></td><td><a href="script-diagnostics.topic" anchor="XINI2204"><code>XINI2204</code></a></td><td><code>private-use</code></td></tr>
             <tr><td>A key typed with a type without <code>pub</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1132"><code>XINI1132</code></a></td><td><code>private-qualified</code></td></tr>
             <tr><td><code>use</code> of a module that no include reaches</td><td><a href="script-diagnostics.topic" anchor="XINI2513"><code>XINI2513</code></a></td><td><code>module-not-visible</code></td></tr>
-            <tr><td>An imported and an own type both declare the unit</td><td><code>XINI2212</code></td><td><code>ambiguous-unit</code></td></tr>
+            <tr><td>An imported and an own type both declare the unit</td><td><code>XINI2212</code> in a file of version 1.0; the own type from version 1.1 on</td><td><code>ambiguous-unit</code>, <code>prelude/units/files/own-before-imported</code></td></tr>
             <tr><td><code>override wait = ${ 80t }</code> for a lower <code>wait: Ticks</code></td><td>The lower type; no <code>use</code> needed</td><td><code>override-without-use</code></td></tr>
             <tr><td>A type of a file whose scripts do not run</td><td>Usable</td><td><code>use-deny</code>, <code>use-text</code></td></tr>
         </table>

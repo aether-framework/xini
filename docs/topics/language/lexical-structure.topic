@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="lexical-structure" title="Lexical structure">
-    <link-summary>Look up how a XINI file splits into lines, comments, strings and names, and what each mistake reports.</link-summary>
+    <link-summary id="summary">Look up how a XINI file splits into lines, comments, strings and names, and what each mistake reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>Each entry is one lexical rule, the code a mistake reports, and the
         <tooltip term="conformance case">conformance case</tooltip> that proves it. Case ids start in
         <code>core/</code> unless they name another group; <code>#</code> marks a case in a corpus file.</p>
@@ -43,6 +44,50 @@
         </table>
         <p>An INI-level file has no inline comments. Its comment rules are part of
             <a href="language-levels.topic" anchor="ini-1">Language levels and INI-1</a>.</p>
+    </chapter>
+    <chapter title="Documentation comments" id="documentation-comments">
+        <p>In a file with <code>#xini 1.1</code>, a line that starts with <code>///</code> documents the declaration on
+            the line after it. That declaration is a key, a section header, a unit, a unit member, a script function
+            or a <code>#define</code>.</p>
+        <p>A line that starts with <code>//!</code> documents the file. It stands in the header, before
+            the first key or section, before every <code>///</code> line and outside every <code>#if</code>. Neither
+            form changes a value.</p>
+        <code-block lang="ini" src="samples/lg-lexical-documented-file.xini"/>
+        <p>The following table lists the rules. Every case is in <code>docs</code>.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case</td></tr>
+            <tr><td>Several <code>///</code> lines, also with plain comments between them</td><td>One text, in order</td><td><code>targets/data.entries#plain-comment-between</code></td></tr>
+            <tr id="doc-without-target"><td><code>///</code> before a blank line, a directive other than <code>#define</code>, the end of the file, or inside a list or map</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0100"><code>XINI0100</code></a></td><td><code>placement.diagnostics#blank-line</code>, <code>#above-module</code>, <code>#end-of-file</code>, <code>#in-a-list</code></td></tr>
+            <tr id="file-doc-position"><td><code>//!</code> after the first key or section, after a <code>///</code> line, or inside an <code>#if</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0101"><code>XINI0101</code></a></td><td><code>file.diagnostics</code></td></tr>
+            <tr id="doc-for-two-members"><td><code>///</code> before a line with two unit members</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0102"><code>XINI0102</code></a>; write one member per line</td><td><code>targets/members.diagnostics</code></td></tr>
+            <tr><td><code>k = /// text</code></td><td>String <code>/// text</code>; a documentation comment is a line of its own</td><td><code>syntax/forms.entries#value-on-the-line-of-the-key</code></td></tr>
+            <tr><td><code>//</code> or <code>////</code> in key position</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a></td><td><code>syntax/forms.diagnostics#two-slashes</code>, <code>#four-slashes</code></td></tr>
+            <tr id="doc-at-1-0"><td>Either form in key position with <code>#xini 1</code> or <code>#xini 1.0</code></td><td>Error <code>XINI0029</code>; its help names <code>#xini 1.1</code></td><td><code>syntax/v10.diagnostics</code></td></tr>
+        </table>
+        <p>The editor hides a documentation comment that repeats the value of a <code>secret</code> key, however
+            it is spelled. It says that the documentation is hidden. It knows the secrets of the loaded files only. A
+            file opened alone, an include in an inactive branch and a value that a script computes are not known to
+            it.</p>
+        <p>When you edit a file through the Java API and remove a key, its <code>///</code> lines are removed
+            together with it. The formatter indents them like the line they document and leaves their text alone.</p>
+        <chapter title="References in documentation comments" id="documentation-references">
+            <p>A name in brackets, such as <code>[Weight]</code>, and the name after <code>@see</code> refer to a
+                declaration. An editor with the language server shows them as links, follows them, finds them among the
+                uses of the declaration and renames them with it. They change no value, and a name that is only
+                mentioned in a comment still counts as unused.</p>
+            <table>
+                <tr><td>Form</td><td>Refers to</td></tr>
+                <tr><td><code>[name]</code></td><td>The first that exists: a parameter of the documented function, a member of the type that the comment stands in, a type, a function or constant of the file or brought by <code>use</code>, a function of the language, a key or section beside the declaration, a key or section at the root, a module</td></tr>
+                <tr><td><code>[name()]</code></td><td>The same; the parentheses only show the reader that it is a function</td></tr>
+                <tr><td><code>[Type::member]</code></td><td>A method, variant, field or constant of a type of the file or of the language, such as <code>[List::push]</code></td></tr>
+                <tr><td><code>[module::item]</code></td><td>A public name of an included module, also <code>[module::Type::member]</code></td></tr>
+                <tr><td><code>[server.port]</code></td><td>A key or section by its full path; <code>self.</code>, <code>super.</code> and <code>root.</code> work as in a script</td></tr>
+                <tr><td><code>@see name</code></td><td>Any of these forms without brackets, one for each line</td></tr>
+                <tr><td><code>@param name</code></td><td>The parameter of the documented function</td></tr>
+            </table>
+            <p>A name that refers to nothing stays plain text and is no error. Brackets inside code, <code>[text](address)</code>
+                and the boxes of a task list are never references.</p>
+        </chapter>
     </chapter>
     <chapter title="Lines that start with a number sign" id="number-sign-lines">
         <p>A line that starts with <code>#</code> is a directive, a comment or a reserved attribute line. Only the

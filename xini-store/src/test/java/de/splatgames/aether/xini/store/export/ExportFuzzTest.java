@@ -22,7 +22,7 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonLimits;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -143,6 +143,6 @@ class ExportFuzzTest {
     @NotNull
     private static XiniValue reveal(@Nullable final XiniValue value) {
         java.util.Objects.requireNonNull(value, "value");
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 }

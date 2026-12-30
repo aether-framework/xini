@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
@@ -280,7 +281,7 @@ final class FlowTyping {
         if (view.returnType() != null) {
             result = this.checker.annotation(view.returnType());
         } else {
-            result = given != null ? given.getLast() : this.inference.site("closure result", span);
+            result = given != null ? given.getLast() : this.inference.site(span);
         }
         final Body body = new Body(Owner.FUNCTION, result);
         this.bodies.push(body);
@@ -379,6 +380,11 @@ final class FlowTyping {
         final Draft node = Draft.with(Draft.Kind.CALL_VALUE, span, CheckType.ERROR, callee);
         if (type.form() == CheckType.Form.FUNCTION) {
             node.type = this.inference.yielded(type.arguments().getLast());
+            final CaretRecorder caret = this.checker.caret();
+            if (caret != null) {
+                caret.callee(span, callee.target instanceof final ConfigurationTarget.Key key
+                        ? new CaretTypes.Callee.Key(key, type) : new CaretTypes.Callee.Value(name, type));
+            }
             return this.checker.arguments(node, name, type.arguments().subList(0, type.arguments().size() - 1),
                     arguments) ? node : Draft.error(span);
         }
@@ -496,7 +502,7 @@ final class FlowTyping {
     Draft whileLoop(@NotNull final WhileExprView view, @NotNull final Span span) {
         final Draft node = Draft.of(Draft.Kind.WHILE, span, CheckType.UNIT);
         this.scopes.open();
-        node.children.add(this.checker.condition(view.letCondition(), view.condition(), span));
+        node.children.add(this.checker.condition(view.letCondition(), view.condition(), view.body(), span));
         node.children.add(this.round(view.body(), new Loop(null), span));
         this.scopes.close();
         return node;

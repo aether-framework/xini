@@ -48,6 +48,12 @@ class ValueExamplesTest {
     }
 
     @Test
+    @DisplayName("the quantity amount is exact in the written unit")
+    void quantityAmount() {
+        assertEquals(List.of("1.5", "minute"), ValueExamples.quantityAmount());
+    }
+
+    @Test
     @DisplayName("value basics return kind type literal and Java list")
     void valueBasics() {
         assertEquals(List.of(XiniValueKind.INTEGER, XiniType.STRING, "[1, 2]", List.of(1, 2)),
@@ -59,6 +65,13 @@ class ValueExamplesTest {
     void valueSwitch() {
         assertEquals("7", ValueExamples.valueSwitch(XiniValue.of(7)));
         assertEquals("[1]", ValueExamples.valueSwitch(XiniValue.of(List.of(XiniValue.of(1)))));
+    }
+
+    @Test
+    @DisplayName("display example shows XINI literals, a mask and a script without its source")
+    void valueDisplay() {
+        assertEquals(List.of("50", "[1, 2]", "***", "${ <15 characters at app.xini:4:12> }"),
+                ValueExamples.valueDisplay());
     }
 
     @Test

@@ -1,0 +1,11 @@
+#xini 1.1
+#module first
+#scripts allow
+script {
+    pub struct P { x: int }
+    pub struct Q { p: P }
+    pub enum E { A, B(int) }
+    pub fn p() -> P = P { x: 1 };
+    pub fn q() -> Q = Q { p: p() };
+    pub fn b() -> E = E::B(3);
+}

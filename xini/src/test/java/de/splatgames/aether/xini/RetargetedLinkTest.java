@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.exception.XiniSaveConflictException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
+import de.splatgames.aether.xini.internal.access.EditResults;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.store.XiniSaveOptions;
 import org.jetbrains.annotations.NotNull;
@@ -78,7 +79,7 @@ class RetargetedLinkTest {
         } else {
             assertAll(
                     () -> assertThat(result.codes()).containsExactly("XINI4031"),
-                    () -> assertThat(result.failure()).isInstanceOf(XiniSaveConflictException.class),
+                    () -> assertThat(EditResults.failure(result)).isInstanceOf(XiniSaveConflictException.class),
                     () -> assertThat(result.render()).contains("its path leads to another file now"),
                     () -> assertThat(result.files()).extracting(XiniSaveResult.FileOutcome::status)
                             .containsExactly(XiniSaveResult.Status.CONFLICT),

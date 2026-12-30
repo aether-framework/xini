@@ -1,0 +1,34 @@
+#xini 1
+#scripts allow
+script {
+    enum Side { Top, Bottom }
+    struct Box { width: int, height: string, ratio: double, open: bool, side: Side, note: string?, tags: List<int> }
+    struct Pair { left: int, right: int }
+    fn area(b: Box) -> int = b.width;
+    fn sum(p: Pair) -> int = p.left + p.right;
+    fn small() -> Box = Box { width: 3, height: "", ratio: 0.0, open: false, side: Side::Top, note: None, tags: [] };
+    fn rows() -> Box = Box {
+        width: 4, // in blocks
+        height: "x",
+        ratio: 0.0,
+        open: false,
+        side: Side::Top,
+        note: None,
+        tags: []
+    };
+    fn trailing() -> Pair = Pair {
+        right: 5,
+        left: 0,
+    };
+    fn empty() -> Pair = Pair { left: 0, right: 0 };
+    fn open() -> Pair = Pair {
+        left: 0,
+        right: 0,
+    };
+}
+a = ${ area(small()) }
+b = ${ area(rows()) }
+c = ${ sum(trailing()) }
+d = ${ sum(empty()) }
+e = ${ sum(open()) }
+f = ${ sum(Pair { right: 6, left: 0, }) }

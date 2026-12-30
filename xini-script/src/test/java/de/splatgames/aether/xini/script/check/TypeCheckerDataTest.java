@@ -50,7 +50,7 @@ class TypeCheckerDataTest {
             @@ ~ Map<string, int> ~ ["a": 1, "b": 2] ~ {string:a = int:1, string:b = int:2}
             @@ ~ Map<int, List<double>> ~ [1: [1.5]] ~ {int:1 = [double:1.5]}
             n: int ~ (int, string) ~ (n, "a") ~ (n, string:a)
-            @@ ~ (int, (int, boolean)) ~ (1, (2, true)) ~ (int:1, (int:2, boolean:true))
+            @@ ~ (int, (int, bool)) ~ (1, (2, true)) ~ (int:1, (int:2, bool:true))
             @@ ~ int? ~ Some(5) ~ Some(int:5)
             @@ ~ (int?)? ~ Some(Some(5)) ~ Some(Some(int:5))
             xs: List<int> ~ int ~ xs[0] ~ xs[int:0]
@@ -78,35 +78,35 @@ class TypeCheckerDataTest {
     @ParameterizedTest(name = "{1}")
     @DisplayName("each wrong part is one report at the part")
     @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
-            @@ ~ let v = [1, "a"]; 0 ~ 14 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            @@ ~ let xs = []; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `xs`; add an annotation
-            @@ ~ let m = [:]; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `m`; add an annotation
-            @@ ~ let n = None; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `n`; add an annotation
-            @@ ~ let r = Ok(1); 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `r`; add an annotation
-            @@ ~ let xs = [nope]; 0 ~ 12 ~ XINI2201 ~ cannot find `nope` in this scope
-            @@ ~ let xs = [nope]; let s = "a" + xs[0]; 0 ~ 12 ~ XINI2201 ~ cannot find `nope` in this scope
-            @@ ~ let xs = [nope]; let i = xs[0] + 1; 0 ~ 12 ~ XINI2201 ~ cannot find `nope` in this scope
-            @@ ~ let p: int? = 5; 0 ~ 16 ~ XINI2301 ~ mismatched types: expected `int?`, found `int`
+            @@ ~ let v = [1, "a"]; 0 ~ 14 ~ XINI2301 ~ expected `int`, but this is `string`
+            @@ ~ let xs = []; 0 ~ 6 ~ XINI2304 ~ the type of `xs` is not clear; write it after the name
+            @@ ~ let m = [:]; 0 ~ 6 ~ XINI2304 ~ the type of `m` is not clear; write it after the name
+            @@ ~ let n = None; 0 ~ 6 ~ XINI2304 ~ the type of `n` is not clear; write it after the name
+            @@ ~ let r = Ok(1); 0 ~ 6 ~ XINI2304 ~ the type of `r` is not clear; write it after the name
+            @@ ~ let xs = [nope]; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
+            @@ ~ let xs = [nope]; let s = "a" + xs[0]; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
+            @@ ~ let xs = [nope]; let i = xs[0] + 1; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
+            @@ ~ let p: int? = 5; 0 ~ 16 ~ XINI2301 ~ expected `int?`, but this is `int`
             @@ ~ let m = [1.5: "x"]; 0 ~ 11 ~ XINI2315 ~ `double` cannot be a map key
             @@ ~ let m = [[1]: "x"]; 0 ~ 11 ~ XINI2315 ~ `List<int>` cannot be a map key
             @@ ~ let t: (int, int) = (1, 2, 3); 0 ~ 22 ~ XINI2301 ~ \
-            mismatched types: expected `(int, int)`, found `(int, int, int)`
-            @@ ~ let t: (int, string) = (1, 2); 0 ~ 29 ~ XINI2301 ~ mismatched types: expected `string`, found `int`
+            expected `(int, int)`, but this is `(int, int, int)`
+            @@ ~ let t: (int, string) = (1, 2); 0 ~ 29 ~ XINI2301 ~ expected `string`, but this is `int`
             t: (int, int) ~ t.2 ~ 4 ~ XINI2209 ~ no field or method `2` on type `(int, int)`
             t: (int, int) ~ t.00 ~ 4 ~ XINI2209 ~ no field or method `00` on type `(int, int)`
             n: int ~ n.cores ~ 4 ~ XINI2209 ~ no field, method or unit `cores` on type `int`
             s: string ~ let c = s[0]; 0 ~ 10 ~ XINI2307 ~ operator `[]` is not defined for `string`
-            xs: List<int> ~ xs["a"] ~ 5 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            m: Map<string, int> ~ m[1] ~ 4 ~ XINI2301 ~ mismatched types: expected `string`, found `int`
+            xs: List<int> ~ xs["a"] ~ 5 ~ XINI2301 ~ expected `int`, but this is `string`
+            m: Map<string, int> ~ m[1] ~ 4 ~ XINI2301 ~ expected `string`, but this is `int`
             n: int ~ n ?? 1 ~ 2 ~ XINI2307 ~ operator `??` is not defined for `int`
-            a: int? ~ a ?? "x" ~ 7 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 arguments, found 0
-            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 arguments, found 0
-            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 arguments, found 2
-            @@ ~ let v = [[], [1], "a"]; 0 ~ 20 ~ XINI2301 ~ mismatched types: expected `List<int>`, found `string`
+            a: int? ~ a ?? "x" ~ 7 ~ XINI2301 ~ expected `int`, but this is `string`
+            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 argument, but gets 0
+            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 argument, but gets 0
+            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 argument, but gets 2
+            @@ ~ let v = [[], [1], "a"]; 0 ~ 20 ~ XINI2301 ~ expected `List<int>`, but this is `string`
             @@ ~ let xs = []; let y = xs[0].a; 0 ~ 23 ~ XINI2304 ~ \
-            cannot infer the type of `expression`; add an annotation
-            @@ ~ let xs = []; let y = xs[0]; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `xs`; add an annotation
+            the type of this expression is not clear; put it in a variable with a type first
+            @@ ~ let xs = []; let y = xs[0]; 0 ~ 6 ~ XINI2304 ~ the type of `xs` is not clear; write it after the name
             """)
     void reportsMistakes(@NotNull final String parameters, @NotNull final String body, final int column,
                          @NotNull final String code, @NotNull final String message) {

@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.internal.bind.TypeTokenReads;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
@@ -36,6 +37,7 @@ import de.splatgames.aether.xini.read.XiniEntry;
 import de.splatgames.aether.xini.read.XiniLenient;
 import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.schema.XiniKey;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
@@ -53,6 +55,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Provides presence tests and typed access over one configuration view.
@@ -82,9 +85,11 @@ import java.util.Map;
  *
  * <p>A path may hold both a value and descendants. {@link #toTree()} then stores the value under {@code $value} before
  * the descendants. An actual path segment with that name is quoted and does not collide. Untyped listings keep secret
- * values masked. Computed keys are listed in every script mode; their values are available only in effective text mode,
- * as {@link de.splatgames.aether.xini.model.value.ScriptText} objects rather than strings. Listings never execute
- * scripts.
+ * values masked. Key listings name computed keys in every script mode. Without an option, {@link #toMap()} and
+ * {@link #toTree()} follow the effective script mode of the file: under {@code allow} they run the script of every
+ * computed key, under {@code text} they give a {@link de.splatgames.aether.xini.model.value.ScriptText} object rather
+ * than a string, and under {@code deny} they fail with {@code XINI5004}. Only {@link XiniExport.Computed#OMIT OMIT}
+ * and {@link XiniExport.Computed#SOURCE SOURCE} guarantee that a listing runs no script.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=facadeSections :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nhost = \"0.0.0.0\"\nport = 8080\n"
@@ -285,7 +290,9 @@ public interface XiniSection {
      * @throws NullPointerException if {@code path} is {@code null}
      * @throws IllegalArgumentException if the path is malformed
      * @throws XiniMissingKeyException if nothing is defined at the path ({@code XINI5000})
-     * @throws XiniTypeException if the path defines no function ({@code XINI5005})
+     * @throws XiniTypeException if the path defines no function ({@code XINI5005}), or if a parameter or the result has
+     *                           a type that no configuration key can have, such as a function type or a tuple
+     *                           ({@code XINI5006})
      * @throws XiniScriptDeniedException if the defining file does not run its scripts ({@code XINI5004})
      */
     @NotNull
@@ -363,7 +370,10 @@ public interface XiniSection {
      *
      * <p>A scalar value, whatever its type, gives its canonical text: {@code "8080"} for an integer, {@code "30s"} for
      * a duration. A list or a map has no single text and is refused with {@code XINI5001}, as any other read of
-     * the wrong type is. A section is no value; it is reported as a missing key.
+     * the wrong type is. A section is no value; it is reported as a missing key. A loader with
+     * {@link de.splatgames.aether.xini.load.XiniLoader.Builder#strictStrings()} also refuses, with
+     * {@code XINI5001}, a key declared with another type than {@code string} or {@code string?}, here and in
+     * {@link #findString(String)}.
      *
      * @param path dotted path relative to this view; empty for the view itself
      * @return decoded string view
@@ -707,6 +717,10 @@ public interface XiniSection {
 
     /**
      * Reads a required decimal.
+     *
+     * <p>A {@code float} or {@code double} value gives the number as the file writes it, without its suffix, also
+     * with more digits than the binary carrier holds. {@link #getDouble(String)} of the same key gives the carrier,
+     * so the two can differ.
      *
      * @param path dotted path relative to this view; empty for the view itself
      * @return decimal value
@@ -1459,6 +1473,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final String path, @NotNull final Class<T> type);
@@ -1496,6 +1512,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final String path, @NotNull final Class<T> type,
@@ -1516,9 +1534,70 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @Nullable
     <T> T find(@NotNull final String path, @NotNull final Class<T> type);
+
+    /**
+     * Reads a required value as the generic type a token captures, for example a list of lists.
+     *
+     * <p>A token over a plain class reads exactly as {@link #get(String, Class)}. A collection type reads every element
+     * with the rules of the flat getters; an element that does not match is {@code XINI5001} naming the element's
+     * path, for example {@code s.matrix[1][0]}, and an element of a {@code secret} key is masked there as everywhere.
+     * A token whose outermost type is {@code Optional} returns {@code Optional.empty()} for an absent value instead of
+     * failing. The accepted types are listed on {@link XiniTypeToken}.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=readTypeToken :
+     * final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
+     * final List<List<Integer>> matrix = config.get("s.matrix",
+     *         new XiniTypeToken<List<List<Integer>>>() { });
+     * return matrix;
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param <T> captured type
+     * @param path dotted path relative to this view; empty for the view itself
+     * @param type token of the requested type
+     * @return converted value
+     * @throws NullPointerException if {@code path} or {@code type} is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed, or no getter reads the innermost class
+     * @throws XiniMissingKeyException with {@code XINI5000} for absence, unless the outermost type is
+     *                                 {@code Optional}
+     * @throws XiniTypeException with {@code XINI5001}, {@code XINI5002}, {@code XINI5003}, or {@code XINI5007}, as
+     *                           applicable to the value or one of its elements
+     * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
+     * @throws XiniScriptFailedException if the script of a computed value fails
+     * @since 0.2.0
+     */
+    @NotNull
+    default <T> T get(@NotNull final String path, @NotNull final XiniTypeToken<T> type) {
+        return Objects.requireNonNull(TypeTokenReads.read(this, path, type, true), "read");
+    }
+
+    /**
+     * Finds a value as the generic type a token captures.
+     *
+     * <p>Reads as {@link #get(String, XiniTypeToken)} and returns {@code null} for an absent value; a token whose
+     * outermost type is {@code Optional} returns {@code Optional.empty()} instead.
+     *
+     * @param <T> captured type
+     * @param path dotted path relative to this view; empty for the view itself
+     * @param type token of the requested type
+     * @return converted value, or {@code null} for absence
+     * @throws NullPointerException if {@code path} or {@code type} is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed, or no getter reads the innermost class
+     * @throws XiniTypeException with {@code XINI5001}, {@code XINI5002}, {@code XINI5003}, or {@code XINI5007}, as
+     *                           applicable to the value or one of its elements
+     * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
+     * @throws XiniScriptFailedException if the script of a computed value fails
+     * @since 0.2.0
+     */
+    @Nullable
+    default <T> T find(@NotNull final String path, @NotNull final XiniTypeToken<T> type) {
+        return TypeTokenReads.read(this, path, type, false);
+    }
 
     /**
      * Reads a required value as a supported Java scalar or record class.
@@ -1535,6 +1614,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final XiniPath path, @NotNull final Class<T> type);
@@ -1554,6 +1635,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final XiniPath path, @NotNull final Class<T> type,
@@ -1573,6 +1656,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @Nullable
     <T> T find(@NotNull final XiniPath path, @NotNull final Class<T> type);
@@ -1580,11 +1665,15 @@ public interface XiniSection {
     /**
      * Binds this section to a public record with default options.
      *
+     * <p>With the defaults a key or child section that no component binds is the error {@code XINI5053}, so a
+     * misspelt key fails here. Pass {@link BindOptions#ignoreUnknownKeys()} where the section also holds keys for
+     * someone else.
+     *
      * @param <T> record type
      * @param type exact record class
      * @return constructed record
      * @throws NullPointerException if {@code type} is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or a key is not bound by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1594,12 +1683,15 @@ public interface XiniSection {
     /**
      * Binds this section to a record reachable by the caller's lookup.
      *
+     * <p>Unknown keys are errors, as with {@link #bind(Class)}; {@link #bind(Class, BindOptions)} with
+     * {@code BindOptions.defaults().withLookup(lookup).ignoreUnknownKeys()} relaxes that.
+     *
      * @param <T> record type
      * @param type exact record class
      * @param lookup lookup able to reach the canonical constructor and nested records
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or a key is not bound by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1609,13 +1701,16 @@ public interface XiniSection {
     /**
      * Binds a subsection to a public record with default options.
      *
+     * <p>Unknown keys are errors, as with {@link #bind(Class)}; {@link #bind(String, Class, BindOptions)} relaxes that.
+     *
      * @param <T> record type
      * @param path dotted path relative to this view
      * @param type exact record class
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code path} is malformed
-     * @throws XiniBindException if the subsection or any component cannot be bound;
+     * @throws XiniBindException if the subsection or any component cannot be bound or a key is not bound by any
+     *         component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1624,6 +1719,10 @@ public interface XiniSection {
 
     /**
      * Binds this section with explicit immutable options.
+     *
+     * <p>The options decide how a key that no component binds is reported: as the error {@code XINI5053} with
+     * {@link BindOptions#defaults()}, as a warning that a throwing bind drops with
+     * {@link BindOptions#warnUnknownKeys()}, or not at all with {@link BindOptions#ignoreUnknownKeys()}.
      *
      * <!-- @formatter:off -->
      * {@snippet lang=java id=bindRecord :
@@ -1639,12 +1738,41 @@ public interface XiniSection {
      * @param options lookup, naming, unknown-key and codec options
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or, unless the options relax it, a key is not bound
+     *         by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
     @NotNull
     <T extends Record> T bind(@NotNull final Class<T> type, @NotNull final BindOptions options);
+
+    /**
+     * Binds a subsection with explicit immutable options, as {@code section(path).bind(type, options)} does.
+     *
+     * <p>With {@link BindOptions#defaults()} a key that no component binds is the error {@code XINI5053};
+     * {@link BindOptions#ignoreUnknownKeys()} and {@link BindOptions#warnUnknownKeys()} relax that.
+     *
+     * @param <T> record type
+     * @param path dotted path relative to this view
+     * @param type exact record class
+     * @param options lookup, naming, unknown-key and codec options
+     * @return constructed record
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed
+     * @throws XiniBindException if the subsection or any component cannot be bound or, unless the options relax it, a
+     *         key is not bound by any component;
+     *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
+     *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
+     * @since 0.2.0
+     */
+    @NotNull
+    default <T extends Record> T bind(@NotNull final String path, @NotNull final Class<T> type,
+                                      @NotNull final BindOptions options) {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(options, "options");
+        return this.section(path).bind(type, options);
+    }
 
     /**
      * Tries to bind this section with default options.
@@ -1659,7 +1787,8 @@ public interface XiniSection {
      *
      * @param <T> record type
      * @param type exact record class
-     * @return success with possible warnings, or a captured binding failure
+     * @return success with possible warnings, or a captured binding failure; with the defaults a key that no
+     *         component binds is a failure with {@code XINI5053}
      * @throws NullPointerException if {@code type} is {@code null}
      */
     @NotNull
@@ -1668,6 +1797,9 @@ public interface XiniSection {
 
     /**
      * Tries to bind this section with explicit options.
+     *
+     * <p>With {@link BindOptions#defaults()} a key that no component binds makes the result a failure with
+     * {@code XINI5053}; with {@link BindOptions#warnUnknownKeys()} the result succeeds and holds the warnings.
      *
      * @param <T> record type
      * @param type exact record class
@@ -1922,6 +2054,16 @@ public interface XiniSection {
      * under the unquoted key {@code $map}, preserving its distinction from a section map; an actual segment with either
      * name is quoted and remains distinct. Secret and computed values follow {@link #toMap()}.
      *
+     * <p>A section {@code [s.limits]} with the key {@code a} and a key {@code limits = {a = 1}} in section {@code s}
+     * therefore give two trees, {@code {s={limits={a=1}}}} and {@code {s={limits={$map={a=1}}}}}:
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=facadeTreeMapWrapper :
+     * final XiniConfig section = Xini.parse("#xini 1\n[s.limits]\na = 1\n");
+     * final XiniConfig value = Xini.parse("#xini 1\n[s]\nlimits = {a = 1}\n");
+     * return List.of(section.toTree(), value.toTree());
+     * }
+     * <!-- @formatter:on -->
+     *
      * @return unmodifiable nested insertion-ordered map
      * @throws XiniScriptDeniedException with {@code XINI5004} and one diagnostic per computed key when any listed
      *                                  computed key is denied; no partial map is returned and no script is evaluated
@@ -1931,4 +2073,78 @@ public interface XiniSection {
     @NotNull
     @Unmodifiable
     Map<String, Object> toTree();
+
+    /**
+     * Returns a flat map from canonical relative paths to plain values, with computed keys handled as the option says.
+     *
+     * <p>Every key that is not computed maps as in {@link #toMap()}. A computed key follows the option:
+     * <ul>
+     *   <li>{@link XiniExport.Computed#EVALUATE EVALUATE} is {@link #toMap()} itself, with its failures.</li>
+     *   <li>{@link XiniExport.Computed#OMIT OMIT} leaves every computed key out and evaluates nothing, in every
+     *       script mode; a section that holds only computed keys gives an empty map.</li>
+     *   <li>{@link XiniExport.Computed#SOURCE SOURCE} maps a computed key to its script as a {@code String} written
+     *       as in the file, {@code ${ ... }}, and evaluates nothing. It needs script mode {@code text} or
+     *       {@code allow} in the file of every listed computed key.</li>
+     * </ul>
+     * A {@code secret} computed key stays a masked {@link XiniValue.Secret}, whose {@code toString()} is {@code ***},
+     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view. Under
+     * {@code SOURCE}, once a file of the load writes {@code secret} anywhere, before a key, a function or a field,
+     * every computed key of a file whose effective script mode is not {@code allow} is masked the same way, because
+     * such a script was never checked for what it reads. Under {@code EVALUATE} in script mode {@code text}, any
+     * other computed key is a {@link de.splatgames.aether.xini.model.value.ScriptText} holding its script as the file
+     * writes it.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=facadeComputedListings :
+     * final XiniConfig config = Xini.loader().scripts(ScriptMode.TEXT).load(XiniSource.text("app.xini",
+     *         "#xini 1\n#scripts text\nbase: int = 2\nd: int = ${ self.base * 2 }\n"));
+     * return List.of(config.toMap(XiniExport.Computed.OMIT), config.toMap(XiniExport.Computed.SOURCE));
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable insertion-ordered flat map in the order of {@link #keys()}, without left-out keys
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException with {@code XINI5004} and one diagnostic per computed key, under
+     *                                   {@code EVALUATE} when a listed computed key is denied and under {@code SOURCE}
+     *                                   when the file of a listed computed key runs under script mode {@code deny};
+     *                                   no partial map is returned
+     * @throws XiniScriptFailedException under {@code EVALUATE}, as {@link #toMap()} throws it
+     * @throws UnsupportedOperationException if an implementation outside this library supports only
+     *                                       {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    default Map<String, Object> toMap(@NotNull final XiniExport.Computed computed) {
+        if (Objects.requireNonNull(computed, "computed") == XiniExport.Computed.EVALUATE) {
+            return this.toMap();
+        }
+        throw new UnsupportedOperationException("this section view supports only Computed.EVALUATE");
+    }
+
+    /**
+     * Returns a tree of nested maps, with computed keys handled as the option says.
+     *
+     * <p>The tree has the shape of {@link #toTree()}, built from the values that {@link #toMap(XiniExport.Computed)}
+     * gives for the same option: a key that the option leaves out is not in the tree, and a section that only such
+     * keys made appear is not in it either. A script under {@code SOURCE} is a {@code String}, never wrapped under
+     * {@code $map}, and is masked under the same rule as in {@link #toMap(XiniExport.Computed)}.
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable nested insertion-ordered map
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException as {@link #toMap(XiniExport.Computed)} throws it
+     * @throws XiniScriptFailedException under {@code EVALUATE}, as {@link #toTree()} throws it
+     * @throws UnsupportedOperationException if an implementation outside this library supports only
+     *                                       {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    default Map<String, Object> toTree(@NotNull final XiniExport.Computed computed) {
+        if (Objects.requireNonNull(computed, "computed") == XiniExport.Computed.EVALUATE) {
+            return this.toTree();
+        }
+        throw new UnsupportedOperationException("this section view supports only Computed.EVALUATE");
+    }
 }

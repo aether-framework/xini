@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.store.internal;
 
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -222,5 +224,57 @@ class ItemExtentTest {
                         .isEqualTo(TextChange.of(14, 6, "")),
                 () -> assertThat(withoutComment.removal(CommentRemoval.NONE))
                         .isEqualTo(TextChange.of(4, 6, "")));
+    }
+
+    @Test
+    @DisplayName("documentation leaves with its item in every mode and other comments stay")
+    void documentationLeavesWithItsItem() {
+        final String text = "a = 1\r\n; one\r\n/// d\r\n; two\r\n  /// e\r\n  k = 1 ; c\r\nj = 2\r\n";
+        final ItemExtent extent = ItemExtent.of(EditSupport.entry(EditSupport.parseDocs(text), 1));
+        assertAll(
+                () -> assertThat(extent.attachedStart()).isEqualTo(7),
+                () -> assertThat(extent.documentation()).isEqualTo("/// d\r\n  /// e\r\n"),
+                () -> assertThat(removed(text, extent, CommentRemoval.ATTACHED)).isEqualTo("a = 1\r\nj = 2\r\n"),
+                () -> assertThat(removed(text, extent, CommentRemoval.SAME_LINE))
+                        .isEqualTo("a = 1\r\n; one\r\n; two\r\nj = 2\r\n"),
+                () -> assertThat(removed(text, extent, CommentRemoval.NONE))
+                        .isEqualTo("a = 1\r\n; one\r\n; two\r\n  ; c\r\nj = 2\r\n"));
+    }
+
+    @Test
+    @DisplayName("a mode that keeps comments removes the documentation of an item without a comment of its own")
+    void removesDocumentationWithoutOtherComments() {
+        final String text = "/// d\nk = 1\nj = 2\n";
+        final ItemExtent extent = ItemExtent.of(EditSupport.entry(EditSupport.parseDocs(text), 0));
+        assertAll(
+                () -> assertThat(removed(text, extent, CommentRemoval.SAME_LINE)).isEqualTo("j = 2\n"),
+                () -> assertThat(removed(text, extent, CommentRemoval.NONE)).isEqualTo("j = 2\n"),
+                () -> assertThat(extent.toString()).doesNotContain("///"));
+    }
+
+    @Test
+    @DisplayName("documentation of the file belongs to no item")
+    void fileDocumentationIsNoItemComment() {
+        final String text = "\uFEFF//! file\r; c\r/// d\rk = 1\r";
+        final ItemExtent extent = ItemExtent.of(EditSupport.entry(EditSupport.parseDocs(text), 0));
+        assertAll(
+                () -> assertThat(extent.attachedStart()).isEqualTo(10),
+                () -> assertThat(removed(text, extent, CommentRemoval.ATTACHED)).isEqualTo("\uFEFF//! file\r"));
+    }
+
+    /**
+     * Applies one removal to the text it belongs to.
+     *
+     * @param text complete source text
+     * @param extent extent of the removed item
+     * @param mode comment-retention mode
+     * @return the text without the item
+     */
+    @NotNull
+    private static String removed(@NotNull final String text, @NotNull final ItemExtent extent,
+                                  @NotNull final CommentRemoval mode) {
+        final TextChange change = extent.removal(mode);
+        assertThat(change).isNotNull();
+        return text.substring(0, change.offset()) + change.replacement() + text.substring(change.end());
     }
 }

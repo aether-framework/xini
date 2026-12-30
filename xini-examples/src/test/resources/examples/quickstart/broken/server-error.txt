@@ -1,4 +1,4 @@
-error[XINI1102]: `server.port` expects `int`, found text `8O80`
+error[XINI1102]: `8O80` is text, but `server.port` needs `int`
  --> server.xini:5:13
   |
 5 | port: int = 8O80

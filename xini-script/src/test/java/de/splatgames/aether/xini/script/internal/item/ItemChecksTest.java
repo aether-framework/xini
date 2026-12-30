@@ -161,8 +161,8 @@ class ItemChecksTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("the body of a check gives a truth value or a result")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            self.n > 0                                    ~ boolean
-            self.n > 0 && root.s.n < 9                    ~ boolean
+            self.n > 0                                    ~ bool
+            self.n > 0 && root.s.n < 9                    ~ bool
             self.gone > 0                                 ~ XINI2501
             """)
     void checks(@NotNull final String text, @NotNull final String expected) {
@@ -172,6 +172,8 @@ class ItemChecksTest {
     @Test
     @DisplayName("the methods that a path can end on are the built-in methods of a section")
     void sectionMethods() {
-        assertThat(ReadCollector.SECTION_METHODS).containsExactlyInAnyOrder("keys", "sections", "has", "get");
+        assertThat(ReadCollector.sectionMethods(0)).containsExactlyInAnyOrder("keys", "sections", "has", "get");
+        assertThat(ReadCollector.sectionMethods(1)).containsExactlyInAnyOrder("keys", "sections", "has", "get",
+                "to_string", "type_name");
     }
 }

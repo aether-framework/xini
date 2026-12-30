@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+script {
+    struct Size { w: int, h: int }
+    fn width(s: Size) -> int = match s { Size { w, h: _ } => w };
+}
+a = ${ let _extra = 2; 1 }
+b = ${ width(Size { w: 3, h: 4 }) }

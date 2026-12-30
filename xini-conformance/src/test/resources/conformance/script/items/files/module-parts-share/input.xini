@@ -1,0 +1,8 @@
+#xini 1.1
+#scripts allow
+#include 'shop/module.xini'
+script { use shop::count; }
+n = ${ count() }
+total = ${ shop::total() }
+cents = ${ shop::make().cents }
+kind = ${ shop::make().type_name() }

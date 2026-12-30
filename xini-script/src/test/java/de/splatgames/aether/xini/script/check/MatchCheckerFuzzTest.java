@@ -736,6 +736,7 @@ class MatchCheckerFuzzTest {
     }
 
     @NotNull
+    @SuppressWarnings("removal")
     private static TypeTable types() {
         return TypeTable.create(
                 Map.of(PAIR.type().declaration(), new TypeTable.StructType(PAIR.type().declaration(),

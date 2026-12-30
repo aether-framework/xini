@@ -235,8 +235,7 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
             this.complete(this.open(), XiniKind.ERROR);
             valid = false;
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
         this.optionalMarks();
         this.complete(type, tuple ? XiniKind.TUPLE_TYPE : XiniKind.PAREN_TYPE);
         return valid;
@@ -265,7 +264,8 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
             this.complete(error, XiniKind.ERROR);
             valid = false;
         } else {
-            final int closer = this.context.closer(this.parser().currentIndex());
+            final int opener = this.parser().currentIndex();
+            final int closer = this.context.closer(opener);
             this.bump();
             final int previous = this.context.narrow(closer);
             final int start = this.parser().currentIndex();
@@ -287,8 +287,7 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
                     valid = false;
                 }
             }
-            this.context.widen(previous);
-            this.bump();
+            this.context.close(previous, opener);
         }
         if (this.context.kind() == XiniKind.ARROW) {
             arrow = true;
@@ -327,18 +326,20 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Consumes one identifier in a type-name position and reserves {@code Self}.
+     * Consumes one identifier in a type-name position and reserves {@code Self} outside library files.
      */
     private void typeName() {
         final int index = this.parser().currentIndex();
-        if (this.parser().tokens().textEquals(index, "Self")) {
+        if (!this.context.library() && this.parser().tokens().textEquals(index, "Self")) {
             this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", "Self")))
                     .label(Label.primary(this.context.span(index)))
                     .help("write the type's name")
                     .build());
+            this.context.errorToken();
+            return;
         }
-        this.context.name();
+        this.context.usedName();
     }
 
     /**
@@ -376,9 +377,8 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
      * @return exclusive raw index at or before the active bound
      */
     private int refusedTypeEnd(final int start) {
-        final int closer = this.context.closer(start);
-        if (closer > start) {
-            return this.context.next(closer);
+        if (this.context.closer(start) > start) {
+            return this.context.after(start);
         }
         if (this.context.kindAt(start) == XiniKind.FN) {
             return this.refusedFunctionEnd(start);
@@ -426,9 +426,8 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
                     || kind == XiniKind.R_PAREN || kind == XiniKind.GT)) {
                 return cursor;
             }
-            final int closer = this.context.closer(cursor);
-            if (closer > cursor) {
-                cursor = this.context.next(closer);
+            if (this.context.closer(cursor) > cursor) {
+                cursor = this.context.after(cursor);
             } else {
                 if (kind == XiniKind.LT) {
                     angles++;

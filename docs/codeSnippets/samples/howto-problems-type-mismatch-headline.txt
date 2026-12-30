@@ -1,1 +1,1 @@
-error[XINI1102]: `server.port` expects `int`, found string `8080`
+error[XINI1102]: `8080` is a string, but `server.port` needs `int`

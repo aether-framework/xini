@@ -1,0 +1,7 @@
+warning[XINI2814]: `assert` hides the check function `xini.prelude::assert`
+ --> mem:/input.xini:3:13
+  |
+3 | script { fn assert(a: bool) -> bool = a; }
+  |             ^^^^^^
+  |
+  | = help: rename it, or call `xini.prelude::assert` where the check is meant

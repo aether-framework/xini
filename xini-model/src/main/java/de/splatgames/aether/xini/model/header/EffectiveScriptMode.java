@@ -50,7 +50,8 @@ public final class EffectiveScriptMode {
     /**
      * Explains why an effective script mode has its value.
      *
-     * <p>Callers that switch over the constants keep a {@code default} branch. A later minor release can add a reason.
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

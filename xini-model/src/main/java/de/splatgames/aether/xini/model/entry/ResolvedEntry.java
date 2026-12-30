@@ -82,8 +82,10 @@ public final class ResolvedEntry {
      * @throws NullPointerException if an argument or occurrence is {@code null}
      * @throws IllegalArgumentException if the path is root, provenance is empty, a declaration path differs, or the
      * winner count is not one
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public ResolvedEntry(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance) {
         this(path, provenance, null, ModifierSet.empty());
     }
@@ -97,8 +99,10 @@ public final class ResolvedEntry {
      * @throws NullPointerException if a required argument or occurrence is {@code null}
      * @throws IllegalArgumentException if the path is root, provenance is empty, a declaration path differs, or the
      * winner count is not one
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public ResolvedEntry(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance,
                   @Nullable final XiniType declaredType) {
         this(path, provenance, declaredType, ModifierSet.empty());
@@ -114,8 +118,10 @@ public final class ResolvedEntry {
      * @throws NullPointerException if a required argument or occurrence is {@code null}
      * @throws IllegalArgumentException if the path is root, provenance is empty, a declaration path differs, or the
      * winner count is not one
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public ResolvedEntry(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance,
                   @Nullable final XiniType declaredType, @NotNull final ModifierSet modifiers) {
         this.path = Objects.requireNonNull(path, "path");

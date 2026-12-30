@@ -1,0 +1,4 @@
+#xini 1.1
+#include 'shop.xini'
+#scripts allow
+t = ${ self.x.type_name() }

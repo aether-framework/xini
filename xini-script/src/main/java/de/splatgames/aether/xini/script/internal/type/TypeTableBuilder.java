@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -44,7 +45,9 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.script.type.internal.TypeAccess;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
@@ -209,7 +212,7 @@ public final class TypeTableBuilder {
             builder.context.checkCancelled();
             resolvers.put(entry.getKey(), new FileTypeResolver(entry.getKey(), entry.getValue(), aliases, enums));
         }
-        return TypeTable.create(builder.structs, enums, aliases, builder.constants,
+        return TypeAccess.table(builder.structs, enums, aliases, builder.constants,
                 builder.signatures, builder.methods, builder.fileTypes, resolvers, builder.quantityItems);
     }
 
@@ -461,7 +464,10 @@ public final class TypeTableBuilder {
     }
 
     /**
-     * Lowers all implementation methods and validates their local target.
+     * Lowers all implementation methods and validates their target, a type of any file of the same module.
+     *
+     * <p>The method names of one type are checked across all files of its module, so a name that two files declare
+     * for the same type is a duplicate.
      */
     private void lowerImpls() {
         for (final Map.Entry<ResourceId, List<ImplDeclView>> fileEntry : this.implViews.entrySet()) {
@@ -565,20 +571,23 @@ public final class TypeTableBuilder {
      * @param file implementation file
      * @param span target name span
      * @param name normalized target name
-     * @return same-file nominal declaration, or {@code null}
+     * @return struct or enum of a file of the same module, or {@code null}
      */
     @Nullable
     private XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final Span span,
                                        @NotNull final String name) {
+        final boolean inModule = this.context.get(XiniModelQueries.HEADER, new FileKey(this.key, file))
+                .moduleName() != null;
+        final String expected = inModule ? "struct or enum of this module" : "struct or enum of this file";
         final ScriptScopes.Lookup lookup = this.scopes.resolve(file, name, XiniNamespace.TYPE);
         if (lookup.resolution() instanceof final Resolution.Found<XiniSymbol> found) {
-            if (found.symbol() instanceof final XiniSymbol.Item item && item.file().equals(file)
-                    && (item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM)) {
-                return item;
+            final XiniSymbol.Item target = this.scopes.implTarget(file, name);
+            if (target != null) {
+                return target;
             }
             final String kind = found.symbol() instanceof final XiniSymbol.Item item
                     ? item.kind().phrase() : found.symbol() instanceof XiniSymbol.Import ? "imported type" : "symbol";
-            this.wrongKind(span, "struct or enum of this file", kind, name);
+            this.wrongKind(span, expected, kind, name);
             return null;
         }
         for (final XiniNamespace namespace : List.of(XiniNamespace.VALUE, XiniNamespace.EXTERN)) {
@@ -588,12 +597,12 @@ public final class TypeTableBuilder {
                         ? item.kind().phrase()
                         : found.symbol() instanceof final XiniSymbol.Import binding
                         ? binding.target().kind().phrase() : "constant";
-                this.wrongKind(span, "struct or enum of this file", kind, name);
+                this.wrongKind(span, expected, kind, name);
                 return null;
             }
         }
         if (isBuiltInType(name) || this.quantitiesByFile.get(file).find(name) != null) {
-            this.wrongKind(span, "struct or enum of this file", "type", name);
+            this.wrongKind(span, expected, "type", name);
         } else {
             this.unknown(span, name);
         }
@@ -649,7 +658,8 @@ public final class TypeTableBuilder {
     @NotNull
     private TypeLowering lowerer(@NotNull final ResourceId file) {
         return new TypeLowering(file, this.scopes, this.quantityItems::get, this.aliases,
-                this.context.diagnostics(), this.context.cancellation(), this.reportCount);
+                this.context.diagnostics(), this.context.cancellation(), this.reportCount,
+                () -> this.context.get(XiniScriptQueries.USE_SITE, new FileKey(this.key, file)));
     }
 
     /**
@@ -715,6 +725,9 @@ public final class TypeTableBuilder {
         final String name = ScriptIdentifiers.normalize(view.nameToken().text());
         final ScriptScopes.Lookup lookup;
         if (view.qualifier().isEmpty()) {
+            if (PreludeNames.typeOf(this.scopes, file, name) != null) {
+                return null;
+            }
             lookup = this.scopes.resolve(file, name, XiniNamespace.TYPE);
         } else {
             final String text = String.join(".", view.qualifier().stream().map(SyntaxToken::text).toList());
@@ -732,7 +745,7 @@ public final class TypeTableBuilder {
     }
 
     /**
-     * Checks whether a public declaration writes a same-file private nominal type or alias in its signature.
+     * Checks whether a public declaration writes a private nominal type or alias of its own module in its signature.
      *
      * <p>The check applies to each written name and does not expand a public alias after reporting its own target.
      * This keeps a signature that writes a public alias valid even when the alias transparently lowers to a private
@@ -755,7 +768,7 @@ public final class TypeTableBuilder {
             final TypeView current = syntax.pop();
             if (current instanceof final NamedTypeView named && named.nameToken() != null) {
                 final XiniSymbol.Item declaration = this.typeTarget(owner.file(), named);
-                if (declaration != null && declaration.file().equals(owner.file())
+                if (declaration != null && this.sameModule(declaration.file(), owner.file())
                         && !this.visibility.getOrDefault(declaration, false)) {
                     this.privateType(named.syntax().span(), declaration);
                     return;
@@ -769,6 +782,23 @@ public final class TypeTableBuilder {
                 syntax.push(children.get(index));
             }
         }
+    }
+
+    /**
+     * Reports whether two files are one file or files of the same module, which share their private names.
+     *
+     * @param first one file
+     * @param second the other file
+     * @return whether private declarations of one are visible in the other
+     * @since 0.2.0
+     */
+    private boolean sameModule(@NotNull final ResourceId first, @NotNull final ResourceId second) {
+        if (first.equals(second)) {
+            return true;
+        }
+        final ModuleTable table = this.context.get(XiniModelQueries.MODULE_TABLE, this.key);
+        final ModuleName module = table.nameOf(first);
+        return module != null && table.isMember(module, first) && table.isMember(module, second);
     }
 
     /**
@@ -915,6 +945,8 @@ public final class TypeTableBuilder {
                             XiniScriptCodes.PRIVATE_ITEM.message(Arg.code("name", declaration.name().text()),
                                     Arg.code("module", moduleText)))
                     .primary(span, "used in a `pub` signature")
+                    .help("a `pub` signature needs `pub` types; add `pub` to `"
+                            + declaration.name().text() + "`")
                     .build());
         }
     }

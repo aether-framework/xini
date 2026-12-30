@@ -37,6 +37,10 @@ import org.jetbrains.annotations.Range;
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe.
  *
+ * <p>The modules of the standard library that a file includes with {@code xini:} count toward neither
+ * {@link #maxFiles()} nor a byte limit nor {@link #maxIncludeDepth()}: their text is fixed and part of XINI. An include
+ * directive that names one still counts toward the number of include requests, which bounds the work of a load.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */
@@ -268,6 +272,10 @@ public final class LoadLimits {
     /**
      * Returns a copy with another per-file byte limit.
      *
+     * <p>This limit is checked after the file has been read. What bounds the read itself is the byte limit of the
+     * decoder of the resolver, see {@code XiniResolvers.decoder}; give it the same value, or a larger file is held in
+     * memory before it is refused.
+     *
      * @param max the positive bounded limit
      * @return a new limit set
      * @throws IllegalArgumentException if {@code max} is outside the documented range
@@ -282,6 +290,9 @@ public final class LoadLimits {
 
     /**
      * Returns a copy with another total-byte limit.
+     *
+     * <p>Once one file does not fit into what is left, every later file of the load is refused without being read,
+     * also a small one that would fit. The outcome does not depend on the sizes of later files.
      *
      * @param max the positive limit
      * @return a new limit set

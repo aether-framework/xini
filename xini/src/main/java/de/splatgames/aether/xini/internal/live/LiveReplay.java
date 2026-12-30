@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.diagnostic.XiniReloadCodes;
 import de.splatgames.aether.xini.exception.XiniException;
+import de.splatgames.aether.xini.internal.access.ReloadResults;
 import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.state.LiveLayer;
@@ -196,10 +197,10 @@ final class LiveReplay {
                                                       @NotNull final Set<XiniPath> settled) {
         final List<ReplaySearch.Change> changes = new ArrayList<>();
         for (final XiniPath path : live.paths()) {
-            if (options.keepsPending() && live.pending().contains(path) && !settled.contains(path)) {
+            if (ReloadResults.keepsPending(options) && live.pending().contains(path) && !settled.contains(path)) {
                 changes.add(new ReplaySearch.Change(path, true));
             }
-            if (options.keepsVolatile() && live.overlay(path) != null) {
+            if (ReloadResults.keepsVolatile(options) && live.overlay(path) != null) {
                 changes.add(new ReplaySearch.Change(path, false));
             }
         }

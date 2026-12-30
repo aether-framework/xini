@@ -1,0 +1,6 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+[t]
+a: int = ${ let l: List<int> = [1, 2]; l.len() }
+b: int = ${ let l: xini.prelude::List<int> = [1, 2]; l.len() }

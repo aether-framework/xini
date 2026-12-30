@@ -1,0 +1,9 @@
+#xini 1
+#include 'm.xini'
+#scripts allow
+script { use m::x; use m::noop as assert; use m::opt as None; fn x() -> string = "own"; }
+[t]
+a = ${ x() }
+b = ${ assert(4) }
+c = ${ None() }
+d = ${ match 7 { None => 1 } }

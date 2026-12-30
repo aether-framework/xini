@@ -73,7 +73,8 @@ class AnnotationLoweringTest {
         final FileKey file = new FileKey(load.key(), load.key().root());
         return AnnotationLowering.of(load.key().root(), load.evaluator().get(XiniScriptQueries.SCOPES, load.key()),
                 load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file),
-                load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), sink, Cancellation.NONE);
+                load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), sink, Cancellation.NONE,
+                List::of);
     }
 
     @Test
@@ -116,6 +117,6 @@ class AnnotationLoweringTest {
 
         assertThatThrownBy(() -> seam.lower(null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> AnnotationLowering.of(load.key().root(), null, null, null, Diagnostics.create(),
-                Cancellation.NONE)).isInstanceOf(NullPointerException.class);
+                Cancellation.NONE, List::of)).isInstanceOf(NullPointerException.class);
     }
 }

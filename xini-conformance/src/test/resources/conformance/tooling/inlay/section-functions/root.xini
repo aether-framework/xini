@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[door]
+fn open(width: int, fast: bool) -> int { width }
+a = ${ self.open(1, true) }
+[house]
+b = ${ root.door.open(2, false) }

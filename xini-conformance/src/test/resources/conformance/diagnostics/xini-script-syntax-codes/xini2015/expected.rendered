@@ -1,7 +1,7 @@
-warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
- --> mem:/input.xini:2:6
+warning[XINI2015]: 1 script in this file will not run: the header has no valid `#scripts` directive
+ --> mem:/input.xini:2:10
   |
 2 | open k = ${ 1 }
-  |      ^ first script form
+  |          ^^ first script
   |
   | = help: request execution with `#scripts allow` in the header; the host must grant it

@@ -1,0 +1,21 @@
+#xini 1
+#scripts allow
+script {
+    fn wide(x: long) -> long = x;
+    fn real(x: double) -> double = x;
+    fn text(x: string) -> string = x;
+    fn small(x: int) -> int = x;
+    fn block(n: int) -> long {
+        let m = n + 1;
+        m
+    }
+}
+n: int = 3
+a = ${ wide(self.n) }
+b = ${ wide(self.n + 1) }
+c = ${ real(self.n) }
+d = ${ text(self.n) }
+e = ${ text(-self.n) }
+f = ${ text(5) }
+g = ${ small(wide(7)) }
+h = ${ block(1) }

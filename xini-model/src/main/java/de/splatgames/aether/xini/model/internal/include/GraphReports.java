@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.model.internal.include;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
@@ -30,6 +32,7 @@ import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.load.internal.GraphLoad;
 import de.splatgames.aether.xini.model.load.internal.StoredNames;
 import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +56,14 @@ import java.util.Objects;
 final class GraphReports {
 
     /**
+     * The directive that needs its file to exist.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String INCLUDE = "#include";
+
+    /**
      * Prevents construction of the static report factory.
      *
      * @throws AssertionError always
@@ -68,13 +79,16 @@ final class GraphReports {
      * @param fact framework facts parallel to the edge
      * @param graph public graph used to reconstruct chains
      * @param limits configured finite limits
+     * @param text the text of the file that holds the directive
      * @return a new diagnostic with the edge path as primary label
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code edge} is not failed
+     * @throws IllegalStateException if the failure belongs to a refused prefixed request, which is never an edge
      */
     @NotNull
     static Diagnostic edge(@NotNull final IncludeEdgeInfo edge, @NotNull final GraphLoad.EdgeFact fact,
-                           @NotNull final XiniSourceGraph graph, @NotNull final LoadLimits limits) {
+                           @NotNull final XiniSourceGraph graph, @NotNull final LoadLimits limits,
+                           @NotNull final String text) {
         Objects.requireNonNull(edge, "edge");
         Objects.requireNonNull(fact, "fact");
         Objects.requireNonNull(graph, "graph");
@@ -90,12 +104,22 @@ final class GraphReports {
                             edge.detail() == null ? "the resolver refused the request" : edge.detail())));
             case RESERVED_SCHEME -> Diagnostic.builder(XiniIncludeCodes.RESERVED_SCHEME,
                     XiniIncludeCodes.RESERVED_SCHEME.message())
-                    .help("rename the file or use a relative path");
+                    .help("rename the file or use a relative path")
+                    .help("the standard library needs `#xini 1.1`");
+            case LIBRARY_DAMAGED -> Diagnostic.builder(XiniIncludeCodes.LIBRARY_INTEGRITY,
+                    XiniIncludeCodes.LIBRARY_INTEGRITY.message(Arg.code("module", edge.written())))
+                    .help("the XINI jar is damaged; replace it");
+            case UNKNOWN_LIBRARY_MODULE, MALFORMED_LIBRARY_REQUEST, UNKNOWN_PREFIX ->
+                    throw new IllegalStateException("a refused prefixed request is no edge of the graph");
             case NOT_FOUND -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_NOT_FOUND,
                     XiniIncludeCodes.INCLUDE_NOT_FOUND.message(path))
                     .help("write `#include?` when the file may be absent");
             case DENIED -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_OUTSIDE_ROOTS,
                     XiniIncludeCodes.INCLUDE_OUTSIDE_ROOTS.message(path));
+            case AMBIGUOUS -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_AMBIGUOUS,
+                    XiniIncludeCodes.INCLUDE_AMBIGUOUS.message(path, Arg.text("reason",
+                            edge.detail() == null ? "several members answer it" : edge.detail())))
+                    .help("load the root from the member it belongs to: a file, a resource or a memory root");
             case UNREADABLE -> Diagnostic.builder(XiniIncludeCodes.FILE_UNREADABLE,
                     XiniIncludeCodes.FILE_UNREADABLE.message(path, Arg.text("reason",
                             edge.detail() == null ? "the resource could not be read" : edge.detail())));
@@ -117,7 +141,17 @@ final class GraphReports {
                     XiniIncludeCodes.LOAD_TOO_LARGE.message(Arg.number("limit", limits.maxTotalBytes())))
                     .help("raise the limit with `LoadLimits.withMaxTotalBytes(long)`");
         };
-        final Diagnostic.Builder _ = builder.primary(edge.directive(), null);
+        final Span directive = edge.directive();
+        final Diagnostic.Builder _ = builder.primary(directive, null);
+        int behind = Math.min(directive.start(), text.length());
+        while (behind > 0 && (text.charAt(behind - 1) == ' ' || text.charAt(behind - 1) == '\t')) {
+            behind--;
+        }
+        if (failure == IncludeEdgeInfo.Failure.NOT_FOUND && text.startsWith(INCLUDE, behind - INCLUDE.length())) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely(
+                    "Allow missing file with `#include?`",
+                    TextEdit.insert(directive.unit(), behind, "?")));
+        }
         if (failure == IncludeEdgeInfo.Failure.DENIED && edge.detail() != null) {
             final Diagnostic.Builder _ = builder.note(edge.detail());
         }
@@ -198,7 +232,8 @@ final class GraphReports {
                                     Arg.path("request", ModelReports.bounded(edge.request())),
                                     Arg.path("actual", actual)))
                     .primary(edge.directive(), null)
-                    .help("write the path as the file is named: `" + actual + "`")
+                    .child(ModelReports.note(NoteKind.HELP, "write the path as the file is named: {name}",
+                            Arg.code("name", actual)))
                     .build());
         }
         return List.copyOf(result);

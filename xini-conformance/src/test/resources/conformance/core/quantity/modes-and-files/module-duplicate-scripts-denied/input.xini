@@ -1,0 +1,4 @@
+#xini 1
+#scripts deny
+#include 'shop/module.xini'
+w: shop::Ticks = 3t

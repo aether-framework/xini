@@ -29,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Identifiers, severities, summaries and templates are stable API. Constants are immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -40,12 +43,12 @@ public enum XiniTypeSyntaxCodes implements CodeDeclaration {
      * Reports source that does not form a syntactic type reference.
      */
     MALFORMED_TYPE(CodeSpec.of("XINI1101", Severity.ERROR, "malformed type",
-            "malformed type; expected {expected}")),
+            "{problem}")),
     /**
      * Reports a committed unit declaration whose head, body or trailer is malformed.
      */
     MALFORMED_UNIT_DECLARATION(CodeSpec.of("XINI1120", Severity.ERROR, "malformed unit declaration",
-            "malformed unit declaration; expected {expected}")),
+            "this `unit` is not written correctly; expected {expected}")),
     /**
      * Reports a unit declaration written after the first section header.
      */

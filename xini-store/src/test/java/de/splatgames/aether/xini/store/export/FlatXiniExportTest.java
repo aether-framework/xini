@@ -20,7 +20,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -77,10 +77,10 @@ class FlatXiniExportTest {
 
             root: int = 1
             secret pw: string = "hunter2"
-            delay: Ticks = 90sec
-            l: List<Ticks> = [1sec, 2sec]
+            delay: Ticks = 1minute30sec
+            l: List<Ticks> = [20t, 40t]
             o: int? = 1
-            m: Map<string, List<int>> = {a = [1]}
+            m: Map<string, List<int>> = { a = [1] }
             big: bigint = 123456789012345678901234567890
             pe: period = P1M
             t: time = 10:15
@@ -98,7 +98,7 @@ class FlatXiniExportTest {
             x: int = 3
 
             [s]
-            read-only volatile required deprecated("say \\"hi\\"") k: string = "v"
+            deprecated("say \\"hi\\"") required read-only volatile k: string = "v"
 
             [db]
             secret p: int = 5
@@ -119,12 +119,12 @@ class FlatXiniExportTest {
     }
 
     @Test
-    @DisplayName("by default secrets are masked without a type annotation and keep their secret flag")
+    @DisplayName("by default secrets are written as the placeholder and keep their secret flag")
     void defaultMasksSecrets() {
         final String text = flat(FIXTURE, XiniExport.flatXini());
         assertAll(
-                () -> assertThat(text).contains("secret pw = \"***\"\n"),
-                () -> assertThat(text).contains("[db]\nsecret p = \"***\"\n"),
+                () -> assertThat(text).contains("secret pw = <redacted>\n"),
+                () -> assertThat(text).contains("[db]\nsecret p = <redacted>\n"),
                 () -> assertThat(text).doesNotContain("hunter2"));
     }
 
@@ -212,7 +212,7 @@ class FlatXiniExportTest {
     void listOfQuantities() {
         assertThat(flat("#xini 1\nunit Ticks: long { t = 1, sec = 20t }\nl: List<Ticks> = [20t, 40t]\n",
                 XiniExport.flatXini()))
-                .isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n\nl: List<Ticks> = [1sec, 2sec]\n");
+                .isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n\nl: List<Ticks> = [20t, 40t]\n");
     }
 
     @Test
@@ -229,7 +229,7 @@ class FlatXiniExportTest {
     void modifierOrder() {
         assertThat(flat("#xini 1\nfinal required secret volatile read-only k = 1\n",
                 XiniExport.flatXini().withSecrets(XiniExport.Secrets.REVEAL)))
-                .isEqualTo("#xini 1\n\nread-only volatile secret required k: int = 1\n");
+                .isEqualTo("#xini 1\n\nrequired secret read-only volatile k: int = 1\n");
     }
 
     @Test
@@ -248,6 +248,75 @@ class FlatXiniExportTest {
         final String once = flat(FIXTURE, XiniExport.flatXini().withSecrets(XiniExport.Secrets.REVEAL));
         final String twice = flat(once, XiniExport.flatXini().withSecrets(XiniExport.Secrets.REVEAL));
         assertThat(twice).isEqualTo(once);
+    }
+
+    @Test
+    @DisplayName("an export keeps the unit a quantity or size was written in")
+    void writtenUnitsAreKept() {
+        final String source = """
+                #xini 1
+                unit Length: long { nm = 1, um = 1000nm, mm = 1000um, cm = 10mm, m = 1000mm, inch = 25400000nm,
+                    ft = 12inch }
+                a: Length = 254mm
+                b: Length = 3048mm
+                c: Length = 10inch
+                d: Length = 0.5inch
+                l: List<Length> = [120inch, 254mm]
+                s: size = 1024KB
+                t: size = 1000KiB
+                """;
+        final String text = flat(source, XiniExport.flatXini());
+
+        assertThat(text).contains("a: Length = 254mm\n", "b: Length = 3048mm\n", "c: Length = 10inch\n",
+                "d: Length = 0.5inch\n", "l: List<Length> = [120inch, 254mm]\n", "s: size = 1024KB\n",
+                "t: size = 1000KiB\n");
+        assertEquivalent(ExportFixtures.load(source), ExportFixtures.load(text));
+        assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);
+    }
+
+    @Test
+    @DisplayName("the JSON export of a flat export that was loaded again is the JSON export of the file")
+    void jsonIsStableOverAFlatRoundTrip() {
+        final String source = """
+                #xini 1
+                unit Mass: long { mg = 1, g = 1000mg, kg = 1000g }
+                unit Length: long { um = 1, inch = 25400um, m = 1000000um }
+                a: Mass = 1kg0g2mg
+                b: Mass = 0kg0g
+                c: Mass = 1.5kg
+                d: Mass = 1kg500g
+                e: Mass = 1.2345kg
+                f: Mass = 0.5kg
+                g: Mass = 0kg500g
+                h: Length = 1m1inch
+                i: Length = 0m0inch
+                l: List<Mass> = [1kg0g2mg, 0kg0g]
+                s: size = 0MB
+                t: size = 1_500kB
+                u: size = 1.5KiB
+                v: List<size> = [0kB, 1.50MB]
+                """;
+        final String json = ExportFixtures.text(source, XiniExport.json().withIndent(0));
+        final String text = flat(source, XiniExport.flatXini());
+
+        assertThat(json).contains("\"a\":{\"value\":1000002,\"unit\":\"mg\"}",
+                "\"b\":{\"value\":0,\"unit\":\"g\"}", "\"d\":{\"value\":1.5,\"unit\":\"kg\"}",
+                "\"g\":{\"value\":500,\"unit\":\"g\"}", "\"i\":{\"value\":0,\"unit\":\"inch\"}",
+                "\"s\":{\"value\":0,\"unit\":\"MB\"}", "\"t\":{\"value\":1500,\"unit\":\"kB\"}",
+                "\"v\":[{\"value\":0,\"unit\":\"kB\"},{\"value\":1.5,\"unit\":\"MB\"}]");
+        assertThat(text).contains("a: Mass = 1kg2mg\n", "b: Mass = 0g\n", "g: Mass = 500g\n", "i: Length = 0inch\n",
+                "s: size = 0MB\n", "t: size = 1500kB\n", "v: List<size> = [0kB, 1.5MB]\n");
+        assertThat(ExportFixtures.text(text, XiniExport.json().withIndent(0))).isEqualTo(json);
+        assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);
+    }
+
+    @Test
+    @DisplayName("a duration is written in the largest unit that divides it, whatever unit it was written in")
+    void durationsFollowTheirOwnRule() {
+        final String text = flat("#xini 1\na: duration = 1.5h\nb: duration = 90s\nc: duration = 120s\n"
+                + "d: size = 1.5KiB\n", XiniExport.flatXini());
+        assertThat(text).isEqualTo("#xini 1\n\na: duration = 90min\nb: duration = 90s\nc: duration = 2min\n"
+                + "d: size = 1.5KiB\n");
     }
 
     @Test
@@ -307,6 +376,33 @@ class FlatXiniExportTest {
     @NotNull
     private static XiniValue unwrap(@org.jetbrains.annotations.Nullable final XiniValue value) {
         java.util.Objects.requireNonNull(value, "value");
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
+    }
+
+    @Test
+    @DisplayName("a decimal with a large exponent is written with an exponent and loads as the same decimal")
+    void largeDecimalsKeepTheirExponent() {
+        final String text = flat("""
+                #xini 1
+                a: decimal = 1e999999999
+                b: decimal = -12.50e-999999999
+                c: decimal = 1e3
+                d: decimal = 2.50
+                l: List<decimal> = [12.50e30]
+                m: Map<string, decimal> = {k = 1e-300}
+                """, XiniExport.flatXini());
+
+        assertAll(
+                () -> assertThat(text).isEqualTo("""
+                        #xini 1
+
+                        a: decimal = 1E+999999999
+                        b: decimal = -1.250E-999999998
+                        c: decimal = 1E+3
+                        d: decimal = 2.50
+                        l: List<decimal> = [1.250E+31]
+                        m: Map<string, decimal> = { k = 1E-300 }
+                        """),
+                () -> assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text));
     }
 }

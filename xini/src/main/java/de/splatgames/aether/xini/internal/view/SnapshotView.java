@@ -138,7 +138,7 @@ public final class SnapshotView extends ReadView implements XiniSnapshot {
     @NotNull
     @Override
     public String renderWarnings() {
-        return this.state.plan().render(this.state.warnings(), false, XiniRender.DEFAULT_MAX_DIAGNOSTICS);
+        return this.state.plan().render(this.state.warnings(), false, XiniRender.plain().maxDiagnostics());
     }
 
     /**
@@ -234,6 +234,16 @@ public final class SnapshotView extends ReadView implements XiniSnapshot {
                 final EntryRead read = ReadView.evaluate(
                         captured, XiniPath.root(), captured.read(entry.path()), "export");
                 return read.kind() == EntryRead.Kind.VALUE ? read.value() : null;
+            }
+
+            /**
+             * Reports whether a file of the load writes {@code secret}.
+             *
+             * @return whether a script that was not analysed may read a secret
+             */
+            @Override
+            public boolean writesSecret() {
+                return SnapshotView.this.state.writesSecret();
             }
 
             /**

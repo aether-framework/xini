@@ -70,6 +70,17 @@ public record ParamListView(@NotNull SyntaxNode syntax) implements AstView {
     }
 
     /**
+     * Reports whether a library method takes its receiver as {@code mut self}.
+     *
+     * @return whether {@code mut} stands before {@code self}, {@code false} in every file that is not a library file
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean isMutSelf() {
+        return NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.MUT)) != null;
+    }
+
+    /**
      * Returns named parameters in document order.
      *
      * @return a fresh unmodifiable parameter list

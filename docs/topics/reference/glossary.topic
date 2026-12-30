@@ -4,7 +4,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="glossary" title="Glossary">
-    <link-summary>Look up the terms used across the XINI documentation.</link-summary>
+    <link-summary id="summary">Look up the terms that the XINI documentation uses, each with one short definition.</link-summary>
+    <web-summary rel="summary"/>
     <p>Each definition names one preferred term and the meaning it carries in XINI.</p>
     <deflist type="medium">
         <def title="Codec" id="term-codec">
@@ -28,6 +29,9 @@
         <def title="Language level" id="term-language-level">
             <p>The grammar a file is read with: plain INI or XINI.</p>
         </def>
+        <def title="Lint" id="term-lint">
+            <p>A warning with a name, such as missing-docs, whose level the command line can set; a loader sets the levels of the documentation lints only.</p>
+        </def>
         <def title="Loader" id="term-loader">
             <p>The object that loads configurations, all with the same options.</p>
         </def>
@@ -35,7 +39,7 @@
             <p>A keyword before a key or a section that changes how it may be overridden, read or written.</p>
         </def>
         <def title="Module name" id="term-module-name">
-            <p>The name a file gives itself so that other files can include it by that name.</p>
+            <p>The name a file gives itself with #module, which grants, scripts and quantity types use to refer to it.</p>
         </def>
         <def title="Path" id="term-path">
             <p>The full name of a key or a section, made of its section names and its key name.</p>

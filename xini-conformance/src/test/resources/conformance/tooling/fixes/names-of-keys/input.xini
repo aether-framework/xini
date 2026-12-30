@@ -1,0 +1,13 @@
+#xini 1
+#scripts allow
+top: int = 1
+[server]
+slots: int = 4
+fn twice(x: int) -> int = x * 2
+a = ${ slots * 4 }
+b = ${ top + 1 }
+c = ${ twice(5) }
+d = ${ "\{slots} slots" }
+[server.pool]
+slots: int = 9
+e = ${ slots }

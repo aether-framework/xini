@@ -1,0 +1,10 @@
+#xini 1.1
+#include 'm.xini'
+#include 'old.xini'
+#scripts allow
+script { fn max(a: int, b: int) -> int = 0; }
+[t]
+a: int = ${ root.u.larger(3) }
+b: int = ${ root.u.library(3) }
+c: int = ${ root.old.larger(3) }
+d = ${ max(3, 4) }

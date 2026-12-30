@@ -55,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Scripts of one published state: the memo cells of its computed keys, the program bound to them and the executor
@@ -122,6 +123,14 @@ public final class ScriptState {
      */
     @Nullable
     private final HostedProgram hosted;
+
+    /**
+     * Threads that run an evaluation of this state right now.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final Set<Thread> evaluating = ConcurrentHashMap.newKeySet();
 
     /**
      * Limits of the evaluations a getter starts, or {@code null} for {@link #NONE}.
@@ -307,7 +316,26 @@ public final class ScriptState {
             throw new IllegalStateException("this state runs no scripts");
         }
         final ExecutionRequest tagged = request.withCancellation(new ProgramTag(own, request.cancellation()));
-        return shared.with(own, () -> memo.run(running, tagged));
+        final Thread thread = Thread.currentThread();
+        final boolean outermost = this.evaluating.add(thread);
+        try {
+            return shared.with(own, () -> memo.run(running, tagged));
+        } finally {
+            if (outermost) {
+                this.evaluating.remove(thread);
+            }
+        }
+    }
+
+    /**
+     * Reports whether the calling thread runs an evaluation of this state, as a function of the host does that runs on
+     * the thread of the evaluation.
+     *
+     * @return {@code true} inside an evaluation of this state on this thread
+     * @since 0.2.0
+     */
+    public boolean isEvaluatingHere() {
+        return this.evaluating.contains(Thread.currentThread());
     }
 
     /**
@@ -458,6 +486,23 @@ public final class ScriptState {
             case final ScriptOutcome.ReturnedError _ ->
                     throw new IllegalStateException("the evaluation of a key returned a function error");
         };
+    }
+
+    /**
+     * Returns an error of a running script with its mark on one line.
+     *
+     * @param diagnostic the error
+     * @return the narrowed error; the given one if this state runs no scripts
+     * @throws NullPointerException if {@code diagnostic} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public Diagnostic marked(@NotNull final Diagnostic diagnostic) {
+        Objects.requireNonNull(diagnostic, "diagnostic");
+        final QueryEvaluator evaluator = this.queries;
+        final LoadScripts loaded = this.scripts;
+        return evaluator == null || loaded == null ? diagnostic
+                : RuntimeMarks.narrowed(evaluator, loaded.load(), diagnostic);
     }
 
     /**

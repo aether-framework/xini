@@ -5,8 +5,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="syntax-diagnostics" title="Syntax diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI0001 to XINI2118 that this area can report.</link-summary>
-    <p>The chapters explain 98 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
+    <p>The chapters explain 113 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -15,7 +16,7 @@
     </chapter>
     <chapter title="XINI0002: malformed `#xini` marker" id="XINI0002">
         <secondary-label ref="error"/>
-        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version.</p>
+        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <code>XINI0004</code>.</p>
         <p>Write a major version with an optional minor version, and remove every other token from the marker line. The corrected marker then selects the requested supported language level.</p>
         <code-block lang="plain text"><![CDATA[#xini one]]></code-block>
     </chapter>
@@ -28,7 +29,7 @@
     </chapter>
     <chapter title="XINI0004: `#xini` line read as a comment" id="XINI0004">
         <secondary-label ref="warning"/>
-        <p>A marker-like line is read as a comment because it occurs outside the permitted marker position at INI level. It therefore does not select XINI syntax or a language version.</p>
+        <p>A marker-like line is read as a comment at INI level: it stands outside the permitted marker position, or it stands there but gives no version, as in <code>#xini rocks</code>, and the file is not named <code>.xini</code>. It therefore does not select XINI syntax or a language version.</p>
         <p>Move the <code>#xini</code> marker to line 1 when the file is intended to use XINI level. Otherwise leave the line as an ordinary INI comment.</p>
         <code-block lang="plain text"><![CDATA[; note
 #xini 1]]></code-block>
@@ -50,6 +51,18 @@
         <p>A <code>#xini</code> marker is ignored because the host forces the file to INI level. The marker remains an ordinary comment and does not enable XINI syntax.</p>
         <p>Remove the marker when INI level is intentional, which makes the file's treatment unambiguous. Otherwise stop forcing INI level so the marker can select XINI.</p>
         <code-block lang="plain text"><![CDATA[#xini 1]]></code-block>
+    </chapter>
+    <chapter title="XINI0008: name that needs a later language version" id="XINI0008">
+        <secondary-label ref="error"/>
+        <p>A name came into the language with a later version than the one this file declares in its first line. A file only sees what its own version has, so the name cannot be used here, whatever the files around it declare.</p>
+        <p>Raise the header to the version that the message names. If the file has to stay readable for an older version, write the line without the name.</p>
+        <p>For example: <code>xini.prelude::clamp(v, 0, 9)</code> needs <code>#xini 1.1</code>; in a file with <code>#xini 1</code>, write <code>clamp(v, 0, 9)</code>.</p>
+    </chapter>
+    <chapter title="XINI0009: deprecated feature" id="XINI0009">
+        <secondary-label ref="warning"/>
+        <p>The file uses a deprecated feature. A deprecated feature still works and keeps its meaning, but it warns from the language version of its deprecation on, and it is removed in a new major version for the files that declare that major version.</p>
+        <p>The message names the release line in which the feature was deprecated and the reason. When the feature has a successor, the help names it. Move the file to the successor before it declares the next major version; until then the warning is the only effect. The lint <code>deprecated-feature</code> controls this warning.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1]]></code-block>
     </chapter>
     <chapter title="XINI0010: malformed encoded input" id="XINI0010">
         <secondary-label ref="error"/>
@@ -130,9 +143,9 @@
     </chapter>
     <chapter title="XINI0031: unexpected token" id="XINI0031">
         <secondary-label ref="error"/>
-        <p>The parser found a token other than the token required by the configuration grammar. The location marks the first token that cannot belong to the expected form. Recovery retains the text so that later entries remain available.</p>
+        <p>Something unexpected stands at a place where the file format does not allow it, or a punctuation mark is missing before it. A message with "missing" names the mark that belongs before the marked place. Otherwise the message names what is expected there and what was found. Recovery retains the text so that later entries remain available.</p>
         <code-block lang="plain text"><![CDATA[a.b c = 1]]></code-block>
-        <p>Insert the expected token or remove the unexpected token. Check separators between path segments, keys, type annotations, and collection elements before changing a valid neighbouring token. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
+        <p>Add what is missing, or remove what does not belong there. Check separators between path segments, keys, type annotations, and collection elements before changing text beside them that is right. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
     </chapter>
     <chapter title="XINI0040: frontend limit exceeded" id="XINI0040">
         <secondary-label ref="error"/>
@@ -156,9 +169,51 @@
     </chapter>
     <chapter title="XINI0052: reserved attribute line" id="XINI0052">
         <secondary-label ref="error"/>
-        <p>A line that starts with <code>#[</code> or <code>#![</code> is reserved. A later XINI version gives attributes of the form <code>#[name(...)]</code> before a declaration and <code>#![name(...)]</code> for a whole file a meaning. Reserving the spelling now keeps an existing file from changing meaning silently when that version arrives.</p>
+        <p>A line that starts with <code>#[</code> or <code>#![</code> is reserved. A later XINI version gives attributes of the form <code>#[name(...)]</code> before a declaration and <code>#![name(...)]</code> for a whole file a meaning. The same spelling inside a <code>script { }</code> block is reported with this code over the whole attribute, and the item behind it is read as if the attribute were not there. A script takes the attributes <code>@deprecated("...")</code>, <code>@allow("...")</code> and <code>@volatile</code>. Reserving the spelling now keeps an existing file from changing meaning silently when that version arrives.</p>
         <p>Remove the line, or add a blank after the number sign to keep it as an ordinary comment. The line does not define configuration data. A commented-out <code>[section]</code> header or list element is written <code># [..]</code> or <code>;[..]</code>, not <code>#[..]</code>. At INI level the line is a comment and is never reported. <code># [x]</code>, <code>;[x]</code> and a <code>#[</code> inside a value are ordinary text.</p>
         <code-block lang="plain text"><![CDATA[#[derive(x)]]]></code-block>
+    </chapter>
+    <chapter title="XINI0100: doc comment without a declaration" id="XINI0100">
+        <secondary-label ref="error"/>
+        <p>A doc comment, one or more lines that start with <code>///</code>, stands where no declaration follows it. The text would be lost, because nothing in the file carries it.</p>
+        <p>A doc comment belongs directly above a key, a section header, a function, a check, a unit, a member of a unit or a <code>#define</code>. It documents nothing when a blank line, another directive, <code>script {</code>, the end of a unit list or the end of the file follows, or when it stands inside a list or a map. Move it to its declaration, document the key that holds the value, or write an ordinary comment with <code>;</code> or <code>#</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port the server listens on.
+
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0101: file doc outside the header" id="XINI0101">
+        <secondary-label ref="error"/>
+        <p>A line that starts with <code>//!</code> documents the whole file. It belongs at the top of the file, in the header, before every <code>///</code> line and outside every <code>#if</code>. A reader looks for the description of a file at its top, and what a file is does not depend on a condition.</p>
+        <p>This code is reported when the <code>//!</code> line stands behind the first section, key or other declaration, behind a <code>///</code> line, or inside a conditional branch. A <code>///</code> line before it still documents its own declaration, so only the <code>//!</code> line is reported.</p>
+        <p>Move the lines above the first section or declaration, next to the directives of the header, and out of every condition. To document the declaration below the line instead, write <code>///</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+port = 8080
+//! Settings of the web server.]]></code-block>
+    </chapter>
+    <chapter title="XINI0102: doc comment before several units on one line" id="XINI0102">
+        <secondary-label ref="error"/>
+        <p>A doc comment stands above a line of a unit list that holds more than one unit. It documents one member only, so it would be unclear which of the units on that line the text describes.</p>
+        <p>Put each unit on a line of its own and write the doc comment directly above the unit it describes. A unit list without doc comments may keep several units on one line.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+unit Distance: long {
+    /// One metre.
+    m = 1, km = 1000m
+}]]></code-block>
+    </chapter>
+    <chapter title="XINI0103: doc comment in script code without a target" id="XINI0103">
+        <secondary-label ref="warning"/>
+        <p>A <code>///</code> line in script code stands where it documents nothing: before a statement, inside an expression, before an <code>impl</code> block or a <code>use</code> item, or at the end of a block. A <code>//!</code> line in script code documents nothing either, since the documentation of a file stands in its header. The comment is still valid; it only says less than it seems to.</p>
+        <p>Put a <code>///</code> line directly above an item, a method, a field or a variant, write the documentation of the file as <code>//!</code> lines in its header, or turn the line into an ordinary comment with <code>//</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#scripts allow
+script {
+  /// Doubles a number.
+  fn twice(x: int) -> int {
+    // the result
+    x * 2
+  }
+}]]></code-block>
     </chapter>
     <chapter title="XINI0210: header directive in the body" id="XINI0210">
         <secondary-label ref="error"/>
@@ -191,15 +246,61 @@ port = 8080
     </chapter>
     <chapter title="XINI0221: reserved directive name" id="XINI0221">
         <secondary-label ref="error"/>
-        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
-        <p>The names <code>#feature</code>, <code>#preview</code> and <code>#unsafe</code> are reserved for a feature lifecycle and an unsafe opt-in that arrive in a later version. Remove the line; this version does not support it. For the other reserved names, use the specific alternative shown by the diagnostic help.</p>
+        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1; <code>#elifdef</code> and <code>#elifndef</code> get one with version 1.1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
+        <p>The name <code>#preview</code> is reserved: a preview feature is requested with <code>#feature preview &lt;name&gt; for &lt;release line&gt;</code>. The name <code>#unsafe</code> is reserved for an unsafe opt-in that arrives in a later version; remove the line. For the other reserved names, use the specific alternative shown by the diagnostic help.</p>
         <p>To keep a reserved line as an ordinary comment, add a blank after the number sign. Reserved lines do not define configuration data. At INI level the line is a comment and is never reported.</p>
-        <code-block lang="plain text"><![CDATA[#pragma once]]></code-block>
+        <code-block lang="plain text"><![CDATA[#strict]]></code-block>
+    </chapter>
+    <chapter title="XINI0223: unknown feature" id="XINI0223">
+        <secondary-label ref="error"/>
+        <p>A <code>#feature</code> line names a feature that this XINI release does not know. Names are never reused or deleted, so an unknown name is a misspelling, or the file asks for a feature of a newer release.</p>
+        <p>When a known name is close to the written one, the help suggests it. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
+        <code-block lang="plain text"><![CDATA[#feature preview syntax.tabels for 0.3]]></code-block>
+    </chapter>
+    <chapter title="XINI0224: `#feature` line for another release line" id="XINI0224">
+        <secondary-label ref="error"/>
+        <p>A <code>#feature</code> line is written for another release line than the running one. An experimental or preview feature may change between release lines, so a request is bound to the line its author read the feature in; a release of another line does not guess what the author meant.</p>
+        <p>The help depends on the direction. For an older line it says what the running release knows about the feature: still at the same stage, at the other unfinished stage, or withdrawn. Read the changes in the release notes, then write the running line. A feature that has become stable or deprecated since is not this error: its meaning is settled, so the line only gets the warning <code>XINI0227</code>. For a newer line, load the file with a release of that line.</p>
+        <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.1]]></code-block>
+    </chapter>
+    <chapter title="XINI0225: feature requested at the wrong stage" id="XINI0225">
+        <secondary-label ref="error"/>
+        <p>A <code>#feature</code> line names a feature at another stage than the one it has in this release. The stage word is part of the request, so the risk a file takes is visible on its line, and a file never moves from preview to experimental without its author writing it.</p>
+        <p>A feature that has become stable or deprecated is not this error: any stage word then gets only the warning <code>XINI0227</code>.</p>
+        <p>The help shows the corrected line with the stage the feature has. Read what the stage promises before you change the word: an experimental feature may change or disappear in the next release line, a preview feature is complete and expected to become stable.</p>
+        <code-block lang="plain text"><![CDATA[#feature experimental syntax.tables for 0.3]]></code-block>
+    </chapter>
+    <chapter title="XINI0226: withdrawn or removed feature" id="XINI0226">
+        <secondary-label ref="error"/>
+        <p>A <code>#feature</code> line names a withdrawn or removed feature. A withdrawn feature was dropped before it became stable; a removed feature was deprecated and is gone from the files that declare a new major version. Naming either one is an error, so the file does not silently lose a form it relies on.</p>
+        <p>The message names the release line and the reason, and the help names the successor when there is one. Move the file to the successor, or remove the line and the forms that used the feature.</p>
+        <code-block lang="plain text"><![CDATA[#feature experimental scripts.async for 0.4]]></code-block>
+    </chapter>
+    <chapter title="XINI0227: `#feature` line for a stable feature" id="XINI0227">
+        <secondary-label ref="warning"/>
+        <p>A <code>#feature</code> line names a stable or deprecated feature, and the message says which of the two. Such a feature is part of a language version and has no opt-in: a file uses it by declaring that version in its <code>#xini</code> marker, and the request line is not needed.</p>
+        <p>This is a warning, not an error. The line may name the running release line or an older one, and its stage word does not matter: a file written while the feature was still preview or experimental keeps loading after the library that reads it is upgraded to a release in which the feature is stable. A line for a newer release line than the running one stays the error <code>XINI0224</code>, and so does an older line while the feature is still preview or experimental, or once it is withdrawn or removed.</p>
+        <p>Remove the line, and declare the version the help names when the file declares a lower one. The file then keeps the feature with its stable meaning, which no later release changes for a file of that version. For a deprecated feature the help also names the successor when there is one.</p>
+        <p>The lint <code>stable-feature</code> controls this warning. The command line sets it with <code>-A</code>, <code>-W</code>, <code>-D</code> or <code>-F stable-feature</code>, and a host that runs its own query evaluator sets it in the evaluator's diagnostic policy. The <code>lint</code> method of the loader builder sets only the lints of the documentation check.</p>
+        <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.3]]></code-block>
+    </chapter>
+    <chapter title="XINI0228: feature that is not enabled" id="XINI0228">
+        <secondary-label ref="error"/>
+        <p>A form of an experimental or preview feature is used in a file for which the feature is not enabled. A feature is enabled only when the file requests it with a <code>#feature</code> line and the host grants it; silence on either side keeps it off, and the form is then an error instead of a stable meaning.</p>
+        <p>Without a request line the help shows the line to add and what the stage promises. With the line but without a grant it shows how the host enables the feature on the loader and on the command line. When the feature needs a later language version, the help also says which <code>#xini</code> marker to declare.</p>
+        <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.3]]></code-block>
+    </chapter>
+    <chapter title="XINI0229: too many `#feature` lines" id="XINI0229">
+        <secondary-label ref="error"/>
+        <p>A file has more than 32 <code>#feature</code> lines. The limit keeps the header readable and bounds the work of checking it; each line beyond the thirty-second is reported here and requests nothing.</p>
+        <p>Remove the lines of features this file does not use. A feature that a file names only once is enough, and a stable feature needs no line at all.</p>
+        <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0230: comment that looks like a directive" id="XINI0230">
         <secondary-label ref="warning"/>
         <p>A comment closely resembles a recognized directive name, or joins the exact name to an invalid following character, and remains inert. This warning helps find typographical mistakes and missing separating blanks without turning arbitrary number-sign comments into executable language constructs.</p>
-        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221.</p>
+        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221, and that of <code>#pragma</code> and <code>#once</code> as XINI0242.</p>
+        <p>In a file with <code>#xini 1.1</code> or later, a comment line <code>#experimental ...</code> suggests <code>#feature</code>.</p>
         <p>Use the suggested canonical spelling when the line is intended to be a directive. Otherwise rewrite the comment so its first word is not directive-shaped, or configure the lint policy to allow this warning.</p>
         <code-block lang="plain text"><![CDATA[#includes 'base.xini']]></code-block>
     </chapter>
@@ -208,6 +309,12 @@ port = 8080
         <p>An unknown script mode cannot select how computed configuration is handled. Language version 1 accepts only the bare words <code>deny</code>, <code>text</code> and <code>allow</code>, with lower-case spelling.</p>
         <p>Choose <code>deny</code> to prevent execution, <code>text</code> to expose script source as text through the appropriate API, or <code>allow</code> to request execution subject to the host grant. A quoted word is malformed directive syntax rather than a mode.</p>
         <code-block lang="plain text"><![CDATA[#scripts maybe]]></code-block>
+    </chapter>
+    <chapter title="XINI0242: directive that XINI does not have" id="XINI0242">
+        <secondary-label ref="error"/>
+        <p>The line names a directive of another language that XINI does not have. <code>#pragma</code> and <code>#once</code> guard a C header against being read twice. XINI needs no guard: every file is loaded once per load graph, however often it is included, so no language version gives these names a function.</p>
+        <p>Remove the line. To keep it as an ordinary comment, add a blank after the number sign. At INI level the line is a comment and is never reported.</p>
+        <code-block lang="plain text"><![CDATA[#pragma once]]></code-block>
     </chapter>
     <chapter title="XINI1000: string is not closed" id="XINI1000">
         <secondary-label ref="error"/>
@@ -262,7 +369,7 @@ Welcome]]></code-block>
     <chapter title="XINI1101: malformed type" id="XINI1101">
         <secondary-label ref="error"/>
         <p>A malformed type does not match the supported reference syntax. Type references begin with a name and may contain a module qualifier, type arguments, and question marks. The diagnostic labels the first token that prevents that structure from completing.</p>
-        <p>Correct the punctuation or supply the missing name. Type meaning and generic arity are checked later, so syntactically complete unknown types are accepted by the parser.</p>
+        <p>Correct the punctuation or supply the missing name. A list type is written <code>List&lt;int&gt;</code> and a map type <code>Map&lt;string, int&gt;</code>, with a capital letter. Type meaning and generic arity are checked later, so syntactically complete unknown types are accepted by the parser.</p>
         <code-block lang="plain text"><![CDATA[port: int[] = 1]]></code-block>
     </chapter>
     <chapter title="XINI1120: malformed unit declaration" id="XINI1120">
@@ -380,8 +487,8 @@ port = 1]]></code-block>
     </chapter>
     <chapter title="XINI1300: unknown modifier" id="XINI1300">
         <secondary-label ref="error"/>
-        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and may suggest a close spelling.</p>
-        <p>Correct the word or move it into the key position. Quote a key segment when its intended text would otherwise be read as separate words.</p>
+        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and the help names the modifier when the word is clearly a misspelling of one. A word close to <code>secret</code> is never named. No modifier is named either while the files of the load have another syntax error or another unknown word, or while one of them writes <code>secret</code>.</p>
+        <p>A line is <code>key = value</code>, so a key without <code>=</code> before its value is read this way too: <code>port 80</code> needs <code>port = 80</code>. Correct the word, add the missing <code>=</code>, or move the word into the key position. Quote a key segment when its intended text would otherwise be read as separate words.</p>
         <code-block lang="plain text"><![CDATA[raed-only x = 1]]></code-block>
     </chapter>
     <chapter title="XINI1301: repeated modifier" id="XINI1301">
@@ -445,6 +552,17 @@ key = 1
 workers = 4]]></code-block>
         <p>Repeat the intended section header after <code>#endif</code>, or move the entry into every applicable branch so that its containing section is explicit in all outcomes.</p>
     </chapter>
+    <chapter title="XINI1717: conditional directive between brackets" id="XINI1717">
+        <secondary-label ref="error"/>
+        <p>A line between the brackets of a list or the braces of a map or unit declaration starts with the name of a conditional directive: <code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code>. Directives act on whole lines of the file, so the line would be read as a comment and the value would keep every element, including those a condition was written to leave out.</p>
+        <code-block lang="plain text"><![CDATA[ports = [
+  80,
+#if debug
+  8080,
+#endif
+]]]></code-block>
+        <p>Move the directive outside the brackets, for example by writing the whole declaration in each branch. For a comment, put a blank behind the <code>#</code>. A line with the name of any other directive is a comment there.</p>
+    </chapter>
     <chapter title="XINI1720: invalid condition" id="XINI1720">
         <secondary-label ref="error"/>
         <p>The conditional expression contains invalid syntax or a value or operator outside the restricted condition language. Conditions accept boolean, integer, string, symbol, <code>defined</code>, comparison, negation, conjunction, disjunction, and parenthesized forms only.</p>
@@ -479,7 +597,7 @@ workers = 4]]></code-block>
     </chapter>
     <chapter title="XINI2004: number sign in a script" id="XINI2004">
         <secondary-label ref="error"/>
-        <p>A hash character is not valid as a comment opener inside a script. Script comments use slash-based forms, while hash comments belong to the surrounding configuration language. The rest of the script line is retained as one erroneous token to avoid misleading follow-up errors.</p>
+        <p>A hash character is not valid as a comment opener inside a script. Script comments use slash-based forms, while hash comments belong to the surrounding configuration language. A <code>#[</code> or <code>#![</code> is not a comment attempt but a reserved attribute and is reported as <code>XINI0052</code>. The rest of the script line is retained as one erroneous token to avoid misleading follow-up errors.</p>
         <code-block lang="plain text"><![CDATA[value = ${ 1 # explanation }]]></code-block>
         <p>Replace the hash comment with <code>// explanation</code> or a block comment. If the comment belongs after the computed value, first close the script region and then place the configuration comment outside it.</p>
     </chapter>
@@ -553,7 +671,7 @@ workers = ${ cores * 2 }]]></code-block>
     </chapter>
     <chapter title="XINI2100: unexpected script token" id="XINI2100">
         <secondary-label ref="error"/>
-        <p>An unexpected script token appears where the grammar requires another construct. The primary label identifies the point at which parsing could no longer continue with the current expression, pattern, type, or statement.</p>
+        <p>A script lacks something that the grammar requires, such as a bracket, a <code>;</code> or a body, or another token stands in its place. A message with "missing" marks where the forgotten part belongs. Otherwise the label marks the token at which the expression, pattern, type or statement could not go on.</p>
         <p>Replace the token with the expected form, or add the missing delimiter shown in the message. Quoting a field segment is necessary when its name is a reserved word.</p>
         <code-block lang="ini"><![CDATA[value = ${ self.match }
 value = ${ self."match" }]]></code-block>
@@ -576,15 +694,29 @@ value = ${ low < port && port < high }]]></code-block>
         <secondary-label ref="error"/>
         <p>The reserved word names syntax kept for a later XINI language version. Using it as an identifier would make an existing file change meaning when that syntax is introduced. Choose another identifier for declarations, parameters, fields, patterns, and types.</p>
         <p>For a configuration key whose segment uses the same spelling, quote that segment instead. Built-in generic types remain available, but user-defined traits, generic parameters, and related reserved forms are not part of language version 1.</p>
+        <p>In a file with <code>#xini 1.1</code>, <code>static</code>, <code>priv</code> and <code>crate</code> are not reserved: XINI will not have them, and they are reported as <code>XINI2106</code>.</p>
         <code-block lang="ini"><![CDATA[script { trait Display { } }
 script { struct DisplayValue { text: string } }]]></code-block>
     </chapter>
     <chapter title="XINI2106: word that XINI does not use" id="XINI2106">
         <secondary-label ref="error"/>
-        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. Follow the diagnostic help to express the same intent without importing foreign syntax.</p>
+        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. The help below the error names it.</p>
+        <p>The words are <code>null</code>, <code>nil</code>, <code>var</code>, <code>val</code>, <code>new</code>, <code>class</code>, <code>interface</code>, <code>void</code>, <code>ref</code>, <code>move</code>, <code>unsafe</code>, <code>byte</code> and <code>short</code>, and <code>async</code>, <code>await</code>, <code>try</code>, <code>catch</code>, <code>throw</code> and <code>yield</code>: scripts run synchronously inside a read, errors are values that <code>?</code> passes on and <code>match</code> handles, and a sequence is built as a <code>List</code>. From <code>#xini 1.1</code> on, <code>priv</code>, <code>crate</code> and <code>static</code> are such words too: items are private unless marked <code>pub</code>, and there is no mutable global state. In a <code>#xini 1</code> file they are reserved (<code>XINI2105</code>). Behind a dot, as in <code>self.class</code>, the help also names the quoted segment <code>self."class"</code> that reads a key of that name.</p>
+        <p>The word is read as what it means, so that nothing else is reported for the same place: <code>var</code> and <code>val</code> as <code>let mut</code> (in front of a tuple as <code>let</code>), <code>function</code>, <code>def</code> and <code>func</code> in front of a name with parameters as <code>fn</code>, <code>elif</code> and <code>elseif</code> as <code>else if</code>, and <code>switch</code> as <code>match</code>. The file still does not load until the word is replaced.</p>
         <p>Names that deliberately match one of these spellings must be changed when they are script identifiers. A quoted configuration-key segment is still available when the spelling belongs to data rather than code.</p>
-        <code-block lang="ini"><![CDATA[x = ${ null }
-x: int? = ${ None }]]></code-block>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        var price = 4;
+        price * count
+    }
+}]]></code-block>
+        <p><code>var</code> is written <code>let</code>, or <code>let mut</code> when the variable changes later:</p>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        let price = 4;
+        price * count
+    }
+}]]></code-block>
     </chapter>
     <chapter title="XINI2107: as cast" id="XINI2107">
         <secondary-label ref="error"/>

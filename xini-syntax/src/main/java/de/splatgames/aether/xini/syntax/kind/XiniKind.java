@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.kind.KindDeclaration;
 import de.splatgames.aether.nodes.kind.KindSpec;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.kind.Vocabulary;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +41,9 @@ import org.jetbrains.annotations.Nullable;
  * keyword token contains both the number sign and its reserved name. {@link #KW_OPEN} names the reserved directive and
  * is distinct from the {@link #OPEN} modifier. Exactly one kind has each vocabulary role: {@link #EOF},
  * {@link #ERROR_TOKEN} and {@link #ERROR}.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Usage</h2>
  * A kind from another registry maps to {@code null}, which permits an exhaustive switch after a foreign-kind check.
@@ -437,6 +441,18 @@ public enum XiniKind implements KindDeclaration {
      * Marks a script documentation comment.
      */
     DOC_COMMENT(KindSpec.docComment()),
+    /**
+     * Marks a documentation line before a declaration of a configuration file.
+     *
+     * @since 0.2.0
+     */
+    DOC_LINE(KindSpec.docComment()),
+    /**
+     * Marks a line of the file documentation in the header of a configuration file.
+     *
+     * @since 0.2.0
+     */
+    INNER_DOC_LINE(KindSpec.docComment()),
 
     // Item keywords
 
@@ -855,6 +871,12 @@ public enum XiniKind implements KindDeclaration {
      */
     SCRIPTS_DIRECTIVE(KindSpec.node()),
     /**
+     * Marks one {@code #feature} directive.
+     *
+     * @since 0.2.0
+     */
+    FEATURE_DIRECTIVE(KindSpec.node()),
+    /**
      * Marks one {@code #define} directive.
      */
     DEFINE_DIRECTIVE(KindSpec.node()),
@@ -1233,7 +1255,55 @@ public enum XiniKind implements KindDeclaration {
     /**
      * Marks a function type.
      */
-    FUNCTION_TYPE(KindSpec.node());
+    FUNCTION_TYPE(KindSpec.node()),
+
+    // Forms of library files
+
+    /**
+     * Marks the number sign that begins a library attribute.
+     *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    HASH(KindSpec.token().withDisplay("`#`")),
+    /**
+     * Marks one library attribute of the form {@code #[name]}.
+     *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    LIBRARY_ATTRIBUTE(KindSpec.node()),
+    /**
+     * Marks one list of declared type parameters.
+     *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    TYPE_PARAM_LIST(KindSpec.node()),
+    /**
+     * Marks one declared type parameter with its optional bound.
+     *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    TYPE_PARAM(KindSpec.node()),
+    /**
+     * Marks one {@code where} clause behind a function head.
+     *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    WHERE_CLAUSE(KindSpec.node());
 
     /**
      * Binds every declaration constant to one registry in declaration order.

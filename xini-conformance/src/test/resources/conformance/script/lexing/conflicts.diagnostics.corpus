@@ -199,7 +199,7 @@ c17-text-mode
 #scripts text
 x = ${ 1 + 2 }
 ---
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 c18-key-with-blank
 :error

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+fn twice(x: int) -> int = x * 2
+v = ${ twice(2) }

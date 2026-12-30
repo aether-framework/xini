@@ -16,12 +16,13 @@
 
 package de.splatgames.aether.xini.internal.access;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.exception.XiniBindException;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniCheckFailedException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniExportException;
-import de.splatgames.aether.xini.exception.XiniInternalException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniReadOnlyException;
@@ -31,6 +32,7 @@ import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
+import de.splatgames.aether.xini.internal.failure.AccessFailures;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.model.XiniFile;
@@ -43,6 +45,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the exceptions whose creation the public API does not show.
@@ -72,10 +75,24 @@ public final class Exceptions {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniException} is accepted, and only once. XiniException
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniException from initializing.
+     *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniException.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniException registers this access");
+        }
         if (Exceptions.calls != null) {
             throw new IllegalStateException("access is registered already");
         }
@@ -86,6 +103,8 @@ public final class Exceptions {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -98,7 +117,11 @@ public final class Exceptions {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return Exceptions.calls;
+        final Calls initialized = Exceptions.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniException registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**
@@ -111,6 +134,22 @@ public final class Exceptions {
     @NotNull
     public static XiniBindException bind(@NotNull final Failure failure, @Nullable final Class<?> target) {
         return calls().bind(failure, target);
+    }
+
+    /**
+     * Translates the framework's cancellation signal into the facade's exception.
+     *
+     * <p>The facade names no Aether Nodes type for cancellation, so every public operation that can be cancelled
+     * passes the signal through here. The signal becomes the cause; the interrupt status is left as it is.
+     *
+     * @param cause the signal that ended the operation
+     * @return the new exception, to be thrown by the caller
+     * @throws NullPointerException if {@code cause} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniCancelledException cancelled(@NotNull final CancelledException cause) {
+        return calls().cancelled(AccessFailures.cancelled(), Objects.requireNonNull(cause, "cause"));
     }
 
     /**
@@ -157,7 +196,7 @@ public final class Exceptions {
      * @return the new exception
      */
     @NotNull
-    public static XiniInternalException internal(@NotNull final Failure failure) {
+    public static XiniException internal(@NotNull final Failure failure) {
         return calls().internal(failure);
     }
 
@@ -322,6 +361,29 @@ public final class Exceptions {
     }
 
     /**
+     * Reports whether retained blocks of an exception use the human renderer's separator.
+     *
+     * @param source exception to ask
+     * @return whether stored blocks use blank-line separators
+     * @since 0.2.0
+     */
+    public static boolean humanBlocks(@NotNull final XiniException source) {
+        return calls().humanBlocks(source);
+    }
+
+    /**
+     * Creates a distinct exception with the same immutable failure state.
+     *
+     * @param source exception to copy
+     * @return a new load exception
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniLoadException copy(@NotNull final XiniLoadException source) {
+        return calls().copy(source);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -338,6 +400,17 @@ public final class Exceptions {
          */
         @NotNull
         XiniBindException bind(@NotNull final Failure failure, @Nullable final Class<?> target);
+
+        /**
+         * Creates the exception of a cancelled operation.
+         *
+         * @param failure complete safe failure headed by {@code XINI5014}
+         * @param cause the signal that ended the operation
+         * @return the new exception
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniCancelledException cancelled(@NotNull final Failure failure, @NotNull final Throwable cause);
 
         /**
          * Stores one refusal by checks.
@@ -377,7 +450,7 @@ public final class Exceptions {
          * @return the new exception
          */
         @NotNull
-        XiniInternalException internal(@NotNull final Failure failure);
+        XiniException internal(@NotNull final Failure failure);
 
         /**
          * Creates one load exception from a safe failure.
@@ -515,5 +588,24 @@ public final class Exceptions {
         XiniWriteException write(@NotNull final Failure failure,
                 @NotNull final XiniPath path,
                 @Nullable final XiniWritability reason);
+
+        /**
+         * Reports whether retained blocks of an exception use the human renderer's separator.
+         *
+         * @param source exception to ask
+         * @return whether stored blocks use blank-line separators
+         * @since 0.2.0
+         */
+        boolean humanBlocks(@NotNull final XiniException source);
+
+        /**
+         * Creates a distinct exception with the same immutable failure state.
+         *
+         * @param source exception to copy
+         * @return a new load exception
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniLoadException copy(@NotNull final XiniLoadException source);
     }
 }

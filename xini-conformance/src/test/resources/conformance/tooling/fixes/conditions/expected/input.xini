@@ -1,0 +1,19 @@
+#xini 1
+#scripts allow
+#define FAST true
+#if FAST
+script {
+    fn half(x: int) -> int = x / 2;
+}
+a = ${ half(8) }
+#else
+a = ${ hafl(9) }
+#endif
+long = ${ 1 +
+    half(6) }
+b = ${ half(6) }
+#if false
+c = ${ hafl(9) }
+#elif true
+c = ${ half(4) }
+#endif

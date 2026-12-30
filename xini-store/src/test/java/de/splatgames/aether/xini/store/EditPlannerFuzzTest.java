@@ -38,7 +38,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -184,10 +183,10 @@ class EditPlannerFuzzTest {
     private static EditPlanner planner(@NotNull final String text) {
         final SourceLoader decoder = XiniResolvers.decoder(StandardCharsets.UTF_8,
                 LoadLimits.defaults().maxFileBytes());
-        final ResourceResolver memory = XiniResolvers.memory(
-                Map.of("fuzz.xini", text.getBytes(StandardCharsets.UTF_8)), decoder);
+        final ResourceResolver source = XiniResolvers.standalone("fuzz.xini",
+                text.getBytes(StandardCharsets.UTF_8), decoder);
         final ResourceResolver classpath = XiniResolvers.classpath(EditPlannerFuzzTest.class, decoder);
-        final ResourceSnapshot resources = XiniResolvers.snapshot(XiniResolvers.chain(List.of(memory, classpath)));
+        final ResourceSnapshot resources = XiniResolvers.snapshot(XiniResolvers.chain(List.of(source, classpath)));
         final ResourceLookup.Found found = (ResourceLookup.Found) resources.resolve("fuzz.xini", null);
         final LoadKey key = LoadKey.of(found.resource());
         final QueryEvaluator evaluator = QueryEvaluator.builder()

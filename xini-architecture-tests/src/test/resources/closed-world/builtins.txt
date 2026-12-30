@@ -1,5 +1,7 @@
 # Built-in script functions, one per line and sorted: the name, a bar and the cost. The set and the costs equal what the
 # runtime registers. An optional result that is absent allocates nothing.
+Any.to_string | steps: 1 + values walked; allocation: UTF-16 length of the result
+Any.type_name | steps: 1; allocation: UTF-16 length of the result
 List.all | steps: 1 + elements walked + function calls; allocation: 0
 List.any | steps: 1 + elements walked + function calls; allocation: 0
 List.concat | steps: 1 + result length; allocation: 1 + elements of the result

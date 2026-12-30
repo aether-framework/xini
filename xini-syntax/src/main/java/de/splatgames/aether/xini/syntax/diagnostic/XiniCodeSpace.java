@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
  * Owns the single diagnostic code space of XINI.
  *
  * <p>Every diagnostic-code enum in every XINI module returns {@link #SPACE}. A second code space with the key
- * {@code XINI} is a different object and a code registry rejects it beside this one. Numbers outside the sixteen topic
+ * {@code XINI} is a different object and a code registry rejects it beside this one. Numbers outside the eighteen topic
  * ranges are unallocated. Error and warning explanations are class-path resources read from the jar containing the enum
  * that declares a code.
  *
@@ -53,6 +53,7 @@ public final class XiniCodeSpace {
             .displayName("XINI")
             .explanationRequirement(ExplanationRequirement.ERRORS_AND_WARNINGS)
             .range(1, 99, "levels, lexical structure, entry syntax")
+            .range(100, 199, "documentation comments")
             .range(200, 249, "header and directive recognition")
             .range(1_000, 1_099, "values and literals")
             .range(1_100, 1_199, "types and conversion, quantity types")
@@ -68,6 +69,7 @@ public final class XiniCodeSpace {
             .range(5_000, 5_999, "API access and binding")
             .range(6_000, 6_999, "isolation")
             .range(7_000, 7_999, "formatter, command line, language server")
+            .range(8_000, 8_999, "unfinished features")
             .build();
 
     /**

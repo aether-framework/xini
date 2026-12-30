@@ -61,11 +61,12 @@ class TypeCheckerTemplateTest {
     @ParameterizedTest(name = "{1}")
     @DisplayName("only scalars are displayable")
     @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
-            xs: List<int> ~ let v = "\\{xs}"; 0 ~ 13 ~ XINI2316 ~ `List<int>` is not displayable; convert it explicitly
-            a: int? ~ let v = "\\{a}"; 0 ~ 13 ~ XINI2316 ~ `int?` is not displayable; convert it explicitly
-            p: Point ~ let v = "\\{p}"; 0 ~ 13 ~ XINI2316 ~ `Point` is not displayable; convert it explicitly
-            @@ ~ let v = "\\{()}"; 0 ~ 13 ~ XINI2316 ~ `()` is not displayable; convert it explicitly
-            @@ ~ let v = "\\{nope}"; 0 ~ 13 ~ XINI2201 ~ cannot find `nope` in this scope
+            xs: List<int> ~ let v = "\\{xs}"; 0 ~ 13 ~ XINI2316 \
+            ~ `List<int>` cannot be written as text; convert it first
+            a: int? ~ let v = "\\{a}"; 0 ~ 13 ~ XINI2316 ~ `int?` cannot be written as text; convert it first
+            p: Point ~ let v = "\\{p}"; 0 ~ 13 ~ XINI2316 ~ `Point` cannot be written as text; convert it first
+            @@ ~ let v = "\\{()}"; 0 ~ 13 ~ XINI2316 ~ `()` cannot be written as text; convert it first
+            @@ ~ let v = "\\{nope}"; 0 ~ 13 ~ XINI2201 ~ `nope` is not defined
             n: int ~ let v = "\\{n} \\q"; 0 ~ 16 ~ XINI1001 ~ unknown escape sequence
             """)
     void reportsMistakes(@NotNull final String parameters, @NotNull final String body, final int column,

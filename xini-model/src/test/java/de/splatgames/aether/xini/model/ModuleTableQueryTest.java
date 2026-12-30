@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.NotNull;
@@ -48,6 +49,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @since 0.1.0
  */
 class ModuleTableQueryTest {
+
+    /**
+     * Help for a file with the name of a module whose folder it does not lie in.
+     */
+    private static final String OUTSIDE = "the files of a module lie in the folder of its `module.xini` or below; "
+            + "move this file there and include it, or give it another module name";
 
     @Test
     @DisplayName("source graph post-order determines module entry order")
@@ -106,7 +113,8 @@ class ModuleTableQueryTest {
                         .containsExactly(
                                 "mem:/copy/base.xini is included from here",
                                 "mem:/conf/base.xini is included from here",
-                                "a name must be unique in one load; remove one include or rename one file"),
+                                "remove one include or give one file another module name; a module of "
+                                        + "several files has a `module.xini` that includes the others"),
                 () -> assertThat(duplicate.notes()).extracting(note -> note.kind())
                         .containsExactly(NoteKind.NOTE, NoteKind.NOTE, NoteKind.HELP),
                 () -> assertThat(duplicate.notes().get(0).labels().getFirst().span().range().start()).isEqualTo(60),
@@ -200,7 +208,8 @@ class ModuleTableQueryTest {
                         .isEqualTo(table(load).files().get(1).nameSpan().unit()),
                 () -> assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
                         .containsExactly("mem:/a.xini is included from here",
-                                "a name must be unique in one load; remove one include or rename one file"));
+                                "remove one include or give one file another module name; a module of "
+                                        + "several files has a `module.xini` that includes the others"));
     }
 
     @Test
@@ -324,6 +333,199 @@ class ModuleTableQueryTest {
                         .isEqualTo(ResourceId.parse("mem:/conf/app.xini")),
                 () -> assertThat(snapshot(load).files()).extracting(XiniFile::scriptMode)
                         .containsExactly(ScriptMode.ALLOW));
+    }
+
+    @Test
+    @DisplayName("the files a module.xini includes from its folder are one module without a report")
+    void doorAndPartsAreOneModule() {
+        final ModelLoads.Load load = granted(shop());
+        final ModuleTable table = table(load);
+
+        assertAll(
+                () -> assertThat(table.find(ModuleName.of("shop")))
+                        .isEqualTo(ResourceId.parse("mem:/shop/module.xini")),
+                () -> assertThat(table.isDuplicated(ModuleName.of("shop"))).isFalse(),
+                () -> assertThat(table.conflicts()).isEmpty(),
+                () -> assertThat(diagnostics(load)).extracting(diagnostic -> diagnostic.code().id()).isEmpty(),
+                () -> assertThat(snapshot(load).files()).extracting(XiniFile::module)
+                        .containsExactly(null, "shop", "shop", "shop"));
+    }
+
+    @Test
+    @DisplayName("a grant for a module reaches its listed files, and nobody when a stranger has its name")
+    void moduleGrantReachesListedFilesOnly() {
+        final ScriptCeiling grant = ScriptCeiling.of(ScriptMode.ALLOW)
+                .withModule(ModuleName.of("shop"), ScriptMode.TEXT);
+        final ModelLoads.Load listed = files(shop(), options -> options.withScriptCeiling(grant));
+        final Map<String, String> withStranger = shop();
+        withStranger.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shop/stranger.xini'\n");
+        withStranger.put("shop/stranger.xini", "#xini 1\n#module shop\n#scripts allow\n");
+        final ModelLoads.Load stranger = files(withStranger, options -> options.withScriptCeiling(grant));
+
+        assertAll(
+                () -> assertThat(modes(listed)).containsExactlyInAnyOrder(
+                        "mem:/input.xini deny", "mem:/shop/module.xini text", "mem:/shop/prices.xini text",
+                        "mem:/shop/stock/limits.xini text"),
+                () -> assertThat(modes(stranger)).containsExactlyInAnyOrder(
+                        "mem:/input.xini deny", "mem:/shop/module.xini deny", "mem:/shop/prices.xini deny",
+                        "mem:/shop/stock/limits.xini deny", "mem:/shop/stranger.xini deny"),
+                () -> assertThat(table(stranger).find(ModuleName.of("shop"))).isNull());
+    }
+
+    @Test
+    @DisplayName("a file that no module.xini lists is told which line to add")
+    void unlistedFileIsToldWhatToAdd() {
+        final Map<String, String> sources = shop();
+        sources.put("input.xini", "#xini 1\n#include 'shop/stock/extra.xini'\n#include 'shop/module.xini'\n");
+        sources.put("shop/stock/extra.xini", "#xini 1\n#module shop\n");
+        final Diagnostic report = onlyDuplicate(files(sources));
+
+        assertAll(
+                () -> assertThat(report.message().toPlainString()).isEqualTo("two files are named `shop`"),
+                () -> assertThat(report.labels()).extracting(label -> label.message().toPlainString())
+                        .containsExactly("not a file of this module", "the `module.xini` of the module"),
+                () -> assertThat(report.notes()).extracting(note -> note.message().toPlainString()).containsExactly(
+                        "mem:/shop/stock/extra.xini is included from here",
+                        "mem:/shop/module.xini is included from here",
+                        "add `#include 'stock/extra.xini'` to `module.xini`, or give this file another module name"));
+    }
+
+    @Test
+    @DisplayName("a file outside the folder of module.xini is told where the files of a module lie")
+    void fileOutsideTheFolderIsToldWhereToGo() {
+        final Map<String, String> listed = shop();
+        listed.put("shop/module.xini", "#xini 1\n#module shop\n#include '../shopping.xini'\n");
+        listed.put("shopping.xini", "#xini 1\n#module shop\n");
+        final Map<String, String> unlisted = shop();
+        unlisted.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shopping.xini'\n");
+        unlisted.put("shopping.xini", "#xini 1\n#module shop\n");
+
+        assertAll(
+                () -> assertThat(help(onlyDuplicate(files(listed)))).isEqualTo(OUTSIDE),
+                () -> assertThat(help(onlyDuplicate(files(unlisted)))).isEqualTo(OUTSIDE));
+    }
+
+    @Test
+    @DisplayName("a path that cannot be written plainly is not put into the line to add")
+    void unusualPathIsNotQuoted() {
+        final Map<String, String> sources = shop();
+        sources.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n#include \"shop/it's.xini\"\n");
+        sources.put("shop/it's.xini", "#xini 1\n#module shop\n");
+
+        assertThat(help(onlyDuplicate(files(sources)))).isEqualTo(
+                "include this file in `module.xini`, or give it another module name");
+    }
+
+    @Test
+    @DisplayName("two files named module.xini with one name are one report between the two")
+    void twoDoorsAreReportedOnce() {
+        final Map<String, String> sources = shop();
+        sources.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'copy/module.xini'\n");
+        sources.put("copy/module.xini", "#xini 1\n#module shop\n#include 'prices.xini'\n");
+        sources.put("copy/prices.xini", "#xini 1\n#module shop\n");
+        final ModelLoads.Load load = files(sources);
+        final ModuleTable table = table(load);
+
+        assertAll(
+                () -> assertThat(table.find(ModuleName.of("shop"))).isNull(),
+                () -> assertThat(table.conflicts()).singleElement().satisfies(conflict -> assertAll(
+                        () -> assertThat(conflict.first().resource().canonical()).isEqualTo("mem:/shop/module.xini"),
+                        () -> assertThat(conflict.second().resource().canonical())
+                                .isEqualTo("mem:/copy/module.xini"))),
+                () -> assertThat(help(onlyDuplicate(load))).isEqualTo("a module has one `module.xini`; remove one "
+                        + "include or give one of the two another module name"));
+    }
+
+    @Test
+    @DisplayName("an include cycle between a part and its module.xini leaves the cycle as the only report")
+    void cycleBackToTheDoorIsNoDuplicate() {
+        final Map<String, String> doorFirst = shop();
+        doorFirst.put("shop/prices.xini", "#xini 1\n#module shop\n#include 'module.xini'\n");
+        final Map<String, String> partFirst = new LinkedHashMap<>(doorFirst);
+        partFirst.put("input.xini", "#xini 1\n#include 'shop/prices.xini'\n");
+
+        assertAll(
+                () -> assertThat(diagnostics(granted(doorFirst))).extracting(diagnostic -> diagnostic.code().id())
+                        .containsExactly("XINI1406"),
+                () -> assertThat(diagnostics(granted(partFirst))).extracting(diagnostic -> diagnostic.code().id())
+                        .containsExactly("XINI1406"));
+    }
+
+    @Test
+    @DisplayName("an include in an inactive branch of module.xini lists no file")
+    void inactiveIncludeListsNothing() {
+        final Map<String, String> sources = shop();
+        sources.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shop/prices.xini'\n");
+        sources.put("shop/module.xini",
+                "#xini 1\n#module shop\n#if false\n#include 'prices.xini'\n#endif\n");
+
+        assertThat(onlyDuplicate(files(sources)).code().id()).isEqualTo("XINI1502");
+    }
+
+    /**
+     * Creates a load of one module that consists of a {@code module.xini} and two files, all asking for scripts.
+     *
+     * @return changeable resource texts
+     */
+    @NotNull
+    private static Map<String, String> shop() {
+        final Map<String, String> sources = new LinkedHashMap<>();
+        sources.put("input.xini", "#xini 1\n#include 'shop/module.xini'\n");
+        sources.put("shop/module.xini", "#xini 1\n#module shop\n#scripts allow\n#include 'prices.xini'\n"
+                + "#include 'stock/limits.xini'\n");
+        sources.put("shop/prices.xini", "#xini 1\n#module shop\n#scripts allow\n");
+        sources.put("shop/stock/limits.xini", "#xini 1\n#module shop\n#scripts allow\n");
+        return sources;
+    }
+
+    /**
+     * Loads files with a host that grants every script they ask for.
+     *
+     * @param sources resource texts
+     * @return fixture
+     */
+    @NotNull
+    private static ModelLoads.Load granted(@NotNull final Map<String, String> sources) {
+        return files(sources, options -> options.withScriptCeiling(ScriptCeiling.of(ScriptMode.ALLOW)));
+    }
+
+    /**
+     * Lists the effective script mode of every file.
+     *
+     * @param load fixture
+     * @return resource and mode per file
+     */
+    @NotNull
+    private static List<String> modes(@NotNull final ModelLoads.Load load) {
+        return table(load).files().stream().map(entry -> entry.resource().canonical() + ' '
+                + load.evaluator().get(XiniModelQueries.SCRIPT_MODE, new FileKey(load.key(), entry.resource()))
+                        .effective().keyword()).toList();
+    }
+
+    /**
+     * Returns the only report of a duplicated module name.
+     *
+     * @param load fixture
+     * @return the report
+     */
+    @NotNull
+    private static Diagnostic onlyDuplicate(@NotNull final ModelLoads.Load load) {
+        final List<Diagnostic> found = diagnostics(load).stream()
+                .filter(diagnostic -> diagnostic.code().id().equals("XINI1502")).toList();
+        assertThat(found).hasSize(1);
+        return found.getFirst();
+    }
+
+    /**
+     * Returns the help that ends a report.
+     *
+     * @param diagnostic the report
+     * @return help text
+     */
+    @NotNull
+    private static String help(@NotNull final Diagnostic diagnostic) {
+        assertThat(diagnostic.notes().getLast().kind()).isEqualTo(NoteKind.HELP);
+        return diagnostic.notes().getLast().message().toPlainString();
     }
 
     /**

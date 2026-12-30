@@ -66,18 +66,19 @@ final class SharedLoadTest {
             + "    pub fn f(n: int) -> int { n }\n}\n";
 
     /**
-     * Verifies that the second load continues with the evaluator of the first, until a file changes.
+     * Verifies that every load of an open document continues with one key and reads the present text.
      */
     @Test
-    @DisplayName("an unchanged file keeps its load, a changed one gets a new load")
+    @DisplayName("a document keeps its load, which reads the text after an edit")
     void sharesTheLoad() {
-        final List<Object> evaluators = new ArrayList<>();
+        final List<Object> keys = new ArrayList<>();
+        final List<String> texts = new ArrayList<>();
         final LanguageFeatures probing = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
                 .diagnostics((context, diagnostics) -> {
                     for (int round = 0; round < 2; round++) {
                         try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
-                            assertThat(load.graph().documents()).isNotEmpty();
-                            evaluators.add(load.evaluator());
+                            load.graph().documents().forEach(document -> texts.add(document.text()));
+                            keys.add(load.key());
                         }
                     }
                 })
@@ -87,10 +88,10 @@ final class SharedLoadTest {
             open.update("#xini 1\nk = 2\n", List.of());
             assertThat(open.analysis().diagnostics(open.file(), Cancellation.none())).isEmpty();
         }
-        assertThat(evaluators).hasSize(4);
-        assertThat(evaluators.get(1)).isSameAs(evaluators.get(0));
-        assertThat(evaluators.get(2)).isNotSameAs(evaluators.get(0));
-        assertThat(evaluators.get(3)).isSameAs(evaluators.get(2));
+        assertThat(keys).hasSize(4);
+        assertThat(keys).allSatisfy(key -> assertThat(key).isSameAs(keys.getFirst()));
+        assertThat(texts).containsExactly("#xini 1\nk = 1\n", "#xini 1\nk = 1\n", "#xini 1\nk = 2\n",
+                "#xini 1\nk = 2\n");
     }
 
     /**

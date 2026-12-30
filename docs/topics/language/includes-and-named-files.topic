@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="includes-and-named-files" title="Includes and named files">
-    <link-summary>The rules for #include, #include? and #module: path syntax, precedence, merge, safety limits and module names.</link-summary>
+    <link-summary id="summary">The rules for #include, #include? and #module: path syntax, precedence, merge, safety limits and module names.</link-summary>
+    <web-summary rel="summary"/>
     <p>An include adds the keys of another file as a lower layer, and <code>#module</code> names a file. Each row
         gives what you write, the result and, in code font, the conformance case that shows it.</p>
 
@@ -119,17 +120,44 @@
             <a href="header-and-include-diagnostics.topic" anchor="XINI1408"><code>XINI1408</code></a>, <code>XINI1409</code>, <code>XINI1412</code> and <code>XINI1416</code>.</p>
     </chapter>
 
+    <chapter title="Standard library modules" id="standard-library">
+        <p>A file with <code>#xini 1.1</code> includes a module of the XINI standard library by its name after the prefix <code>xini:</code>. The module comes from the XINI jar, so the load reads no file and asks no resolver for it.</p>
+        <p>The following file includes <code>xini:units</code> and types a key with the quantity type <code>Length</code> of that module.</p>
+        <code-block lang="ini" src="samples/lg-includes-library-units.xini"/>
+        <p>The value listing shows the amount in the smallest unit of the type and the text that the file wrote.</p>
+        <code-block lang="plain text" src="samples/lg-includes-library-units-values.txt"/>
+        <p>The following table lists the modules that a file can include.</p>
+        <table>
+            <tr><td>Include</td><td>Path in the file</td><td>Content</td></tr>
+            <tr id="library-units"><td><code>#include 'xini:units'</code></td><td><code>xini.units::Length</code></td><td>The quantity types <code>Length</code>, <code>Mass</code>, <code>DataRate</code>, <code>ByteRate</code> and <code>Ratio</code> (<code>include/library-units</code>).</td></tr>
+            <tr id="library-checks"><td><code>#include 'xini:checks'</code></td><td><code>xini.checks::unprivileged</code></td><td>The check functions <code>unprivileged</code>, <code>distinct_ports</code>, <code>ordered</code> and <code>non_empty</code> (<code>script/modes/files/library-checks</code>).</td></tr>
+        </table>
+        <p>A function of <code>xini:checks</code> is a script. It runs only when the file requests <code>#scripts allow</code> and the host grants it, as the following file does.</p>
+        <code-block lang="ini" src="samples/lg-includes-library-checks.xini"/>
+        <p>The check passes, because the port is 1024 or greater.</p>
+        <code-block lang="plain text" src="samples/lg-includes-library-checks-results.txt"/>
+        <p>The following table lists the includes that the load rejects or reports.</p>
+        <table>
+            <tr><td>You write</td><td>Code</td><td>What to write</td></tr>
+            <tr id="library-unknown-module"><td><code>#include 'xini:unit'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1418"><code>XINI1418</code></a></td><td>The name of a module that exists, such as <code>xini:units</code> (<code>include/library-unknown-module</code>).</td></tr>
+            <tr id="library-unknown-prefix"><td><code>#include 'acme:base.xini'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1419"><code>XINI1419</code></a></td><td>A relative path, or the prefix <code>xini:</code> (<code>include/library-unknown-prefix</code>).</td></tr>
+            <tr id="library-malformed"><td><code>#include 'xini:units/length'</code>, <code>#include 'XINI:units'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1420"><code>XINI1420</code></a></td><td>The lower-case prefix and the module name alone (<code>include/library-malformed</code>).</td></tr>
+            <tr id="library-always-loaded"><td><code>#include 'xini:prelude'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1422"><code>XINI1422</code></a></td><td>Nothing; the warning says that the module is loaded without an include (<code>include/library-always-loaded</code>).</td></tr>
+        </table>
+    </chapter>
+
     <chapter title="Reserved include prefix" id="reserved-prefix">
-        <p>The prefix <code>xini:</code> is reserved for the XINI standard library planned for XINI 0.2. A path with this prefix is never looked up as a file.</p>
+        <p>The prefix <code>xini:</code> is reserved for the XINI standard library. In a file with <code>#xini 1</code>, a path with this prefix is an error and is never looked up as a file.</p>
         <code-block lang="ini" src="samples/lg-includes-reserved-scheme.xini"/>
-        <p>The load reports the reserved prefix at the path and tries no file.</p>
+        <p>The load reports the reserved prefix at the path and tries no file. The message says that the standard library needs <code>#xini 1.1</code>.</p>
         <code-block lang="plain text" src="samples/lg-includes-reserved-scheme-expected.txt"/>
-        <p>The following table lists every form.</p>
+        <p>The following table lists every form in a file with <code>#xini 1</code>.</p>
         <table>
             <tr><td>You write</td><td>Code</td><td>What to write</td></tr>
             <tr><td><code>#include 'xini:std/net.xini'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1417"><code>XINI1417</code></a></td><td>A relative path to your own file (<code>include/reserved-scheme</code>).</td></tr>
             <tr><td><code>#include 'XiNi:std/net.xini'</code></td><td><code>XINI1417</code></td><td>A relative path; the prefix matches in any case (<code>include/reserved-scheme-case</code>).</td></tr>
             <tr><td><code>#include? 'xini:std/net.xini'</code></td><td><code>XINI1417</code></td><td>A relative path; the optional form is not skipped (<code>include/reserved-scheme-optional</code>).</td></tr>
+            <tr><td><code>#include 'xini:units'</code></td><td><code>XINI1417</code></td><td>The header <code>#xini 1.1</code>, which loads the module (<code>include/library-v10</code>).</td></tr>
         </table>
     </chapter>
 
@@ -145,7 +173,8 @@
             <tr><td>A leading underscore, as in <code>_a.b</code></td><td>Accepted (<code>named/leading-underscore</code>).</td></tr>
             <tr><td>Many parts or a long name</td><td>Up to 16 parts and 255 characters (<code>named/parts-16</code>, <code>named/parts-17</code>, <code>named/length-255</code>, <code>named/length-256</code>).</td></tr>
             <tr><td>First part <code>xini</code> in any case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1501"><code>XINI1501</code></a>; <code>xinix</code> and <code>xini_core</code> are accepted (<code>named/reserved-namespace</code>, <code>named/reserved-namespace-upper</code>, <code>named/not-reserved-prefix</code>).</td></tr>
-            <tr><td>Two files with one name in a load</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a> (<code>named/duplicate</code>, <code>named/duplicate-root</code>, <code>named/duplicate-three</code>).</td></tr>
+            <tr><td>One name in a <code>module.xini</code> and in files that it includes from its folder or below</td><td>One module (<code>named/module-parts</code>).</td></tr>
+            <tr><td>One name in any other two files of a load</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a> (<code>named/duplicate</code>, <code>named/duplicate-root</code>, <code>named/duplicate-three</code>, <code>named/module-part-not-listed</code>, <code>named/module-part-outside</code>, <code>named/module-two-doors</code>).</td></tr>
             <tr><td>Two names that differ only in case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1503"><code>XINI1503</code></a> (<code>named/case-only</code>).</td></tr>
             <tr><td>One named file reached on two paths</td><td>Not a duplicate (<code>named/diamond-named</code>).</td></tr>
         </table>

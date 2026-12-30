@@ -1,0 +1,4 @@
+t.a = string shop::Euro
+t.b = string List<shop::Euro>
+t.c = string Euro { n: 1 }
+u.d = string shop::Euro

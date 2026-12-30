@@ -1,10 +1,10 @@
-warning[XINI2801]: unused variable `x`
+warning[XINI2801]: variable `x` is never used
  --> mem:/input.xini:3:24
   |
 3 | v = ${ match (1, 2) { (x, x) => 1 } }
   |                        ^
 
-error[XINI2407]: `x` is bound more than once in this pattern
+error[XINI2407]: `x` stands twice in this pattern
  --> mem:/input.xini:3:27
   |
 3 | v = ${ match (1, 2) { (x, x) => 1 } }

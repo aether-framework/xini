@@ -14,7 +14,8 @@
 #     are the release's section of CHANGELOG.md.
 #
 # XINI builds against Aether Nodes: the version in `aether-nodes.version` has to be on Maven Central
-# first, and the verify job refuses a snapshot of it.
+# first, and the verify job refuses a snapshot of it. A final XINI release also refuses any other
+# qualified version of it, such as a release candidate.
 #
 # The version is committed, not derived: the release branch sets it in every pom, and this
 # workflow refuses a tag that disagrees with the poms or that has no section in CHANGELOG.md.
@@ -54,8 +55,11 @@ permissions:
 
 env:
   # One module at a time and a bounded Maven heap, so that the build fits into the 8 GB of a
-  # private repository's runner; build.yml has the sums. Maven reads both variables itself.
-  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  # private repository's runner; build.yml has the sums. Maven reads both variables itself. The
+  # retry properties are those of build.yml, for a Maven Central that answers 429.
+  MAVEN_ARGS: >-
+    -B -ntp -e -T 1 -Dsurefire.timeout=3600
+    -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=15000
   MAVEN_OPTS: -Xmx2g
   # The artifacts Maven Central receives, and nothing else. The publish job compares the bundle
   # against this list before it uploads anything.
@@ -140,6 +144,18 @@ jobs:
             echo "$STRAY"
             exit 1
           fi
+          # A final release must not depend on a release candidate or any other pre-release of Aether Nodes.
+          case "$VERSION" in
+            *-*) ;;
+            *)
+              QUALIFIED="$(grep -rE --include=pom.xml -e '<aether-nodes\.version>[^<]*-[^<]*</aether-nodes\.version>' . || true)"
+              if [ -n "$QUALIFIED" ]; then
+                echo "::error::a final release needs a final Aether Nodes, these poms name a qualified one:"
+                echo "$QUALIFIED"
+                exit 1
+              fi
+              ;;
+          esac
 
       - name: Check that CHANGELOG.md has a section for the version
         env:
@@ -160,7 +176,7 @@ jobs:
       # The same gate a pull request runs, against the version being released.
       - name: Build and verify
         shell: bash
-        run: mvn clean verify 2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: mvn clean verify -Papi-compatibility 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # The log of a run is shown to signed-in users only; this note is public.
       - name: Name the errors
@@ -209,12 +225,13 @@ jobs:
           npm run bundle
           npm run package
 
-      # The build downloads the IDE it compiles against.
+      # The build downloads the IDE it compiles against, and `ideCheck` starts that IDE without a window. `patience`
+      # multiplies the time limits, which fit the machine of a developer.
       - name: Build the IntelliJ plugin
         working-directory: editors/intellij
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-        run: ./gradlew --no-daemon test buildPlugin "-PserverJar=../../xini-lsp/target/xini-lsp-$VERSION-all.jar"
+        run: ./gradlew --no-daemon test ideCheck buildPlugin -Ppatience=5 "-PserverJar=../../xini-lsp/target/xini-lsp-$VERSION-all.jar"
 
       # Both files carry the version in their names; a plugin left at another version fails here.
       - name: Collect the plugins

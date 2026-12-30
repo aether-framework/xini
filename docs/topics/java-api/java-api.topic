@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="java-api" title="Java API guide">
-    <link-summary>Load, read, check, bind, save and reload configuration from a Java application, and run its scripts safely.</link-summary>
+    <link-summary id="summary">Load, read, check, bind, save and reload configuration from a Java application, and run its scripts safely.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Java API guide</title>
         <description>Load, read, check, bind, save and reload configuration from a Java application, and load untrusted files safely.</description>
@@ -25,7 +26,9 @@
         <secondary>
             <title>Check, bind, change and reload</title>
             <a href="check-a-configuration-against-a-schema.topic" type="search"
-               summary="Declare the keys your application reads, and get every mistake of a file at start-up.">Check a configuration against a schema</a>
+               summary="Declare the keys your application reads, and find missing keys and wrong values at start-up.">Check a configuration against a schema</a>
+            <a href="check-the-documentation-of-a-configuration.topic" type="documents"
+               summary="Find broken links, failing examples and repeated secrets in the doc comments of a file.">Check the documentation of a configuration</a>
             <a href="bind-a-configuration-to-records.topic" type="development"
                summary="Fill a record of your application, nested records included, from one section.">Bind a configuration to records</a>
             <a href="change-and-save-a-configuration.topic" type="documents"
@@ -35,9 +38,11 @@
         </secondary>
         <misc>
             <cards>
-                <title>Load untrusted files safely</title>
+                <title>Run scripts safely</title>
                 <a href="grant-scripts-to-a-file.topic" type="account"
                    summary="Let the computed values of a file run, for every file or only for trusted ones.">Grant scripts to a file</a>
+                <a href="call-a-function-of-a-file.topic" type="development"
+                   summary="Call a function the file declares, with typed arguments, inside an edit and after a reload.">Call a function of a file from Java</a>
                 <a href="limit-what-a-load-may-use.topic" type="settings"
                    summary="Bound the size, files, keys and script work of a load, and read the error a limit reports.">Limit what a load may use</a>
                 <a href="run-scripts-in-an-isolated-process.topic" type="cross-platform"

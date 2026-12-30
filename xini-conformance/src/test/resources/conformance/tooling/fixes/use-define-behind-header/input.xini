@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+#define X 1
+unit Ticks: long { t = 1 }
+a = ${ helper(2) }

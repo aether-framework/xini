@@ -1,0 +1,4 @@
+t.a = int 7
+t.b = int 4
+t.c = int 5
+t.d = int 0

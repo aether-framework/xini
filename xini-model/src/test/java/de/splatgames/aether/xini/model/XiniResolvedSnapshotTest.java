@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,7 @@ class XiniResolvedSnapshotTest {
 
     @Test
     @DisplayName("snapshot equality includes written section headers")
+    @SuppressWarnings("removal")
     void equalityIncludesSectionDeclarations() {
         final ModelLoads.Load firstLoad = ModelLoads.load("app.xini", "k = 1\n[a]\n");
         final ModelLoads.Load secondLoad = ModelLoads.load("app.xini", "k = 1\n[b]\n");
@@ -77,15 +79,29 @@ class XiniResolvedSnapshotTest {
         final XiniFileImage image = XiniFileImage.ofText(resource, OriginKind.HOST,
                 new LoadResult.Loaded(SourceText.of("mem:/app.xini", "#xini 1\n"),
                         StandardCharsets.UTF_8, false));
-        final LoadedXiniFile first = new LoadedXiniFile(image, true, XiniLevel.XINI,
+        final LoadedXiniFile first = new LoadedXiniFile(image, true, XiniLevel.XINI, 0,
                 ScriptMode.DENY, ScriptMode.DENY, "app.first", List.of());
-        final LoadedXiniFile second = new LoadedXiniFile(image, true, XiniLevel.XINI,
+        final LoadedXiniFile second = new LoadedXiniFile(image, true, XiniLevel.XINI, 0,
                 ScriptMode.DENY, ScriptMode.DENY, "app.second", List.of());
-        final LoadedXiniFile equal = new LoadedXiniFile(image, true, XiniLevel.XINI,
+        final LoadedXiniFile equal = new LoadedXiniFile(image, true, XiniLevel.XINI, 0,
                 ScriptMode.DENY, ScriptMode.DENY, "app.first", List.of());
         assertThat(first.module()).isEqualTo("app.first");
         assertThat(first).isEqualTo(equal).hasSameHashCodeAs(equal).isNotEqualTo(second);
         assertThat(first.hashCode()).isNotEqualTo(second.hashCode());
+    }
+
+    @Test
+    @DisplayName("a loaded file knows the minor version of its header, and zero at INI level")
+    void loadedFileKnowsItsMinorVersion() {
+        assertThat(minorOf("#xini 1\na = 1\n")).isZero();
+        assertThat(minorOf("#xini 1.0\na = 1\n")).isZero();
+        assertThat(minorOf("#xini 1.1\na = 1\n")).isOne();
+        assertThat(minorOf("a=1\n")).isZero();
+    }
+
+    private static int minorOf(@NotNull final String text) {
+        final ModelLoads.Load load = ModelLoads.load("app.xini", text);
+        return load.evaluator().get(XiniModelQueries.SNAPSHOT, load.key()).files().getFirst().versionMinor();
     }
 
     @Test

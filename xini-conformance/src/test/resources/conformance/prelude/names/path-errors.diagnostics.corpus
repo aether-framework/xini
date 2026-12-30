@@ -1,0 +1,56 @@
+===
+unknown-names
+:error
+===
+#xini 1.1
+#scripts allow
+[t]
+a = ${ xini.prelude::nope }
+b = ${ xini.prelude::nope(1) }
+c = ${ xini.prelude::List }
+d = ${ xini.prelude::nope::MAX }
+e = ${ xini.prelude::u16::NOPE }
+f = ${ xini.prelude::u16::MAX::more }
+g = ${ let n: long = 5; xini.prelude::duration::ms(n) }
+---
+error XINI2201 4:22
+error XINI2201 5:22
+error XINI2201 6:22
+error XINI2201 7:22
+error XINI2209 8:27
+error XINI2209 9:32
+error XINI2211 10:49
+===
+wrong-kinds
+:error
+===
+#xini 1.1
+#scripts allow
+[t]
+a = ${ xini.prelude::clamp }
+b = ${ match 1 { xini.prelude::clamp => 1, _ => 2 } }
+c = ${ match 1 { xini.prelude::clamp(_) => 1, _ => 2 } }
+---
+error XINI2208 4:8
+error XINI2208 5:18
+error XINI2208 6:18
+===
+in-a-use
+:error
+===
+#xini 1.1
+#scripts allow
+script { use xini.prelude::nope; use xini.prelude::clamp as max; use xini.prelude::min as max; }
+---
+error XINI2201 3:28
+error XINI2203 3:91
+===
+other-reserved-module
+:error
+===
+#xini 1.1
+#scripts allow
+[t]
+a = ${ xini.other::clamp(1, 2, 3) }
+---
+error XINI2513 4:8

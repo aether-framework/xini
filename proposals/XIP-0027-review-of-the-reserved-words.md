@@ -6,7 +6,7 @@
 | Title | Review of the reserved words |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -57,8 +57,8 @@ probed), but no error mentions it. A Java author knows the problem from `obj.cla
 The directives have the same defect. `#pragma once` is `XINI0221` "`#pragma` is reserved and has no function in
 language version 1", with the help "every file is loaded once per load graph; no guard is needed". The help is right
 and the message is wrong: no version will give `#pragma` a function. `#elifdef B` in a conditional group is the same
-`XINI0221` (or `XINI1716` in an inactive branch) with the help "write `#elif defined(NAME)`", although C23 has made
-`#elifdef` standard and the meaning is unambiguous.
+`XINI0221` (in 0.1.0, `XINI1716` in an inactive branch) with the help "write `#elif defined(NAME)`", although C23 has
+made `#elifdef` standard and the meaning is unambiguous.
 
 Language version 1.1 is defined in 0.2.0 (XIP-0001, XIP-0003). It is the one moment at which the reserved set can be
 corrected cleanly, because the set is a property of the language version.
@@ -80,6 +80,9 @@ corrected cleanly, because the set is a property of the language version.
   every version 1.M with M > N, wherever it was valid. A new form of a minor version uses a word that is already
   reserved, or a contextual word that is a keyword only in the position of the new form (as `unit` is a keyword
   only at the start of a line). Java added `var`, `record`, `yield`, `sealed` and `permits` the same way (JLS §3.9).
+- **The library reserves no word.** The names of the prelude are ordinary names with the lowest rank, and a file may
+  use each of them for its own items (XIP-0001). The only fixed names beside the words of this proposal are those of
+  the primitive types, a closed set.
 - **A reserved word leaves its class only by a proposal.** It is claimed by a proposal that gives it a meaning,
   becomes guiding, or is released as a name. Releasing is the only change that makes text valid that was invalid; it
   happens at a minor version and never the other way round.
@@ -111,10 +114,14 @@ guiding word at the same time; nothing changes for it here.
 
 ### The help after `.`
 
-When a word that is not a valid name follows `.` in a path that starts at `self`, `super`, `root` or a module path,
-the error gains the help "write the quoted segment `self."on"`", with the path as written. This applies to all three
-classes, `self.type` included. The help is added in every language version, because it only explains an error that
-already exists.
+When a word that is not a valid name follows `.` at the end of a plain dotted path, the error gains the help
+`write self."on"`, with the path as written. The parser does not know yet whether the path starts at a key or at a
+local, so every receiver made of plain words joined by dots gets the help. A receiver with a quoted or computed
+segment, a number, `true` or `false`, or a path written with `::` gets the general help "write a different name, or a
+quoted segment for a key". This applies to all three
+classes, `self.type` included: a core word keeps `XINI2100`, a reserved word `XINI2105`, and a guiding word keeps its
+own help and gains this one as a second. The help is added in every language version, because it only explains an
+error that already exists.
 
 Field names of user structs are not affected: `struct P { on: int }` stays `XINI2105`. A struct field is a script
 name, not a key, and its author can choose another one.
@@ -139,8 +146,10 @@ elif-line    = "#elif" condition
 ```
 
 They may stand wherever `#elif` may stand: after an `#if`, `#ifdef` or `#ifndef` line and before `#else` or `#endif`.
-A name that is not a symbol name is the error of `#ifdef` with a bad name. In a `#xini 1` file they stay `XINI0221`
-with today's help, which gains "or declare `#xini 1.1`". Example:
+A name that is not a symbol name is the error of `#ifdef` with a bad name. In a `#xini 1` file they stay reserved:
+`XINI0221` with today's help, which gains "or declare `#xini 1.1`", also in a branch that is not active, unlike other
+reserved directives: the lines behind it would otherwise belong to the branch before it and be left out unnoticed.
+Example:
 
 ```xini
 #xini 1.1
@@ -175,14 +184,24 @@ Code and the lexer of the IntelliJ plugin read the word lists of the version a f
 
 ### Diagnostics
 
-The number is provisional; another proposal may take it first.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0242` | error | `{name}` is not a XINI directive | per directive, as in the table above |
 
 Changed, not new: `XINI2106` gains five helps; `XINI2100`, `XINI2105` and `XINI2106` gain the quoted-segment help
 after `.`. `XINI0242` is declared in `XiniDirectiveCodes` of `xini-syntax`, next to `XINI0221`.
+
+### As built
+
+The language server offers `#elifdef` and `#elifndef`, and completes a symbol behind them, only in a `#xini 1.1` file.
+Folding, outline and navigation treat their branches like those of `#elif`.
+
+The colouring described under Language server is not built. Neither the TextMate grammar of VS Code nor the lexer of
+the IntelliJ plugin colours any reserved or guiding word, at any version: the words are lexed as names, and only the
+parser rejects them. Both editors colour the directive names `#elifdef` and `#elifndef` whatever the file declares.
+Colouring by version needs, in both editors, a word list per version and the version of the file's marker: the IntelliJ
+lexer would have to carry it in its state, and a TextMate grammar cannot read it from the first line without a second
+copy of its script rules.
 
 ## Versioning
 
@@ -195,8 +214,12 @@ after `.`. `XINI0242` is declared in `XiniDirectiveCodes` of `xini-syntax`, next
 
 ## Compatibility
 
-No file that loads today changes meaning. Every form this proposal touches is an error in 0.1.0 and stays an error,
-except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads.
+No file that loads today changes meaning; one is refused. Every form this proposal touches is an error in 0.1.0 and
+stays an error, except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads. A reserved
+directive in a branch that is not active is only the warning `XINI1716`, with one exception: `#elifdef` and
+`#elifndef` in a `#xini 1` file are `XINI0221` there too. Skipping them would give the lines behind them to the branch
+before, so the file would lose them without an error, and raising its marker would change which lines are active.
+0.1.0 and 0.1.1 load such a file; 0.2.0 refuses it.
 
 Changed expectations, all on text that fails in 0.1.0:
 
@@ -223,12 +246,14 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 |---|---|
 | `script/parsing/reserved-words.diagnostics.corpus` | changed rows as listed under Compatibility |
 | `script/parsing/guiding-words` | `async`, `await`, `try`, `catch`, `throw`, `yield` as a name are `XINI2106` with their helps, in `#xini 1` and `#xini 1.1` |
-| `script/parsing/reserved-claimed` | each claimed word stays `XINI2105` |
+| `script/parsing/reserved-words.diagnostics.corpus` | each claimed word, and `priv`, `crate` and `static`, stays `XINI2105` in `#xini 1` |
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
-| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1; in a `#xini 1` file they are `XINI0221` with the version help |
+| `script/parsing/files/scoping-words-1-0`, `scoping-words-1-1` | `priv`, `crate` and `static` as a name and in item position are `XINI2105` in `#xini 1` and `XINI2106` with the helps of XIP-0021 in `#xini 1.1` |
+| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help, in an inactive branch too; each file of an include graph is read at its own version |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
-| `script/parsing/as-cast` | `1 as long` stays `XINI2107`; `use a::B as C;` loads |
+| `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
+| `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |
 
 ## Alternatives
 
@@ -261,13 +286,12 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 
 ## Open questions
 
-1. **`try` for a `try` block.** Rust's unstable `try { ... }` block collects `?` inside an expression. Default:
-   guiding; a later proposal may claim it, which the rule allows (a guiding word gains a meaning only through a
-   proposal).
-2. **Any word after `.`** Default: no; the help points to the quoted segment. Revisit if users ask.
-3. **`on` as a contextual word.** XIP-0022 claims `on` for `on change` and makes it contextual, as recommended here,
-   because `on` is a common key name. Default: follow XIP-0022.
-4. **`yield` for generators later.** XIP-0019 rejects generators. Default: guiding; a later proposal that wants
-   generators may claim it, as the rule allows.
-5. **Code number.** Default: `XINI0242`; a number taken when this is built moves to the next free one of the
-   directive block.
+None. The questions of the draft are settled:
+
+- **`try` for a `try` block.** Guiding; a later proposal may claim it, which the rule allows (a guiding word gains a
+  meaning only through a proposal).
+- **Any word after `.`** No; the help points to the quoted segment. Revisit if users ask.
+- **`on` as a contextual word.** Follow XIP-0022, which claims `on` for `on change` and makes it contextual, because
+  `on` is a common key name.
+- **`yield` for generators later.** Guiding; a later proposal that wants generators may claim it, as the rule allows.
+- **Code number.** `XINI0242`.

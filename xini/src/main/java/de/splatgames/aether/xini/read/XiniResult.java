@@ -102,7 +102,7 @@ public final class XiniResult<T> {
      */
     XiniResult(@Nullable final T value, @Nullable final XiniException failure) {
         this(value, failure, failure == null ? List.of() : failure.diagnostics(),
-                failure == null ? null : Exceptions.plan(failure), failure != null && failure.humanBlocks());
+                failure == null ? null : Exceptions.plan(failure), failure != null && Exceptions.humanBlocks(failure));
     }
 
     /**
@@ -141,11 +141,27 @@ public final class XiniResult<T> {
      * @param value non-null value
      * @return a new successful result
      * @throws NullPointerException if {@code value} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static <T> XiniResult<T> success(@NotNull final T value) {
+        return succeeded(value);
+    }
+
+    /**
+     * Creates a successful result with no diagnostics.
+     *
+     * @param <T> value type
+     * @param value non-null value
+     * @return a new successful result
+     * @throws NullPointerException if {@code value} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static <T> XiniResult<T> succeeded(@NotNull final T value) {
         return new XiniResult<>(Objects.requireNonNull(value, "value"), null);
     }
 
@@ -182,11 +198,27 @@ public final class XiniResult<T> {
      * @param failure captured XINI exception
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static <T> XiniResult<T> failure(@NotNull final XiniException failure) {
+        return failed(failure);
+    }
+
+    /**
+     * Creates a failed result retaining an exception instance.
+     *
+     * @param <T> unavailable value type
+     * @param failure captured XINI exception
+     * @return a new failed result
+     * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static <T> XiniResult<T> failed(@NotNull final XiniException failure) {
         return new XiniResult<>(null, Objects.requireNonNull(failure, "failure"));
     }
 
@@ -234,6 +266,10 @@ public final class XiniResult<T> {
     /**
      * Renders a bounded diagnostic prefix with the requested presentation.
      *
+     * <p>A result is bounded as a whole: a rendering longer than 8192 UTF-16 units is cut and ends with
+     * {@code " ..."}. {@link XiniException#render(XiniRender)} is bounded only by
+     * {@link XiniRender#maxDiagnostics()}; use {@link #diagnostics()} to see every diagnostic of a long report.
+     *
      * @param options immutable rendering options
      * @return safe rendering, or an empty string when there are no diagnostics
      * @throws NullPointerException if {@code options} is {@code null}
@@ -262,6 +298,9 @@ public final class XiniResult<T> {
 
     /**
      * Returns the successful value or rethrows the captured exception instance.
+     *
+     * <p>A failed result holds one exception, and every call, from any thread, throws that same instance. Its stack
+     * trace therefore records where the failed operation ran, not where the result was unwrapped.
      *
      * @return non-null successful value
      * @throws XiniException the exact captured instance on failure

@@ -1,0 +1,7 @@
+#xini 1
+#scripts deny
+script {
+    fn spawn(count: int, loud: bool) -> int { count }
+    fn twice(n: int) -> int { n * 2 }
+    fn run() -> int { let a = twice(4); spawn(a, true) }
+}

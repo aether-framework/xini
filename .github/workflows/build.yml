@@ -24,16 +24,23 @@ permissions:
 # One module at a time is `-T 1`, which replaces the `-T 1C` of .mvn/maven.config. Maven reads both variables itself, so
 # no command below repeats them. surefire.timeout ends a test JVM that hangs, with a report that names it, before the
 # time limit of the job does.
+#
+# Maven Central answers 429 to shared runners at times. The retry properties make Maven wait longer and try more often
+# than it would by itself: six times, after 15, 30, 45, 60, 75 and 90 seconds.
 env:
-  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_ARGS: >-
+    -B -ntp -e -T 1 -Dsurefire.timeout=3600
+    -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=15000
   MAVEN_OPTS: -Xmx2g
 
 jobs:
 
   # ---------------------------------------------------------------------------------------------
-  # The gate: `mvn clean verify`, the same command every contributor runs before a pull request.
-  # It runs the enforcer, Checkstyle, the compiler with Error Prone and Aether Style Guard, every
-  # test, the architecture tests and the JavaDoc tool.
+  # The gate: `mvn clean verify -Papi-compatibility`, the same command every contributor runs before
+  # a pull request. It runs the enforcer, Checkstyle, the compiler with Error Prone and Aether Style
+  # Guard, every test, the architecture tests and the JavaDoc tool. The profile compares the API of
+  # every published module with the last release and fails on a binary or source incompatible
+  # change of API that is neither experimental nor internal.
   #
   # Windows is a supported platform: atomic save, worker JVMs, file locks and include paths behave
   # differently there.
@@ -86,7 +93,7 @@ jobs:
           WATCH=$!
           trap 'kill "$WATCH" 2> /dev/null || true' EXIT
 
-          mvn clean verify -Dmaven.test.failure.ignore=true 2>&1 | tee -a "$LOG"
+          mvn clean verify -Papi-compatibility -Dmaven.test.failure.ignore=true 2>&1 | tee -a "$LOG"
           ! grep -aqE 'There are test failures|Tests run:.*(Failures|Errors): [1-9]|A test JVM that hung|There was a timeout|forked VM terminated' "$LOG" || exit 1
 
       # The log of a run is shown to signed-in users only; these notes are public. GitHub shows ten
@@ -113,3 +120,20 @@ jobs:
           name: test-reports-${{ matrix.os }}
           path: '**/target/surefire-reports*/**'
           retention-days: 7
+
+  # ---------------------------------------------------------------------------------------------
+  # The proposals: every file in proposals/ follows the form of proposals/README.md, and the index
+  # matches the headers. The check uses the Python standard library only.
+  # ---------------------------------------------------------------------------------------------
+  proposals:
+    name: Proposals
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the proposals
+        run: |
+          python3 build-config/proposals/check-proposals.py --self-test
+          python3 build-config/proposals/check-proposals.py

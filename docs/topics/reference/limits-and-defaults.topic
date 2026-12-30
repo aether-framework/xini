@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="limits-and-defaults" title="Limits and defaults">
-    <link-summary>Look up the default, the strict value, the accepted range and the error code of every limit of a load.</link-summary>
+    <link-summary id="summary">Look up the default, the strict value, the accepted range and the error code of every limit of a load.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up every limit of a load and of a script worker. Each row gives the default, the strict preset in
         parentheses, the accepted range, the code of an exceeded limit, and its setter.</p>
     <chapter title="Syntax limits" id="syntax-limits">
@@ -74,6 +75,13 @@
                 <td><a href="%api%/de/splatgames/aether/xini/load/XiniLimits.html"><code>XiniLimits.withMaxPathDepth</code></a></td>
             </tr>
         </table>
+        <p id="max-tokens-host">A line <code>key = value</code> is six tokens, so the default admits about 170,000 such
+            lines in one file, a few megabytes; the strict set admits about 16,000. A larger generated file fails with
+            <code>XINI0040</code>. A host that loads such files raises the limit with
+            <code>SyntaxLimits.withMaxTokens</code>.</p>
+        <p>One parse shows at most 100,000 errors and 100,000 warnings, the first in the order of the file. The others are
+            replaced by one error <code>AN1101</code> or one warning <code>AN1102</code>, so a file with more errors
+            still fails.</p>
     </chapter>
     <chapter title="Load limits" id="load-limits">
         <p>Load limits apply to one load with all its included files. Pass a changed <code>LoadLimits</code> to

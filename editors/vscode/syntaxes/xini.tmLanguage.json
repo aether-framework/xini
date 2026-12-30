@@ -43,6 +43,15 @@
       ]
     },
     {
+      "comment": "A documentation comment of a script declaration or of a library text.",
+      "match": "^[ \\t]*(//[/!].*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.documentation.xini"
+        }
+      }
+    },
+    {
       "comment": "An attribute opener at line start is reserved for a later language version, like a reserved directive name.",
       "match": "^[ \\t]*(#!?\\[.*)$",
       "captures": {

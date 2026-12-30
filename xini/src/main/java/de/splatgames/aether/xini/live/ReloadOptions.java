@@ -111,9 +111,21 @@ public final class ReloadOptions {
      * Reports whether unsaved changes are kept.
      *
      * @return whether unsaved changes are applied again
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public boolean keepsPending() {
+        return this.retainsPending();
+    }
+
+    /**
+     * Reports whether unsaved changes are kept.
+     *
+     * @return whether unsaved changes are applied again
+     * @since 0.2.0
+     */
+    boolean retainsPending() {
         return this.pending;
     }
 
@@ -121,9 +133,21 @@ public final class ReloadOptions {
      * Reports whether volatile changes are kept.
      *
      * @return whether volatile changes are applied again
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public boolean keepsVolatile() {
+        return this.retainsVolatile();
+    }
+
+    /**
+     * Reports whether volatile changes are kept.
+     *
+     * @return whether volatile changes are applied again
+     * @since 0.2.0
+     */
+    boolean retainsVolatile() {
         return this.overlays;
     }
 

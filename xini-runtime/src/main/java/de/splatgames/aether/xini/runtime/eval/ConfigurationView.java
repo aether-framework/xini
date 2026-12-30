@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.runtime.eval;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.type.KeyFacts;
 import org.jetbrains.annotations.ApiStatus;
@@ -166,7 +166,7 @@ public interface ConfigurationView {
          */
         @Nullable
         XiniValue payload() {
-            return SecretPayloads.unmask(this.value);
+            return SecretValues.unmask(this.value);
         }
 
         /**

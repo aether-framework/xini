@@ -1,4 +1,4 @@
-warning[XINI2801]: unused variable `x`
+warning[XINI2801]: variable `x` is never used
  --> mem:/input.xini:3:48
   |
 3 | script { fn f(o: int?) -> int = match o { Some(x) | None => 1 }; }

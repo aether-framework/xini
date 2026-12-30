@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
 import de.splatgames.aether.nodes.parse.InputStatus;
@@ -30,9 +31,13 @@ import de.splatgames.aether.nodes.parse.ParseOptions;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.TriviaPolicy;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -40,6 +45,8 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
@@ -51,7 +58,11 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -107,6 +118,13 @@ import java.util.function.Function;
  * comment makes the marker malformed. A marker-like line rejected during level detection is reported by
  * {@link LevelDetection#diagnostics} as {@code XINI0002}; it is not a parse diagnostic.
  *
+ * <h2>Documentation comments</h2>
+ * With {@link XiniParseOptions#docComments()}, a line that starts with {@code ///} documents the declaration below it
+ * and a line that starts with {@code //!} documents the file. Both are trivia of the tree. A documentation comment
+ * that documents nothing reports {@code XINI0100}, a file documentation behind the header {@code XINI0101}, and a
+ * documented unit that shares its line with another {@code XINI0102}. {@link XiniParseOptions#forVersion} selects the
+ * setting that belongs to the version a file names.
+ *
  * <h2>Level detection</h2>
  * An explicit level has priority over a marker, an ASCII-case-insensitive file extension and the INI default.
  * Detection reads at most two lines and reports no diagnostic until {@link LevelDetection#diagnostics} is called.
@@ -149,13 +167,28 @@ public final class XiniLanguage {
 
     /**
      * Newest supported marker major version.
+     *
+     * @deprecated use {@link #versionMajor()}; a caller compiled against 0.1.x has this value copied into its own class
+     *             file and keeps seeing it on a newer library
      */
-    public static final int VERSION_MAJOR = 1;
+    @Deprecated(since = "0.2.0")
+    public static final int VERSION_MAJOR = versionMajor();
 
     /**
      * Newest supported marker minor version.
+     *
+     * @deprecated use {@link #versionMinor()}; a caller compiled against 0.1.x has this value copied into its own class
+     *             file and keeps seeing it on a newer library
      */
-    public static final int VERSION_MINOR = 0;
+    @Deprecated(since = "0.2.0")
+    public static final int VERSION_MINOR = versionMinor();
+
+    /**
+     * Number of errors, and separately of warnings, that one parse shows.
+     *
+     * @since 0.2.0
+     */
+    private static final int DIAGNOSTIC_LIMIT = 100_000;
 
     /**
      * Number of tokens between cancellation polls in the marker-comment pass.
@@ -174,7 +207,7 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_DEFAULT = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults(),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.OPAQUE));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.OPAQUE, false, 0));
 
     /**
      * Shared structured XINI-level language with default limits.
@@ -182,7 +215,7 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_STRUCTURED = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.STRUCTURED));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.STRUCTURED, false, 0));
 
     /**
      * Shared header-selected XINI-level language with default limits.
@@ -190,7 +223,37 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_WHEN_HEADER_ALLOWS = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.WHEN_HEADER_ALLOWS),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.WHEN_HEADER_ALLOWS));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.WHEN_HEADER_ALLOWS, false, 0));
+
+    /**
+     * Shared default-limit XINI-level language of version 1.1, with documentation comments, for each script structure
+     * by ordinal.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final XiniLanguage[] XINI_DOCS = createDocs();
+
+    /**
+     * Default-limit XINI-level languages in which documentation comments and the minor version do not go together,
+     * built on first use, by their default-profile options.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final Map<XiniParseOptions, XiniLanguage> XINI_MIXED = new ConcurrentHashMap<>();
+
+    /**
+     * Shared XINI-level language for the files of the standard library.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final XiniLanguage XINI_LIBRARY = new XiniLanguage(
+            XiniLevel.XINI,
+            XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).withDocComments(true)
+                    .withVersionMinor(1),
+            buildLibrary(SyntaxLimits.defaults()));
 
     /**
      * Language level parsed by this instance.
@@ -223,6 +286,30 @@ public final class XiniLanguage {
         this.level = level;
         this.options = options;
         this.language = language;
+    }
+
+    /**
+     * Returns the newest marker major version that this library supports.
+     *
+     * <p>The value belongs to the library that runs, unlike a constant, which a caller's compiler copies.
+     *
+     * @return the newest supported major version
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int versionMajor() {
+        return LanguageVersion.MAJOR;
+    }
+
+    /**
+     * Returns the newest marker minor version that this library supports.
+     *
+     * @return the newest supported minor version of {@link #versionMajor()}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int versionMinor() {
+        return LanguageVersion.MINOR;
     }
 
     /**
@@ -290,16 +377,65 @@ public final class XiniLanguage {
             return XINI_DEFAULT;
         }
         if (checked.limits().equals(SyntaxLimits.defaults())) {
-            final XiniLanguage shared = switch (checked.scriptStructure()) {
-                case OPAQUE -> XINI_DEFAULT;
-                case STRUCTURED -> XINI_STRUCTURED;
-                case WHEN_HEADER_ALLOWS -> XINI_WHEN_HEADER_ALLOWS;
-            };
+            final XiniLanguage shared = shared(checked);
             return checked.equals(shared.options) ? shared
                     : new XiniLanguage(XiniLevel.XINI, checked, shared.language);
         }
         return new XiniLanguage(XiniLevel.XINI, checked,
-                buildXini(checked.limits(), checked.scriptStructure()));
+                buildXini(checked.limits(), checked.scriptStructure(), checked.docComments(), checked.versionMinor()));
+    }
+
+    /**
+     * Returns the shared XINI-level language with default limits and the grammar that the options choose.
+     *
+     * @param options options with default limits
+     * @return the shared language, whose options name the default profile
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniLanguage shared(@NotNull final XiniParseOptions options) {
+        final ScriptStructure structure = options.scriptStructure();
+        if (options.docComments() != options.versionMinor() > 0) {
+            final XiniParseOptions key = XiniParseOptions.defaults()
+                    .withScriptStructure(structure)
+                    .withDocComments(options.docComments())
+                    .withVersionMinor(options.versionMinor());
+            return XINI_MIXED.computeIfAbsent(key, mixed -> new XiniLanguage(XiniLevel.XINI, mixed,
+                    buildXini(mixed.limits(), mixed.scriptStructure(), mixed.docComments(), mixed.versionMinor())));
+        }
+        if (options.docComments()) {
+            return XINI_DOCS[structure.ordinal()];
+        }
+        return switch (structure) {
+            case OPAQUE -> XINI_DEFAULT;
+            case STRUCTURED -> XINI_STRUCTURED;
+            case WHEN_HEADER_ALLOWS -> XINI_WHEN_HEADER_ALLOWS;
+        };
+    }
+
+    /**
+     * Returns the shared language for the files of the standard library.
+     *
+     * <p>It parses like {@link #xini(XiniParseOptions)} with default limits, structured scripts and documentation
+     * comments, so that {@code ///} lines describe the units and keys of a library file as they do in a file with
+     * {@code #xini 1.1}, and additionally
+     * accepts the forms that only library files use: {@code #[name]} and {@code #[name(key = "text")]} before a
+     * declaration, type parameters with bounds on functions, implementations, types and enumerations, a {@code where}
+     * clause behind a function head, functions without a body, types without a right side, constants without a value,
+     * constants and {@code mut self} in an implementation, {@code Self}, an implementation for any type, and
+     * {@code //!} and {@code #![...]} lines before the first section or key. The declaration forms are accepted
+     * inside {@code script { }} only; an attribute before an enumeration variant, a struct field or a parameter is an
+     * error, and type parameters on {@code struct} stay reserved. A {@code #![...]} line is accepted only as one
+     * complete attribute with nothing but blanks behind it. Every other language instance keeps rejecting them.
+     * {@link #options()} does not tell the two apart.
+     *
+     * @return the shared library language
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static XiniLanguage library() {
+        return XINI_LIBRARY;
     }
 
     /**
@@ -324,8 +460,12 @@ public final class XiniLanguage {
     /**
      * Resolves the language level from an explicit choice, marker and optional file name.
      *
-     * <p>The marker is scanned even when a forced level wins, so the result can explain an ignored marker. Extension
-     * matching folds ASCII {@code A}-{@code Z} only; locale-sensitive Unicode folds do not match.
+     * <p>A forced level wins. A well-formed marker selects XINI level, also when its version is not supported. A
+     * malformed marker selects it when a digit follows {@code #xini} and its blanks, because such a line gives a
+     * version, or when the file is named {@code .xini}; any other such line is the comment it is in an INI file.
+     * Without a marker that selects it, the extension decides, and INI level is the default. The marker is
+     * scanned even when a forced level wins, so the result can explain an ignored marker. Extension matching folds
+     * ASCII {@code A}-{@code Z} only; locale-sensitive Unicode folds do not match.
      *
      * @param text decoded source text
      * @param forced explicit host level, or {@code null}
@@ -358,7 +498,7 @@ public final class XiniLanguage {
             end = candidate.end();
             if (major < 0) {
                 state = LevelDetection.MarkerState.MALFORMED;
-            } else if (major > VERSION_MAJOR || (major == VERSION_MAJOR && minor > VERSION_MINOR)) {
+            } else if (major > versionMajor() || (major == versionMajor() && minor > versionMinor())) {
                 state = LevelDetection.MarkerState.UNSUPPORTED;
             } else {
                 state = LevelDetection.MarkerState.VALID;
@@ -369,7 +509,9 @@ public final class XiniLanguage {
         if (forced != null) {
             level = forced;
             reason = LevelDetection.Reason.FORCED;
-        } else if (candidate != null) {
+        } else if (candidate != null
+                && (state != LevelDetection.MarkerState.MALFORMED || hasExtension(name, ".xini")
+                || MarkerScan.claimsVersion(text.asString(), candidate))) {
             level = XiniLevel.XINI;
             reason = LevelDetection.Reason.MARKER;
         } else if (hasExtension(name, ".xini")) {
@@ -382,7 +524,9 @@ public final class XiniLanguage {
             level = XiniLevel.INI;
             reason = LevelDetection.Reason.DEFAULT;
         }
-        return new LevelDetection(level, reason, state, major, minor, start, end);
+        return new LevelDetection(level, reason, state, major, minor, start, end,
+                state == LevelDetection.MarkerState.MALFORMED
+                        ? MarkerScan.fault(text.asString(), candidate) : null);
     }
 
     /**
@@ -411,8 +555,8 @@ public final class XiniLanguage {
      * Returns the configured framework language for syntax-tool integrations.
      *
      * <p>Parsing through the returned object applies the same grammar, profile and limits, but it does not run the
-     * marker-comment pass that reports {@code XINI0004}, re-report framework diagnostic codes, or compute XINI's input
-     * status. XINI code performs no file reading through this object.
+     * marker-comment pass that reports {@code XINI0004}, check where documentation comments stand, re-report framework
+     * diagnostic codes, or compute XINI's input status. XINI code performs no file reading through this object.
      *
      * @return the immutable framework language
      */
@@ -439,8 +583,9 @@ public final class XiniLanguage {
      * Parses one caller-owned source unit with explicit cancellation.
      *
      * <p>Malformed text returns a tree and diagnostics. Diagnostics are sorted by location with emission order retained
-     * for ties and are not capped by the syntax layer. The result also classifies complete, empty, open-ended and
-     * invalid input according to {@link XiniParse#status()}.
+     * for ties. A parse shows at most 100000 errors and 100000 warnings, the first in that order; further ones are
+     * replaced by one error {@code AN1101} or one warning {@code AN1102} at the end of the text. The result also
+     * classifies complete, empty, open-ended and invalid input according to {@link XiniParse#status()}.
      *
      * @param unit source unit to parse
      * @param cancellation cancellation source checked throughout the operation
@@ -459,6 +604,11 @@ public final class XiniLanguage {
         final SyntaxTree tree = this.language.parse(tokens, raw, cancellation);
         if (this.level == XiniLevel.INI) {
             this.reportMarkerComments(unit, tokens, raw, cancellation);
+        } else {
+            if (this.options.docComments()) {
+                DocPlacement.check(tokens, tree, raw, cancellation);
+            }
+            reportFeatureAlias(unit, tokens, tree, raw, cancellation);
         }
         final DiagnosticList rawList = raw.finish();
         final InputStatus status = InputClassifier.classify(
@@ -466,8 +616,10 @@ public final class XiniLanguage {
         final Diagnostics rewritten = this.language.newDiagnostics();
         FrontendConditions.rewrite(rawList, unit, tokens, tree, this.options.limits(),
                 this.language.parseOptions().maxEvents(), rewritten, cancellation);
-        final DiagnosticList diagnostics = rewritten.finish().sortedByLocation();
-        return new XiniParse(this, unit, tree, diagnostics, status);
+        final DiagnosticList diagnostics = RecoveryReports.settle(
+                rewritten.finish().sortedByLocation(), unit, tokens, cancellation);
+        final DiagnosticList placed = MissingPieces.placed(diagnostics, unit.text().asString(), cancellation);
+        return new XiniParse(this, unit, tree, this.limited(placed, unit), status);
     }
 
     /**
@@ -479,6 +631,9 @@ public final class XiniLanguage {
     @Override
     @Contract(pure = true)
     public String toString() {
+        if (this == XINI_LIBRARY) {
+            return "XiniLanguage[xini, library]";
+        }
         return this.level == XiniLevel.XINI
                 ? "XiniLanguage[xini]"
                 : "XiniLanguage[ini, profile=" + this.options.profile().id() + ']';
@@ -497,6 +652,25 @@ public final class XiniLanguage {
             final XiniParseOptions options = XiniParseOptions.defaults().withProfile(profile);
             result[profile.ordinal()] = new XiniLanguage(
                     XiniLevel.INI, options, buildIni(profile, SyntaxLimits.defaults()));
+        }
+        return result;
+    }
+
+    /**
+     * Builds the default-limit languages with documentation comments in script-structure order.
+     *
+     * @return one language per script-structure ordinal
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniLanguage[] createDocs() {
+        final ScriptStructure[] structures = ScriptStructure.values();
+        final XiniLanguage[] result = new XiniLanguage[structures.length];
+        for (final ScriptStructure structure : structures) {
+            result[structure.ordinal()] = new XiniLanguage(XiniLevel.XINI,
+                    XiniParseOptions.defaults().withScriptStructure(structure).withDocComments(true)
+                            .withVersionMinor(1),
+                    buildXini(SyntaxLimits.defaults(), structure, true, 1));
         }
         return result;
     }
@@ -526,21 +700,52 @@ public final class XiniLanguage {
      *
      * @param limits bounded frontend limits
      * @param structure script-body representation
+     * @param docs whether documentation comments are recognized
+     * @param minor minor language version whose additions the grammar accepts
      * @return the configured immutable framework language
      */
     @NotNull
     private static Language buildXini(@NotNull final SyntaxLimits limits,
-                                      @NotNull final ScriptStructure structure) {
-        final XiniLexer lexer = XiniLexer.xini();
+                                      @NotNull final ScriptStructure structure,
+                                      final boolean docs, final int minor) {
         final Function<Parser, XiniGrammar> grammar =
                 switch (structure) {
                     case OPAQUE -> XiniGrammar.xini(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                     case STRUCTURED -> XiniGrammar.xiniStructured(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                     case WHEN_HEADER_ALLOWS -> XiniGrammar.xiniWhenHeaderAllows(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                 };
+        return buildXini(limits, docs ? XiniLexer.xiniDocs() : XiniLexer.xini(), grammar);
+    }
+
+    /**
+     * Builds the language for the files of the standard library.
+     *
+     * @param limits bounded frontend limits
+     * @return the configured immutable framework language
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Language buildLibrary(@NotNull final SyntaxLimits limits) {
+        return buildXini(limits, XiniLexer.library(),
+                XiniGrammar.xiniLibrary(limits.maxConditionalNesting(), limits.maxConditionNesting()));
+    }
+
+    /**
+     * Combines one XINI-level lexer and grammar with the diagnostic catalogue.
+     *
+     * @param limits bounded frontend limits
+     * @param lexer XINI-level lexer
+     * @param grammar factory of the matching grammar
+     * @return the configured immutable framework language
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Language buildXini(@NotNull final SyntaxLimits limits,
+                                      @NotNull final XiniLexer lexer,
+                                      @NotNull final Function<Parser, XiniGrammar> grammar) {
         return Language.builder(NAME, XiniKind.VOCABULARY, lexer.lexer())
                 .tree(XiniKind.FILE, grammar, XiniGrammar::file)
                 .triviaPolicy(TriviaPolicy.sameLine())
@@ -552,6 +757,7 @@ public final class XiniLanguage {
                 .codes(XiniDirectiveCodes.class)
                 .codes(XiniScriptSyntaxCodes.class)
                 .codes(XiniPreprocessSyntaxCodes.class)
+                .codes(XiniDocSyntaxCodes.class)
                 .lexOptions(lexOptions(lexer, limits))
                 .parseOptions(parseOptions(limits))
                 .build();
@@ -584,6 +790,124 @@ public final class XiniLanguage {
                 .withFuel(limits.maxParserFuel())
                 .withMaxNesting(limits.maxNesting())
                 .withRepeatedErrorThreshold(limits.maxRepeatedErrors());
+    }
+
+    /**
+     * Warns on each {@code #experimental} line of a file whose marker names version 1.1 or later, the first versions
+     * in which {@code #feature} exists.
+     *
+     * <p>The marker is read once per parse: it stands at the start of the text, and reading it again for every comment
+     * would cost the length of the first line each time. A line counts when the comment is its first content and it
+     * stands neither in a value nor in a script, the places where a directive can stand. The warning carries no fix,
+     * because the request needs a feature name and a release line that only the author knows.
+     *
+     * @param unit parsed source unit
+     * @param tokens complete token buffer
+     * @param tree parsed tree of the unit
+     * @param diagnostics open diagnostic collector
+     * @param cancellation cancellation source
+     * @since 0.2.0
+     */
+    private static void reportFeatureAlias(@NotNull final SourceUnit unit,
+                                           @NotNull final TokenBuffer tokens,
+                                           @NotNull final SyntaxTree tree,
+                                           @NotNull final Diagnostics diagnostics,
+                                           @NotNull final Cancellation cancellation) {
+        final SourceText source = unit.text();
+        final String text = source.asString();
+        final MarkerScan.Marker marker = MarkerScan.find(text, source.bomLength() == 0);
+        if (marker == null || marker.major() < 1 || marker.major() == 1 && marker.minor() < 1) {
+            return;
+        }
+        final List<TextRange> enclosed = new ArrayList<>();
+        int visited = 0;
+        for (final SyntaxNode node : tree.root().descendants()) {
+            if (visited++ % MARKER_POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final SyntaxKind kind = node.kind();
+            if (XiniKind.of(kind) == XiniKind.ENTRY || XiniKind.of(kind) == XiniKind.SCRIPT_BLOCK) {
+                enclosed.add(node.range());
+            }
+        }
+        int range = 0;
+        for (int index = 0; index < tokens.size(); index++) {
+            if (index % MARKER_POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            if (XiniKind.of(tokens.kind(index)) != XiniKind.HASH_COMMENT) {
+                continue;
+            }
+            final int start = tokens.start(index);
+            final int wordEnd = DirectiveNames.featureAliasEnd(text, start, tokens.end(index));
+            if (wordEnd < 0 || !startsLine(text, start)) {
+                continue;
+            }
+            while (range < enclosed.size() && enclosed.get(range).end() <= start) {
+                range++;
+            }
+            if (range < enclosed.size() && enclosed.get(range).start() < start) {
+                continue;
+            }
+            diagnostics.emit(Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
+                            XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", "#feature")))
+                    .primary(unit.span(start, wordEnd), null)
+                    .help("write `#feature experimental <name> for <release line>`")
+                    .build());
+        }
+    }
+
+    /**
+     * Tells whether only blanks stand between the start of the line and an offset.
+     *
+     * @param text decoded source text
+     * @param offset offset inside the line
+     * @return whether the offset is the first content of its line
+     * @since 0.2.0
+     */
+    private static boolean startsLine(@NotNull final String text, final int offset) {
+        int cursor = offset - 1;
+        while (cursor >= 0 && (text.charAt(cursor) == ' ' || text.charAt(cursor) == '\t'
+                || text.charAt(cursor) == 0xFEFF)) {
+            cursor--;
+        }
+        return cursor < 0 || text.charAt(cursor) == '\n' || text.charAt(cursor) == '\r';
+    }
+
+    /**
+     * Holds a diagnostic list to the number of errors and warnings that a parse shows.
+     *
+     * @param diagnostics complete list in the order in which it is shown
+     * @param unit parsed source unit, at whose end the reports about the left out ones are placed
+     * @return the list itself when it is within the bounds, otherwise its beginning and the reports of the framework
+     *         about what is left out, behind everything that is kept
+     * @since 0.2.0
+     */
+    @NotNull
+    private DiagnosticList limited(@NotNull final DiagnosticList diagnostics,
+                                   @NotNull final SourceUnit unit) {
+        if (diagnostics.size() <= DIAGNOSTIC_LIMIT) {
+            return diagnostics;
+        }
+        final Diagnostics bounded = Diagnostics.create(this.language.newDiagnostics().policy().toBuilder()
+                .errorLimit(DIAGNOSTIC_LIMIT)
+                .warningLimit(DIAGNOSTIC_LIMIT)
+                .build());
+        bounded.emitAll(diagnostics);
+        // every diagnostic of a parse has a place, and the callers rely on it and on the order of the places; the
+        // framework puts its report where the limit was passed, so it moves behind everything that is kept
+        final int end = unit.text().length();
+        final List<Diagnostic> kept = new ArrayList<>();
+        final List<Diagnostic> leftOut = new ArrayList<>();
+        for (final Diagnostic diagnostic : bounded.finish()) {
+            if (diagnostic.anchorSpan() != null) {
+                kept.add(diagnostic);
+            } else {
+                leftOut.add(diagnostic.withLabel(Label.primary(unit.span(end, end))));
+            }
+        }
+        kept.addAll(leftOut);
+        return DiagnosticList.of(kept);
     }
 
     /**

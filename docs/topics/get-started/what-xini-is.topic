@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="what-xini-is" title="What XINI is">
-    <link-summary>Learn what XINI adds to INI, what it never does, and when another format fits better.</link-summary>
+    <link-summary id="summary">Learn what XINI adds to INI, what it never does, and when another format fits better.</link-summary>
+    <web-summary rel="summary"/>
     <p>XINI is a configuration language for Java applications that reads plain INI files and adds types, units, nested
         sections, includes and checks. Use it when your application keeps its settings in INI files and you want
         mistakes reported before the application starts.</p>

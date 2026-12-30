@@ -69,4 +69,12 @@ class LexerExamplesTest {
                 EOF@27..27 "" [PRECEDED_BY_NEWLINE,AT_LINE_START]
                 """, LexerExamples.xiniTokens());
     }
+
+    @Test
+    @DisplayName("the documentation line example finds the name outside the code span")
+    void docLineNamesSkipsTheCodeSpan() {
+        assertEquals(1, LexerExamples.docLineNames().size());
+        assertEquals(11, LexerExamples.docLineNames().get(0).start());
+        assertEquals(12, LexerExamples.docLineNames().get(0).end());
+    }
 }

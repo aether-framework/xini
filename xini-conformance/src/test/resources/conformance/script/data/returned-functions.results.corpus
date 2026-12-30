@@ -1,0 +1,116 @@
+===
+returned-function-without-result
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  fn g() -> fn(int) { k } }
+[s]
+a: int = ${ { let f = g(); f(1); 1 } }
+---
+s.a = int 1
+===
+closure-without-result
+:ok
+===
+#xini 1
+#scripts allow
+script { fn g() -> fn(int) { |n: int| {} } }
+[s]
+a: int = ${ { let f = g(); f(1); 2 } }
+local: int = ${ { let h = |n: int| {}; h(1); 3 } }
+---
+s.a = int 2
+s.local = int 3
+===
+nested-returned-functions
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k() {}  fn g() -> fn() -> fn() { || k } }
+[s]
+a: int = ${ { let f = g(); let h = f(); h(); 4 } }
+---
+s.a = int 4
+===
+returned-by-branches
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  fn m(n: int) {}  fn g(b: bool) -> fn(int) { if b { k } else { m } }  fn p(n: int) -> fn(int) { match n { 0 => k, _ => m } } }
+[s]
+a: int = ${ { g(true)(1); g(false)(1); p(0)(1); p(1)(1); 5 } }
+---
+s.a = int 5
+===
+in-list-and-optional-and-parameter
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  fn run(f: fn(int)) -> int { f(1); 6 }  fn opt() -> fn(int)? { Some(k) } }
+[s]
+a: int = ${ { let xs = [k, k]; xs[0](1); run(k) } }
+b: int = ${ { let o = opt(); match o { Some(f) => f(1), None => () }; 7 } }
+---
+s.a = int 6
+s.b = int 7
+===
+in-struct-field
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  struct H { f: fn(int) } }
+[s]
+a: int = ${ { let h = H { f: k }; let g = h.f; g(1); 8 } }
+---
+s.a = int 8
+===
+returned-through-self
+:ok
+===
+#xini 1
+#scripts allow
+[s]
+fn k(n: int) {}
+fn g() -> fn(int) { self.k }
+a: int = ${ { let f = self.g(); f(1); 8 } }
+---
+s.a = int 8
+===
+no-arrow-equals-unit-result
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  fn run(f: fn(int) -> ()) -> int { f(1); 9 }  fn run2(f: fn(int)) -> int { f(1); 10 } }
+[s]
+a: int = ${ run(k) }
+b: int = ${ run2(|n: int| -> () { () }) }
+---
+s.a = int 9
+s.b = int 10
+===
+inside-result-list-tuple-and-enum
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn k(n: int) {}
+    enum E { Go(fn(int)), Stop }
+    fn r() -> Result<fn(int), string> { Ok(k) }
+    fn t() -> (fn(int), int) { (k, 1) }
+    fn e() -> E { E::Go(k) }
+}
+[s]
+a: int = ${ { match r() { Ok(f) => f(1), Err(_) => () }; 11 } }
+b: int = ${ { let p = t(); p.0(1); 12 } }
+c: int = ${ { match e() { E::Go(f) => f(1), E::Stop => () }; 13 } }
+---
+s.a = int 11
+s.b = int 12
+s.c = int 13

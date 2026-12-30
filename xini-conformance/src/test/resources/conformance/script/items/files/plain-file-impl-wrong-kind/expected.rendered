@@ -1,0 +1,7 @@
+error[XINI2208]: expected a struct or enum of this file, found function f
+ --> mem:/input.xini:5:8
+  |
+5 |   impl f { }
+  |        ^
+
+error: aborting due to 1 previous error

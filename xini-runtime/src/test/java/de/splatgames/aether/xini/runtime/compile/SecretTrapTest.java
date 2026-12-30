@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
@@ -89,13 +91,16 @@ class SecretTrapTest {
             XINI3009 ~ int    ~ -4711    ~ [1].take(x)      ~ [-4711].first().map(|x| [1].take(x)).unwrap().len()
             XINI3001 ~ int    ~ int      ~ a * x            ~ [4711, 4711, 4711].fold(4711, |a, x| a * x)
             XINI3013 ~ string ~ 262144   ~ s += s           ~ let mut s = "ab"; for _ in 0..17 { s += s; } s
+            XINI3013 ~ string ~ length limit ~ [s, s, s, s].to_string() \
+                ~ let mut s = "a"; for _ in 0..16 { s += s; } [s, s, s, s].to_string()
             XINI3001 ~ int    ~ Health   ~ v + 1hp          ~ let v = Health::MAX; let _ = v + 1hp; 1
             XINI3001 ~ int    ~ Health   ~ v.heart          ~ let v = Health::MAX.count(); let _ = v.heart; 1
             XINI3002 ~ int    ~ division by zero ~ 1t / v   ~ let v = Ticks::ZERO; let _ = 1t / v; 1
             """)
     void hidesValues(@NotNull final String code, @NotNull final String type, @NotNull final String value,
                      @NotNull final String location, @NotNull final String body) {
-        final Program program = Program.withUnits(UNITS, ITEMS + "fn t() -> " + type + " { " + body + " }");
+        final Program program = Program.newer(UNITS, ITEMS + "fn t() -> " + type + " { " + body + " }",
+                Map.of());
         final XiniTrap open = trap(program, false);
         final XiniTrap hidden = trap(program, true);
 

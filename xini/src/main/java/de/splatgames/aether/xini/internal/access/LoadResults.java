@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.internal.access;
 
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.internal.state.SaveFiles;
@@ -25,7 +26,9 @@ import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import org.jetbrains.annotations.NotNull;
 
+import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the results of loads and the files in memory where the public API shows none.
@@ -55,10 +58,24 @@ public final class LoadResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniLoadResult} is accepted, and only once. XiniLoadResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniLoadResult from initializing.
+     *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniLoadResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniLoadResult registers this access");
+        }
         if (LoadResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }
@@ -69,6 +86,8 @@ public final class LoadResults {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -81,7 +100,11 @@ public final class LoadResults {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return LoadResults.calls;
+        final Calls initialized = LoadResults.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniLoadResult registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**
@@ -130,6 +153,31 @@ public final class LoadResults {
     }
 
     /**
+     * Creates a failed result from an existing load exception.
+     *
+     * @param failure immutable exception state
+     * @return a new failed result
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniLoadResult failed(@NotNull final XiniLoadException failure) {
+        return calls().failed(failure);
+    }
+
+    /**
+     * Returns the bytes a set of memory files holds under a name.
+     *
+     * @param source memory files to ask
+     * @param name already normalized name
+     * @return the stored array itself, or {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name) {
+        return calls().stored(source, name);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -173,5 +221,26 @@ public final class LoadResults {
          * @return {@code true} if links are followed
          */
         boolean followsSymbolicLinks(@NotNull final XiniLimits source);
+
+        /**
+         * Creates a failed result from an existing load exception.
+         *
+         * @param failure immutable exception state
+         * @return a new failed result
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniLoadResult failed(@NotNull final XiniLoadException failure);
+
+        /**
+         * Returns the bytes a set of memory files holds under a name.
+         *
+         * @param source memory files to ask
+         * @param name already normalized name
+         * @return the stored array itself, or {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name);
     }
 }

@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+#define SL<|TICK>OW 3
+delay = 1
+#ifdef FAST
+twice = ${ SLOW * 2 }
+#endif

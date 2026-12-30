@@ -17,9 +17,10 @@
 package de.splatgames.aether.xini.store;
 
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.store.internal.DecimalText;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,8 +69,8 @@ final class ValueAgreement {
                     && left.toJava().equals(right.toJava());
         }
         if (type != null) {
-            final XiniConversion.Outcome convertedLeft = SecretPayloads.convert(left, type);
-            final XiniConversion.Outcome convertedRight = SecretPayloads.convert(right, type);
+            final XiniConversion.Outcome convertedLeft = SecretValues.convert(left, type);
+            final XiniConversion.Outcome convertedRight = SecretValues.convert(right, type);
             if (convertedLeft instanceof XiniConversion.Converted
                     || convertedRight instanceof XiniConversion.Converted) {
                 return convertedLeft instanceof final XiniConversion.Converted successLeft
@@ -118,7 +119,7 @@ final class ValueAgreement {
             case XiniValue.Real real -> new XiniValue.Text(real.type().equals(XiniType.FLOAT)
                     ? Float.toString((float) real.value()) : Double.toString(real.value()), XiniType.STRING, null);
             case XiniValue.Decimal decimal -> new XiniValue.Text(
-                    decimal.value().toPlainString(), XiniType.STRING, null);
+                    DecimalText.readable(decimal.value()), XiniType.STRING, null);
             default -> value;
         };
     }
@@ -133,6 +134,6 @@ final class ValueAgreement {
     @NotNull
     static XiniValue reveal(@NotNull final XiniValue value) {
         Objects.requireNonNull(value, "value");
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 }

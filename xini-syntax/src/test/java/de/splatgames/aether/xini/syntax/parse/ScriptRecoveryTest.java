@@ -87,7 +87,7 @@ final class ScriptRecoveryTest {
         final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse(text);
 
         assertThat(parsed.tree().text()).isEqualTo(text);
-        assertThat(parsed.diagnostics()).containsExactly("XINI2100@9..10", "XINI2100@15..16");
+        assertThat(parsed.diagnostics()).containsExactly("XINI2100@13..14", "XINI2100@15..16");
         assertThat(parsed.dump()).contains("        SCRIPT_CLOSE@").contains("    ENTRY@");
     }
 

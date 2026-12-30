@@ -1,0 +1,22 @@
+===
+a-call-of-switch-in-the-head-of-a-block
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn switch(n: int) -> bool { n > 1 }
+    fn cost(count: int, switched: fn(int) -> bool) -> int {
+        let switch = switched;
+        if count > 0 && switch(count) { return 7; }
+        5
+    }
+    fn times(n: int) -> int {
+        if switch(n) { match switch(n) { true => 2, false => 3 } } else { 4 }
+    }
+}
+a: int = ${ times(2) * 10 + times(1) }
+b: int = ${ cost(2, |n| n == 2) }
+---
+a = int 24
+b = int 7

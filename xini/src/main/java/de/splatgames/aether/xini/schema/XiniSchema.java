@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -89,6 +90,14 @@ public final class XiniSchema {
     private final Set<XiniPath> keyPaths;
 
     /**
+     * Prefixes outside of which no key is checked, in caller order; empty for a schema that checks every key.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final List<XiniPath> scope;
+
+    /**
      * Stores one checked immutable schema.
      *
      * @param keys declarations in order
@@ -98,9 +107,35 @@ public final class XiniSchema {
     private XiniSchema(@NotNull final List<XiniKey<?>> keys,
                        @NotNull final List<XiniPath> openPrefixes,
                        @NotNull final Set<XiniPath> keyPaths) {
+        this(keys, openPrefixes, keyPaths, List.of());
+    }
+
+    /**
+     * Stores one checked immutable schema with a scope.
+     *
+     * @param keys declarations in order
+     * @param openPrefixes open prefixes in order
+     * @param keyPaths declaration paths
+     * @param scope scope prefixes in order, empty for no scope
+     * @throws IllegalArgumentException if a declared key lies outside every scope prefix
+     * @since 0.2.0
+     */
+    private XiniSchema(@NotNull final List<XiniKey<?>> keys,
+                       @NotNull final List<XiniPath> openPrefixes,
+                       @NotNull final Set<XiniPath> keyPaths,
+                       @NotNull final List<XiniPath> scope) {
         this.keys = List.copyOf(keys);
         this.openPrefixes = List.copyOf(openPrefixes);
         this.keyPaths = Set.copyOf(keyPaths);
+        this.scope = List.copyOf(scope);
+        if (!this.scope.isEmpty()) {
+            for (final XiniKey<?> key : this.keys) {
+                if (!inScope(this.scope, key.path())) {
+                    throw new IllegalArgumentException("the declared key `" + key.path()
+                            + "` lies outside every scope prefix");
+                }
+            }
+        }
     }
 
     /**
@@ -134,7 +169,7 @@ public final class XiniSchema {
         final List<XiniKey<?>> declarations = new ArrayList<>(this.keys);
         final Set<XiniPath> paths = new LinkedHashSet<>(this.keyPaths);
         append(declarations, paths, keys);
-        return new XiniSchema(declarations, this.openPrefixes, paths);
+        return new XiniSchema(declarations, this.openPrefixes, paths, this.scope);
     }
 
     /**
@@ -147,12 +182,17 @@ public final class XiniSchema {
      * @param schema schema to nest after this schema
      * @return a new immutable combined schema
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the prefix is malformed or empty, a path is too long or a key is duplicated
+     * @throws IllegalArgumentException if the prefix is malformed or empty, a path is too long, a key is duplicated,
+     *                                  the nested schema has a scope, or a nested key lies outside the scope of this
+     *                                  schema
      */
     @NotNull
     public XiniSchema nest(@NotNull final String prefix, @NotNull final XiniSchema schema) {
         Objects.requireNonNull(prefix, "prefix");
         Objects.requireNonNull(schema, "schema");
+        if (!schema.scope.isEmpty()) {
+            throw new IllegalArgumentException("a schema with a scope cannot be nested; scope the outer schema");
+        }
         final XiniPath parsed = nonEmpty(prefix, "a nested schema needs a non-empty prefix");
         final List<XiniKey<?>> declarations = new ArrayList<>(this.keys);
         final Set<XiniPath> paths = new LinkedHashSet<>(this.keyPaths);
@@ -164,7 +204,7 @@ public final class XiniSchema {
         for (final XiniPath open : schema.openPrefixes) {
             prefixes.add(parsed.resolve(open));
         }
-        return new XiniSchema(declarations, List.copyOf(prefixes), paths);
+        return new XiniSchema(declarations, List.copyOf(prefixes), paths, this.scope);
     }
 
     /**
@@ -185,7 +225,45 @@ public final class XiniSchema {
         final LinkedHashSet<XiniPath> prefixes = new LinkedHashSet<>(this.openPrefixes);
         prefixes.add(parsed);
         return prefixes.size() == this.openPrefixes.size()
-                ? this : new XiniSchema(this.keys, List.copyOf(prefixes), this.keyPaths);
+                ? this : new XiniSchema(this.keys, List.copyOf(prefixes), this.keyPaths, this.scope);
+    }
+
+    /**
+     * Returns a copy that checks only the keys below the given prefixes.
+     *
+     * <p>A key outside every prefix is neither unknown nor checked: {@link UnknownKeys#WARN} and
+     * {@link UnknownKeys#ERROR} report {@code XINI5063} only for keys strictly below a prefix. This suits an
+     * application that owns some sections of a file shared with others. Every declared key must lie strictly below a
+     * prefix, and so must every key a later {@link #and(XiniKey[])} or {@link #nest(String, XiniSchema)} adds.
+     * {@link #allowAnyBelow(String)} keeps its meaning inside the scope. A later call replaces the scope. A schema
+     * without a scope checks every key.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=schemaScope :
+     * final XiniConfig config = Xini.parse("#xini 1\n[app]\nport = 8080\nextra = 1\n[plugin]\nx = 1\n");
+     * final XiniSchema schema = XiniSchema.of(XiniKey.ofInt("app.port")).scope("app");
+     * return schema.validate(config, UnknownKeys.WARN).codes(); // only app.extra: XINI5063
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param prefixes relative section paths, at least one, none empty
+     * @return a new immutable schema with the scope
+     * @throws NullPointerException if the array or an element is {@code null}
+     * @throws IllegalArgumentException if no prefix is given, a prefix is malformed or empty, or a declared key lies
+     *                                  outside every prefix
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public XiniSchema scope(@NotNull final String... prefixes) {
+        Objects.requireNonNull(prefixes, "prefixes");
+        if (prefixes.length == 0) {
+            throw new IllegalArgumentException("a scope needs at least one prefix");
+        }
+        final LinkedHashSet<XiniPath> parsed = new LinkedHashSet<>();
+        for (final String prefix : prefixes) {
+            parsed.add(nonEmpty(prefix, "a scope prefix must not be empty"));
+        }
+        return new XiniSchema(this.keys, this.openPrefixes, this.keyPaths, List.copyOf(parsed));
     }
 
     /**
@@ -246,6 +324,35 @@ public final class XiniSchema {
     @Unmodifiable
     public List<XiniPath> openPrefixes() {
         return this.openPrefixes;
+    }
+
+    /**
+     * Returns the prefixes outside of which no key is checked.
+     *
+     * @return immutable scope prefixes in declaration order, empty for a schema that checks every key
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<XiniPath> scopePrefixes() {
+        return this.scope;
+    }
+
+    /**
+     * Reports whether a relative path lies strictly below one of the scope prefixes.
+     *
+     * @param scope scope prefixes
+     * @param path relative path
+     * @return whether the path lies below a prefix
+     * @since 0.2.0
+     */
+    private static boolean inScope(@NotNull final List<XiniPath> scope, @NotNull final XiniPath path) {
+        for (final XiniPath prefix : scope) {
+            if (path.length() > prefix.length() && path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -316,7 +423,8 @@ public final class XiniSchema {
     @NotNull
     @Override
     public String toString() {
-        return "XiniSchema[" + this.keys.size() + " keys, " + this.openPrefixes.size() + " open prefixes]";
+        return "XiniSchema[" + this.keys.size() + " keys, " + this.openPrefixes.size() + " open prefixes"
+                + (this.scope.isEmpty() ? "" : ", scope " + this.scope) + "]";
     }
 
     /**

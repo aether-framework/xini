@@ -1,9 +1,9 @@
-error[XINI0221]: #elifndef is reserved and has no function in language version 1
+error[XINI0221]: #elifndef is reserved and has no function before language version 1.1
  --> mem:/input.xini:2:1
   |
 2 | #elifndef DEBUG
   | ^^^^^^^^^
   |
-  | = help: write `#elif !defined(NAME)`
+  | = help: write `#elif !defined(NAME)` or declare `#xini 1.1`
 
 error: aborting due to 1 previous error

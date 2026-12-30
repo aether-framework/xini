@@ -43,20 +43,22 @@ class BodyFinisherTest {
     void reportsLocalsThatCannotBeInferred() {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
-        final Inference inference = new Inference(reports);
+        final Inference inference = new Inference(reports, new Conversions(TypeTable.empty(), 0), _ -> false);
         final LocalScopes scopes = new LocalScopes();
         scopes.open();
-        scopes.declare("open", inference.literals().fresh(), false, SPAN, false).read();
+        scopes.declare("open", inference.literals().fresh(), true, SPAN, false).read();
         scopes.declare("done", CheckType.INT, false, SPAN, false).read();
         final BodyFinisher finisher = new BodyFinisher(inference, reports, scopes, new ArrayList<>(),
                 new ArrayList<>(), TypeTable.empty(),
-                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build());
+                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
+                at -> false, _ -> false);
 
         finisher.finish();
 
         assertThat(sink.snapshot().all()).singleElement().satisfies(item -> {
             assertThat(item.code().id()).isEqualTo("XINI2304");
-            assertThat(item.message().toPlainString()).isEqualTo("cannot infer the type of `open`; add an annotation");
+            assertThat(item.message().toPlainString())
+                    .isEqualTo("the type of `open` is not clear; write it after the name");
         });
     }
 
@@ -65,9 +67,11 @@ class BodyFinisherTest {
     void wrapsPoisonInBlocks() {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
-        final BodyFinisher finisher = new BodyFinisher(new Inference(reports), reports, new LocalScopes(),
+        final BodyFinisher finisher = new BodyFinisher(new Inference(reports,
+                new Conversions(TypeTable.empty(), 0), _ -> false), reports, new LocalScopes(),
                 new ArrayList<>(), new ArrayList<>(), TypeTable.empty(),
-                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build());
+                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
+                at -> false, _ -> false);
 
         final HirExpr.Block block = finisher.asBlock(Draft.error(SPAN));
 

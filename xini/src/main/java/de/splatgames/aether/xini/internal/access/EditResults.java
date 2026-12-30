@@ -19,12 +19,17 @@ package de.splatgames.aether.xini.internal.access;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.edit.XiniEditResult;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
+import de.splatgames.aether.xini.exception.XiniException;
+import de.splatgames.aether.xini.exception.XiniSaveException;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.NotNull;
 
+import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the results of edits and saves whose creation the public API does not show.
@@ -54,10 +59,24 @@ public final class EditResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniEditResult} is accepted, and only once. XiniEditResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniEditResult from initializing.
+     *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniEditResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniEditResult registers this access");
+        }
         if (EditResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }
@@ -68,6 +87,8 @@ public final class EditResults {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -80,7 +101,11 @@ public final class EditResults {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return EditResults.calls;
+        final Calls initialized = EditResults.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniEditResult registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**
@@ -141,6 +166,78 @@ public final class EditResults {
     }
 
     /**
+     * Creates a failed edit result that keeps the exception.
+     *
+     * @param failure captured exception
+     * @return a new failed result
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniEditResult editFailed(@NotNull final XiniException failure) {
+        return calls().editFailed(failure);
+    }
+
+    /**
+     * Creates a failed save result that keeps the exception.
+     *
+     * @param failure captured save exception
+     * @param files outcomes in load order
+     * @return a new failed result
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
+            @NotNull final List<XiniSaveResult.FileOutcome> files) {
+        return calls().saveFailed(failure, files);
+    }
+
+    /**
+     * Returns the exception of a failed save.
+     *
+     * @param result result to ask
+     * @return the exception, or {@code null} after a successful save
+     * @since 0.2.0
+     */
+    public static @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result) {
+        return calls().failure(result);
+    }
+
+    /**
+     * Creates the outcome of one file of a save.
+     *
+     * @param file file as it was loaded
+     * @param status what happened
+     * @param edits edits in source order
+     * @param paths keys with a change in this file
+     * @param beforeHash hash of the loaded bytes
+     * @param afterHash hash of the new bytes or null
+     * @return the new outcome
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniSaveResult.FileOutcome fileOutcome(@NotNull final XiniFile file,
+            @NotNull final XiniSaveResult.Status status, @NotNull final List<XiniSaveResult.Edit> edits,
+            @NotNull final List<XiniPath> paths, @NotNull final String beforeHash, @Nullable final String afterHash) {
+        return calls().fileOutcome(file, status, edits, paths, beforeHash, afterHash);
+    }
+
+    /**
+     * Creates one text edit of a save.
+     *
+     * @param offset first replaced character
+     * @param length number of replaced characters
+     * @param line one-based line
+     * @param replacement new text or mask
+     * @return the new edit
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniSaveResult.Edit edit(final int offset, final int length, final int line,
+            @NotNull final String replacement) {
+        return calls().edit(offset, length, line, replacement);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -196,5 +293,67 @@ public final class EditResults {
         XiniSaveResult withDropped(@NotNull final XiniSaveResult source,
                 @NotNull final List<XiniPath> paths,
                 @NotNull final List<Diagnostic> reports);
+
+        /**
+         * Creates a failed edit result that keeps the exception.
+         *
+         * @param failure captured exception
+         * @return a new failed result
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniEditResult editFailed(@NotNull final XiniException failure);
+
+        /**
+         * Creates a failed save result that keeps the exception.
+         *
+         * @param failure captured save exception
+         * @param files outcomes in load order
+         * @return a new failed result
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
+            @NotNull final List<XiniSaveResult.FileOutcome> files);
+
+        /**
+         * Returns the exception of a failed save.
+         *
+         * @param result result to ask
+         * @return the exception, or {@code null} after a successful save
+         * @since 0.2.0
+         */
+        @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result);
+
+        /**
+         * Creates the outcome of one file of a save.
+         *
+         * @param file file as it was loaded
+         * @param status what happened
+         * @param edits edits in source order
+         * @param paths keys with a change in this file
+         * @param beforeHash hash of the loaded bytes
+         * @param afterHash hash of the new bytes or null
+         * @return the new outcome
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniSaveResult.FileOutcome fileOutcome(@NotNull final XiniFile file,
+                @NotNull final XiniSaveResult.Status status, @NotNull final List<XiniSaveResult.Edit> edits,
+                @NotNull final List<XiniPath> paths, @NotNull final String beforeHash,
+                @Nullable final String afterHash);
+
+        /**
+         * Creates one text edit of a save.
+         *
+         * @param offset first replaced character
+         * @param length number of replaced characters
+         * @param line one-based line
+         * @param replacement new text or mask
+         * @return the new edit
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniSaveResult.Edit edit(final int offset, final int length, final int line, @NotNull final String replacement);
     }
 }

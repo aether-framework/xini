@@ -23,8 +23,10 @@ import org.jetbrains.annotations.NotNull;
  * Identifies one contextual modifier accepted before a XINI declaration.
  *
  * <p>Each modifier belongs to exactly one semantic class: protective, override-control, or definition. Constants are
- * ordered in language-reference order. A later minor release may add constants, so exhaustive switches outside XINI
- * retain a {@code default} branch.
+ * ordered in language-reference order.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->

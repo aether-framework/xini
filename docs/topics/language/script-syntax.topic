@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-syntax" title="Script syntax">
-    <link-summary>Look up how computed values, functions, checks and item blocks are written, and what each mistake reports.</link-summary>
+    <link-summary id="summary">Look up how computed values, functions, checks and item blocks are written, and what each mistake reports.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>Each entry is one syntax rule, the code a mistake reports, and the
         <tooltip term="conformance case">conformance case</tooltip> that proves it. A column head names the directory
@@ -77,6 +78,7 @@
         <table>
             <tr><td>Input</td><td>Result</td><td>Case in <code>lexing</code></td></tr>
             <tr id="hash-in-script"><td><code>#</code> in <code>${ }</code> or in <code>script { }</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2004"><code>XINI2004</code></a></td><td><code>characters.diagnostics#hash</code>, <code>conflicts.diagnostics#c02-directive-in-block</code></td></tr>
+            <tr id="attribute-in-script"><td><code>#[</code> or <code>#![</code> at the start of a line in a script</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a>; the form is reserved</td><td><code>hash-attribute-before-function</code> in <code>parsing</code></td></tr>
             <tr id="unexpected-character"><td><code>$</code>, <code>`</code>, <code>\</code> or <code>~</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2017"><code>XINI2017</code></a></td><td><code>characters.diagnostics#dollar</code>, <code>#backtick</code>, <code>#backslash</code>, <code>#tilde</code></td></tr>
             <tr id="text-flow"><td>Bidirectional control in a string or comment</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2013"><code>XINI2013</code></a></td><td><code>characters.diagnostics#text-flow-in-string</code>, <code>#text-flow-in-comment</code></td></tr>
             <tr><td><code>// note</code> as a line of the file</td><td>Errors <code>XINI0029</code> and <code>XINI0023</code>; <code>//</code> is no comment outside a script</td><td><code>conflicts.diagnostics#c08-slash-comment-line</code></td></tr>
@@ -89,9 +91,9 @@
             <tr><td>Words</td><td>As a name</td><td>Cases in <code>parsing/reserved-words.diagnostics</code></td></tr>
             <tr id="keywords"><td><code>as break const continue else enum extern fn for if impl in let loop match mut pub return root self struct super type use while</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2100"><code>XINI2100</code></a></td><td><code>#let-let</code> to <code>#let-return</code></td></tr>
             <tr><td><code>true false</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2405"><code>XINI2405</code></a></td><td><code>#let-true</code>, <code>#let-false</code></td></tr>
-            <tr id="reserved-later"><td><code>action async await catch crate dyn hook macro mod on priv static throw trait try where yield</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td><td><code>#let-trait</code> to <code>#let-crate</code></td></tr>
+            <tr id="reserved-later"><td><code>action crate dyn hook macro mod on priv static trait where</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td><td><code>#let-trait</code> to <code>#let-crate</code></td></tr>
             <tr id="hyphen-in-path"><td><code>self.max-conn</code></td><td>Errors <a href="script-diagnostics.topic" anchor="XINI2501"><code>XINI2501</code></a> and <code>XINI2201</code>; the hyphen subtracts</td><td><code>lexing/conflicts.diagnostics#c09-minus</code></td></tr>
-            <tr id="unused-words"><td><code>byte class interface move new nil null ref short unsafe val var void</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a>; the help names the XINI form</td><td><code>#let-null</code> to <code>#let-short</code></td></tr>
+            <tr id="unused-words"><td><code>async await byte catch class interface move new nil null ref short throw try unsafe val var void yield</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a>; the help names the XINI form</td><td><code>#let-null</code> to <code>#let-short</code></td></tr>
         </table>
         <p>The word <code>unit</code> is free inside a script (<code>lexing/contextual-words.diagnostics#unit-as-local</code>).
             A key named like a keyword is read through a quoted segment: <code>self."match"</code> works, and
@@ -184,6 +186,13 @@
             <tr id="pattern-binding-and-alternative"><td>Binding and alternative</td><td><code>n @ 1 ..= 9</code>, <code>1 | 2</code></td><td><code>#binding-with-sub-pattern</code>, <code>#alternatives</code></td></tr>
             <tr id="pattern-variant-and-tuple"><td>Variant and tuple</td><td><code>Shape::Circle(r)</code>, <code>Shape::Rect { w: n, .. }</code>, <code>(a, b)</code></td><td><code>#variant-patterns</code>, <code>#tuple-pattern</code></td></tr>
         </table>
+        <p>Later versions add variants to <code>Value</code>. A <code>match</code> over a <code>Value</code> that names
+            every variant of today still needs a last arm <code>_</code> or <code>Some(_)</code>; without one it warns
+            with <a href="script-diagnostics.topic" anchor="XINI2409"><code>XINI2409</code></a>
+            (<code>match/exhaustiveness.diagnostics#value-without-catch-all</code>), and
+            <code>@allow("missing-catch-all")</code> before the item silences it. A <code>match</code> written
+            directly in <code>${ ... }</code> belongs to no item and cannot carry the attribute: add the arm
+            <code>_</code> there, or move the <code>match</code> into a function that carries it.</p>
     </chapter>
     <chapter title="Items" id="items">
         <p>An item block declares functions, types and constants. All blocks of a file share one scope, so an item
@@ -200,13 +209,17 @@
             <tr id="item-host-binding"><td>Host binding</td><td><code>extern fn lookup(name: string) -> int;</code>, <code>extern clock;</code></td><td><code>#extern-fn</code>, <code>#extern-clock</code></td></tr>
         </table>
         <p>An attribute such as <code>@deprecated("use g")</code> or <code>@allow("unused")</code> stands before an
-            item. The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
+            item. <code>@allow("unused")</code> silences the editor's warning <code>XINI2801</code> and the grey mark
+            <code>XINI7202</code> for that item and everything inside it. The compiler and the command line still report
+            <code>XINI2801</code>. The only other warning that reads <code>@allow</code> is
+            <a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a>.</p>
+        <p>The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
             and host bindings do not exist. What a host grants is part of
             <a href="script-security.topic" anchor="capabilities">Script security</a>.</p>
         <p>The following table lists the item mistakes.</p>
         <table>
             <tr><td>You wrote</td><td>Code</td><td>Case</td></tr>
-            <tr id="duplicate-item"><td>The same name twice, or <code>struct string</code>, or <code>fn min</code></td><td><a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a></td><td><code>items/items.diagnostics#duplicate-across-blocks</code>, <code>#shadow-built-in-type</code>, <code>#shadow-built-in-function</code></td></tr>
+            <tr id="duplicate-item"><td>The same name twice, or <code>struct string</code>, or <code>fn min</code> in a file of version 1.0</td><td><a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a></td><td><code>items/items.diagnostics#duplicate-across-blocks</code>, <code>#shadow-built-in-type</code>, <code>#shadow-built-in-function</code></td></tr>
             <tr id="unknown-attribute"><td><code>@frozen</code>, <code>@inline</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2116"><code>XINI2116</code></a></td><td><code>items/items.diagnostics#attribute-unknown</code>, <code>parsing/items.diagnostics#unknown-attribute</code></td></tr>
             <tr id="symbol-beside-item"><td>An item named like a symbol of the file</td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1726"><code>XINI1726</code></a></td><td><code>items/items.diagnostics#symbol-beside-item</code></td></tr>
             <tr id="const-cycle"><td><code>const A: int = B; const B: int = A;</code></td><td><a href="script-diagnostics.topic" anchor="XINI2505"><code>XINI2505</code></a></td><td><code>items/items.diagnostics#const-cycle</code></td></tr>
@@ -217,6 +230,38 @@
             <tr id="unit-in-script"><td><code>unit</code> declaration inside <code>script { }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2117"><code>XINI2117</code></a></td><td><code>parsing/special-forms.diagnostics#unit-declaration-in-script</code></td></tr>
             <tr id="nesting-limit"><td>Parentheses nested beyond the nesting limit of the host, or closures nested beyond eight levels without a bracket</td><td><a href="syntax-diagnostics.topic" anchor="XINI2118"><code>XINI2118</code></a></td><td><code>parsing/special-forms.diagnostics#nested-parentheses</code>, <code>#nested-closures</code></td></tr>
         </table>
+    </chapter>
+    <chapter title="Names of the library" id="library-names">
+        <p>In a file with <code>#xini 1.1</code>, the file's own functions, constants and imports come before the
+            built-in functions and before <code>Some</code>, <code>None</code>, <code>Ok</code> and <code>Err</code>.
+            The path <code>xini.prelude::name</code> always means the built-in one
+            (<code>prelude/names/path.results#beside-own-names</code>):</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-library-names.xini"/>
+        <p>The script gives these values:</p>
+        <code-block lang="plain text" src="samples/lg-script-syntax-library-names-expected.txt"/>
+        <p>An own name counts in its own file only. A file that includes it keeps the built-in function until it has a
+            <code>use</code> for the other one. Methods do not change: <code>[1, 5].max()</code> is the method of the
+            list.</p>
+        <table>
+            <tr><td>You wrote</td><td>Result</td><td>Case in <code>prelude/names</code></td></tr>
+            <tr id="library-import"><td><code>use xini.prelude::clamp as limit;</code></td><td><code>limit</code> is the built-in function</td><td><code>path.results#alias</code></td></tr>
+            <tr id="declared-and-imported"><td>A function and a <code>use</code> with the same name</td><td>Error <a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a> at the <code>use</code>; rename the import with <code>as</code></td><td><code>files/declared-and-imported</code></td></tr>
+            <tr id="hidden-check-function"><td>An own <code>assert</code>, <code>fail</code>, <code>todo</code> or <code>unreachable</code></td><td>Warning <a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a>; <code>@allow("shadowed-check")</code> before the item silences it</td><td><code>check-functions.diagnostics#declared-imported-and-local</code></td></tr>
+            <tr id="hidden-constructor"><td>The pattern <code>Some(x)</code> beside an own <code>fn Some</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2208"><code>XINI2208</code></a>; write <code>xini.prelude::Some(x)</code></td><td><code>constructors.diagnostics</code></td></tr>
+            <tr id="library-path-in-older-file"><td><code>xini.prelude::clamp</code> in a file of version 1.0</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td><code>v10.diagnostics#path</code></td></tr>
+        </table>
+        <p>The same holds for the type names <code>List</code>, <code>Map</code>, <code>Result</code>,
+            <code>Section</code> and <code>Value</code>. A structure, an enumeration, a type alias, a
+            <a href="quantity-types-and-unit-literals.topic" anchor="names">quantity type</a> or an import can
+            have one of them. The path <code>xini.prelude::List</code> always means the built-in type
+            (<code>prelude/names/own-type.results#path-means-the-built-in-type</code>). The names of the primitive
+            types, such as <code>int</code> and <code>string</code>, stay reserved.</p>
+        <p>The type of a key follows the same order, also when the scripts of the file do not run. Beside an own
+            <code>struct List</code>, the key <code>ports: List&lt;int&gt;</code> is the error
+            <a href="syntax-diagnostics.topic" anchor="XINI1101"><code>XINI1101</code></a>, because the own type
+            takes no arguments (<code>annotation.diagnostics#own-type-takes-no-arguments</code>). Write
+            <code>ports: xini.prelude::List&lt;int&gt;</code> for a list. Messages use this path too when the plain
+            name means a type of the file.</p>
     </chapter>
     <chapter title="Symbols in scripts" id="symbols">
         <p>A script reads a <tooltip term="conditional symbol">conditional symbol</tooltip> by its name, as

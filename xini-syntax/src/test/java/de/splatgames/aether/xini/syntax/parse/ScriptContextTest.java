@@ -49,7 +49,7 @@ final class ScriptContextTest {
      * Verifies balanced and crossed bracket families by raw token index.
      */
     @Test
-    @DisplayName("the bracket table pairs balanced families and leaves crossed openers unmatched")
+    @DisplayName("the bracket table pairs balanced families and ends a crossed opener at the bracket around it")
     void matchesBracketFamilies() {
         inspect("([])", (context, tokens) -> {
             assertThat(context.closer(0)).isEqualTo(3);
@@ -59,7 +59,9 @@ final class ScriptContextTest {
         });
         inspect("([)]", (context, tokens) -> {
             assertThat(context.closer(0)).isEqualTo(2);
-            assertThat(context.closer(1)).isEqualTo(-1);
+            assertThat(context.closes(2, 0)).isTrue();
+            assertThat(context.closer(1)).isEqualTo(2);
+            assertThat(context.closes(2, 1)).isFalse();
             assertThat(context.closer(2)).isZero();
             assertThat(context.closer(3)).isEqualTo(-1);
         });

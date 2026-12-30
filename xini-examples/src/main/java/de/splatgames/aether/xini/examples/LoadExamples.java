@@ -22,7 +22,9 @@ import de.splatgames.aether.xini.load.XiniLimits;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
+import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.read.XiniRender;
 import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.live.XiniSnapshot;
@@ -42,6 +44,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Provides compiled examples for the configuration facade.
@@ -226,6 +229,28 @@ public final class LoadExamples {
             return List.of("present");
         } catch (final XiniMissingKeyException exception) {
             return List.of(exception.code(), exception.suggestion() == null ? "" : exception.suggestion());
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Ends a load with a host token that reports cancellation.
+     *
+     * @return the code of the cancellation
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String facadeCancelledLoad() {
+        // @formatter:off
+        // @start region="facadeCancelledLoad"
+        final AtomicBoolean stop = new AtomicBoolean(true);
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancelWhen(stop::get)).build();
+        try {
+            loader.load(XiniSource.text("app.xini", "port = 8080\n"));
+            return "loaded";
+        } catch (final XiniCancelledException cancelled) {
+            return cancelled.code();                                // XINI5014
         }
         // @end
         // @formatter:on

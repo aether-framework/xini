@@ -22,7 +22,7 @@
     <parent>
         <groupId>de.splatgames.aether.xini</groupId>
         <artifactId>xini-parent</artifactId>
-        <version>0.1.1</version>
+        <version>0.2.0</version>
     </parent>
 
     <artifactId>xini-lsp</artifactId>
@@ -34,6 +34,8 @@
 
     <properties>
         <aether.automatic.module.name>de.splatgames.aether.xini.lsp</aether.automatic.module.name>
+        <!-- A server, not a library: its contract is the protocol and the start command, and its Java types are
+             internal, so the API comparison between releases skips it. -->
         <japicmp.skip>true</japicmp.skip>
     </properties>
 
@@ -64,7 +66,15 @@
         </dependency>
         <dependency>
             <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-json</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
             <artifactId>aether-nodes-lsp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-query</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jetbrains</groupId>

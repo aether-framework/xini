@@ -94,6 +94,27 @@ public final class QuantityExamples {
     }
 
     /**
+     * Reads a quantity as one exact amount in a unit that the file writes.
+     *
+     * @return the plain amount and the name of its unit
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Object> quantityAmountRead() {
+        // @formatter:off
+        // @start region="quantityAmountRead"
+        final XiniConfig config = Xini.parse("""
+                #xini 1
+                unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+                respawn: Ticks = 1minute30sec
+                """);
+        final XiniQuantity.Amount respawn = config.getQuantity("respawn").amount();
+        return List.of(respawn.value().toPlainString(), respawn.unit());
+        // @end
+        // @formatter:on
+    }
+
+    /**
      * Uses all three lookup forms for a quantity.
      *
      * @return count, type name, and whether the fallback and the nullable form answered for absent keys

@@ -22,8 +22,10 @@ import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.XiniSection;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.LinkedHashMap;
@@ -80,6 +82,40 @@ public final class SectionExamples {
         final XiniConfig ini = Xini.load(XiniSource.text("app.ini", "[server.tls]\ncert = a.pem\n"));
         return List.of(xini.toMap(), xini.toTree(), ini.keys(),
                 ini.section(XiniPath.of("server.tls")).getString("cert"));
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Shows that a section and an inline-table value give different trees.
+     *
+     * @return the tree of a section {@code [s.limits]} and the tree of a map value {@code limits = {a = 1}}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Map<String, Object>> facadeTreeMapWrapper() {
+        // @formatter:off
+        // @start region="facadeTreeMapWrapper"
+        final XiniConfig section = Xini.parse("#xini 1\n[s.limits]\na = 1\n");
+        final XiniConfig value = Xini.parse("#xini 1\n[s]\nlimits = {a = 1}\n");
+        return List.of(section.toTree(), value.toTree());
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Lists a file with a computed key without running its script.
+     *
+     * @return the listing without the computed key and the listing with its script source
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Map<String, Object>> facadeComputedListings() {
+        // @formatter:off
+        // @start region="facadeComputedListings"
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.TEXT).load(XiniSource.text("app.xini",
+                "#xini 1\n#scripts text\nbase: int = 2\nd: int = ${ self.base * 2 }\n"));
+        return List.of(config.toMap(XiniExport.Computed.OMIT), config.toMap(XiniExport.Computed.SOURCE));
         // @end
         // @formatter:on
     }

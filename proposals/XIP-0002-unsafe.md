@@ -6,8 +6,8 @@
 | Title | Unsafe |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
-| Target | 0.2.0 |
+| Status | Accepted |
+| Target | unscheduled |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
 | Issues | none yet |
@@ -750,12 +750,11 @@ at stabilization.
 | `XINI4004` | error (existing) | the change of `{path}` was refused: the target cannot opt in for `{path}` | "write to a target whose header declares `#xini 1.1` and enables `syntax.unsafe`" | (stays) |
 
 `XINI8000` is declared by `XiniSyntaxFeatureCodes` (`xini-syntax`). `XINI8001` to `XINI8006` are declared by
-`XiniModelFeatureCodes` (`xini-model`); `XINI8002` carries the lint name `unused-unsafe` at level `warn`, for
-`@allow`, `-A` and `-W`. The script checker raises `XINI8001` and `XINI8002` for script uses, as it raises `XINI1312`
-for a deprecated path today. `XINI8007` is declared by `XiniRuntimeFeatureCodes` (`xini-runtime`), `XINI8008` by
-`XiniFacadeFeatureCodes` (`xini`). The feature's entry in the feature table lists `XINI8000` to `XINI8008`. These are
-the first 8xxx numbers; when a feature that is built earlier takes them, this feature takes the next free ones in
-order. `XINI4004` keeps its declaration and gains the reason above.
+`XiniModelFeatureCodes` (`xini-model`); `XINI8002` carries the lint name `unused-unsafe` at level `warn`, for `@allow`,
+`-A` and `-W`. The script checker raises `XINI8001` and `XINI8002` for script uses, as it raises `XINI1312` for a
+deprecated path today. `XINI8007` is declared by `XiniRuntimeFeatureCodes` (`xini-runtime`), `XINI8008` by
+`XiniFacadeFeatureCodes` (`xini`). The feature's entry in the feature table lists `XINI8000` to `XINI8008`. `XINI4004`
+keeps its declaration and gains the reason above.
 
 Existing codes whose texts change: the help of `XINI1300` at version 1.0 for the word `unsafe` gains "the modifier
 `unsafe` needs `#xini 1.1` and the preview feature `syntax.unsafe`"; the help of `XINI2106` for `unsafe` in a file
@@ -1144,9 +1143,9 @@ No existing `INI-1` case changes.
 
 ## Open questions
 
-1. **A reason at the use.** Clippy's restriction lint asks for a `// SAFETY:` comment on each block. Default: no
-   reason at the opt-in, which keeps "a mark has a reason, an opt-in has none"; a later lint may ask for a comment
-   before a block or a key.
-2. **Code numbers.** Other proposals add codes at the same time. Default: the 8xxx numbers above while the feature
-   is preview, and the permanent numbers listed in Diagnostics at stabilization; a number taken when this is built
-   moves to the next free number of the same block, with the messages above.
+None. The questions of the draft are settled:
+
+- **A reason at the use.** No reason at the opt-in, which keeps "a mark has a reason, an opt-in has none"; a later lint
+  may ask for a comment before a block or a key.
+- **Code numbers.** The 8xxx numbers above while the feature is preview, and the permanent numbers listed in
+  Diagnostics at stabilization.

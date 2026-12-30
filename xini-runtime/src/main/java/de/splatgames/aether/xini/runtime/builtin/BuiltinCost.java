@@ -69,6 +69,9 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
     /**
      * Defines the closed work-step formulas used by reviewed built-ins.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -126,7 +129,13 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
         /**
          * One step plus at most one call of the function argument.
          */
-        CALL("1 + function call");
+        CALL("1 + function call"),
+        /**
+         * One step plus one for the value and one for every value inside it, each as often as it is reached.
+         *
+         * @since 0.2.0
+         */
+        VALUES("1 + values walked");
 
         /**
          * Human-readable formula.
@@ -154,7 +163,7 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
             requireNonNegative(n);
             return switch (this) {
                 case CONSTANT -> 1L;
-                case WALKED, RESULT_LENGTH, PRODUCT -> addOne(n);
+                case WALKED, RESULT_LENGTH, PRODUCT, VALUES -> addOne(n);
                 case EXPONENT_BITS -> 1L + (n == 0L ? 0L : Long.SIZE - Long.numberOfLeadingZeros(n));
                 case SORT -> sortCharge(n, 0L);
                 case CALLED, FLATTENED -> addOne(n);
@@ -177,6 +186,9 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
 
     /**
      * Defines the closed allocation-unit formulas used by reviewed built-ins.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

@@ -31,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, severities, summaries, templates and lint names are stable API. Constants are immutable and
  * thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -60,7 +63,7 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
      * Reports a recognized directive whose arguments have an invalid syntax shape.
      */
     MALFORMED_DIRECTIVE(CodeSpec.of("XINI0220", Severity.ERROR, "malformed directive",
-            "malformed {name} directive: {reason}")),
+            "{name} is not written correctly: {reason}")),
 
     /**
      * Reports a reserved directive name with no language-version-1 function.
@@ -79,7 +82,81 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
      * Reports an unsupported bare word in a scripts directive.
      */
     UNKNOWN_SCRIPT_MODE(CodeSpec.of("XINI0240", Severity.ERROR, "unknown script mode",
-            "unknown script mode {word}; expected `deny`, `text` or `allow`"));
+            "unknown script mode {word}; expected `deny`, `text` or `allow`")),
+
+    /**
+     * Reports a directive name from another language that XINI keeps only to explain what to write instead.
+     *
+     * <p>{@code #pragma} and {@code #once} are guard lines of C-like languages. No language version gives them a
+     * function, because every file is loaded once per load graph.
+     *
+     * @since 0.2.0
+     */
+    NOT_A_XINI_DIRECTIVE(CodeSpec.of("XINI0242", Severity.ERROR, "directive that XINI does not have",
+            "{name} is not a XINI directive")),
+
+    /**
+     * Reports a {@code #feature} line that names a feature this release does not know.
+     *
+     * @since 0.2.0
+     */
+    UNKNOWN_FEATURE(CodeSpec.of("XINI0223", Severity.ERROR, "unknown feature", "unknown feature {name}")),
+
+    /**
+     * Reports a {@code #feature} line written for another release line than the running one.
+     *
+     * @since 0.2.0
+     */
+    OTHER_RELEASE_LINE(CodeSpec.of("XINI0224", Severity.ERROR, "`#feature` line for another release line",
+            "this `#feature` line is for XINI {line}; this is XINI {release}")),
+
+    /**
+     * Reports a {@code #feature} line whose stage word differs from the stage the feature has.
+     *
+     * @since 0.2.0
+     */
+    WRONG_FEATURE_STAGE(CodeSpec.of("XINI0225", Severity.ERROR, "feature requested at the wrong stage",
+            "{name} is a {actual} feature in XINI {line}, not {written}")),
+
+    /**
+     * Reports a {@code #feature} line that names a withdrawn or removed feature.
+     *
+     * @since 0.2.0
+     */
+    RETIRED_FEATURE(CodeSpec.of("XINI0226", Severity.ERROR, "withdrawn or removed feature",
+            "feature {name} was {end} in XINI {line}: {reason}")),
+
+    /**
+     * Warns about a {@code #feature} line that names a stable or deprecated feature, which needs no request.
+     *
+     * <p>The line may name the running release line or an older one: a file written while the feature was unfinished
+     * keeps loading after the library makes it stable. The message names the stage, stable or deprecated. The lint
+     * {@code stable-feature} controls the warning: the command line sets it with {@code -A}, {@code -W}, {@code -D}
+     * or {@code -F}, and a query evaluator with its diagnostic policy. The loader's {@code lint} method sets only the
+     * lints of the documentation check.
+     *
+     * @since 0.2.0
+     */
+    STABLE_FEATURE(CodeSpec.of("XINI0227", Severity.WARNING, "`#feature` line for a stable feature",
+            "feature {name} is {stage} since XINI {line} and needs no `#feature` line"),
+            new LintInfo("stable-feature", LintLevel.WARN, null)),
+
+    /**
+     * Reports a form of an experimental or preview feature that is not enabled for its file.
+     *
+     * @since 0.2.0
+     */
+    FEATURE_NOT_ENABLED(CodeSpec.of("XINI0228", Severity.ERROR, "feature that is not enabled",
+            "{form} needs {stage} feature {name}, which is not enabled for this file")),
+
+    /**
+     * Reports each {@code #feature} line beyond the thirty-second of one file. Every line of the header outside a
+     * conditional group counts, malformed and repeated lines included.
+     *
+     * @since 0.2.0
+     */
+    TOO_MANY_FEATURES(CodeSpec.of("XINI0229", Severity.ERROR, "too many `#feature` lines",
+            "more than 32 `#feature` lines in one file"));
 
     /**
      * Immutable declaration metadata.
@@ -136,9 +213,9 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
     }
 
     /**
-     * Returns the near-miss lint policy when applicable.
+     * Returns the lint policy when applicable.
      *
-     * @return lint metadata for {@link #DIRECTIVE_NEAR_MISS}, otherwise {@code null}
+     * @return lint metadata for {@link #DIRECTIVE_NEAR_MISS} and {@link #STABLE_FEATURE}, otherwise {@code null}
      */
     @Nullable
     @Override

@@ -74,6 +74,7 @@ public final class SecretRanges {
      * Builds bounded masking ranges with separate active and inactive modifier scopes.
      *
      * @param view parsed file view
+     * @param steps items of the file in source order
      * @param document containing document
      * @param active evaluated active-item index
      * @param secretFileSymbols file-symbol names whose references are secret
@@ -90,13 +91,15 @@ public final class SecretRanges {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    public static Result of(@NotNull final FileView view, @NotNull final XiniDocument document,
-                     @NotNull final ActiveItems active, @NotNull final Set<String> secretFileSymbols,
-                     @NotNull final ModifierScope activeScope, @NotNull final ModifierScope inactiveScope,
-                     @NotNull final LoadProtection protection,
-                     final int iniSectionSeparator, @NotNull final DocumentNames names, final int cap,
-                     @NotNull final Cancellation cancellation) {
+    public static Result of(@NotNull final FileView view, @NotNull final List<ItemWalk.Step> steps,
+                            @NotNull final XiniDocument document,
+                            @NotNull final ActiveItems active, @NotNull final Set<String> secretFileSymbols,
+                            @NotNull final ModifierScope activeScope, @NotNull final ModifierScope inactiveScope,
+                            @NotNull final LoadProtection protection,
+                            final int iniSectionSeparator, @NotNull final DocumentNames names, final int cap,
+                            @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(active, "active");
         Objects.requireNonNull(secretFileSymbols, "secretFileSymbols");
@@ -112,7 +115,7 @@ public final class SecretRanges {
         final Accumulator ranges = new Accumulator(document, protection, names, cap, cancellation);
         ranges.fileSymbolDefinitions(view.syntax(), active, secretFileSymbols);
         long inspectedSteps = 0L;
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+        for (final ItemWalk.Step step : steps) {
             if ((inspectedSteps & 1_023L) == 0L) {
                 cancellation.checkCancelled();
             }
@@ -168,19 +171,17 @@ public final class SecretRanges {
      *
      * <p>No modifier scope knows the modifiers of a function, so a file can have a secret that no scope mentions.
      *
-     * @param view parsed file view
-     * @param active evaluated active-item index
+     * @param steps items of the file in source order
      * @param cancellation cooperative token
      * @return whether an active or inactive function carries the modifier
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    public static boolean hasSecretScript(@NotNull final FileView view, @NotNull final ActiveItems active,
+    public static boolean hasSecretScript(@NotNull final List<ItemWalk.Step> steps,
                                    @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(cancellation, "cancellation");
         long inspected = 0L;
-        for (final ItemWalk.Step step : ItemWalk.steps(Objects.requireNonNull(view, "view"),
-                Objects.requireNonNull(active, "active"), cancellation)) {
+        for (final ItemWalk.Step step : Objects.requireNonNull(steps, "steps")) {
             if ((inspected & 1_023L) == 0L) {
                 cancellation.checkCancelled();
             }

@@ -312,7 +312,7 @@ class TypeCheckerPostfixUnitTest {
     @DisplayName("post-symbol-range: a symbol that the base type cannot hold is XINI2303 naming the symbol")
     void symbolRange() {
         assertThat(described("BIG.hp")).containsExactly(
-                "XINI2303 literal `BIG` does not fit `int` @ BIG");
+                "XINI2303 `BIG` does not fit `int` @ BIG");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -396,7 +396,7 @@ class TypeCheckerPostfixUnitTest {
     @Test
     @DisplayName("post-literal-range: a literal that the base type cannot hold is XINI2303")
     void literalRange() {
-        assertThat(described("300.px")).containsExactly("XINI2303 literal `300` does not fit `u8` @ 300");
+        assertThat(described("300.px")).containsExactly("XINI2303 `300` does not fit `u8` @ 300");
     }
 
     @Test
@@ -489,6 +489,10 @@ class TypeCheckerPostfixUnitTest {
                                 + " | `sec` is a unit of `Ticks`"),
                 () -> assertThat(described("vi.hpp")).containsExactly(
                         "XINI2209 no field, method or unit `hpp` on type `int` @ hpp | `hp` is a unit of `Health`"),
+                () -> assertThat(described("vi.Kb")).containsExactly(
+                        "XINI2209 no field, method or unit `Kb` on type `int` @ Kb | `kB` is a unit of `size`"),
+                () -> assertThat(described("vi.kb")).containsExactly(
+                        "XINI2209 no field, method or unit `kb` on type `int` @ kb | `kB` is a unit of `size`"),
                 () -> assertThat(described("vi.qqqqqq")).containsExactly(
                         "XINI2209 no field, method or unit `qqqqqq` on type `int` @ qqqqqq"),
                 () -> assertThat(described("7.qqqqqq")).containsExactly(

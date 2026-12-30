@@ -1,12 +1,11 @@
 # XINI for VS Code
 
 This extension gives `.xini` files the XINI language server: diagnostics, hover, go to definition, find references,
-highlighting of the name under the cursor, semantic highlighting (quantity units included), an outline, folding,
-document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
-the server has started, and wherever it cannot start. Version 0.1.1 is experimental and offers no completion, rename or
-code actions.
+highlighting of the name under the cursor, completion, rename, quick fixes, semantic highlighting (quantity units
+included), an outline, folding, document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
+the server has started, and wherever it cannot start. The extension is experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.1.vsix`; it has
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.2.0.vsix`; it has
 no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)
 describes the installation. The rest of this page is about building the extension and how it works.
 
@@ -25,7 +24,7 @@ mvn -B -pl xini-lsp -am package -DskipTests
 ```
 
 It creates the shaded server jar `xini-lsp/target/xini-lsp-<version>-all.jar`, for example
-`xini-lsp-0.1.1-all.jar`.
+`xini-lsp-0.2.0-SNAPSHOT-all.jar`.
 
 ## Build and try the extension
 
@@ -65,6 +64,37 @@ server setting.
 text of open files, secrets included; leave it `off` unless you are diagnosing the server. The extension itself never
 reads, logs, or echoes document values.
 
+## Overrides of a key
+
+Above a key stand `overrides 1` and `overridden by 2` when other entries of the same key are below or above it in the
+include chain, in any file of the workspace. A click jumps to a single place and lists several. `at least` stands before
+the number when the server could not read every file in time. The extension sends the request `xini/keyOverrides` once a
+document has been unchanged for a second, and again when a XINI document is saved. The setting `editor.codeLens` of VS
+Code turns the entries off.
+
+## Library texts
+
+The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
+names them by addresses such as `xini:prelude/collections/list`, and the extension opens such an address as a read-only
+document. It asks the server for the text with the request `xini/libraryText`. The document has the colours, hovers,
+outline and **Go to Definition** of other XINI documents, also for a name in a comment such as `[List::push]`. Find
+References and formatting give nothing there. When the server does not run, or has no text for the address, the document
+holds a comment that says so.
+
+The sources of the library in this repository, `xini-model/src/main/stdlib`, are ordinary files that you can edit. The
+file `.xini-library` in that folder tells the server to read them as library files: they have the same colours, hovers,
+outline and **Go to Definition**, which stays in the folder, and real mistakes are marked: an unknown type, an unknown
+attribute, a module that the tree does not have, a key or a section, a function without a body that is no
+`#[intrinsic]`, a name declared twice, and a link in a comment that names nothing.
+
+A file below the marker is a library file only if its header has `#module xini...`. Every other file there is
+an ordinary XINI file with the checks of one.
+
+The server knows the files of the folder that the extension ships and every open document of the folder. A new file that
+is closed, and that no open file shows, is not known to the others until you open it; the host gives the server no list
+of a directory. Restart the server after you create or delete the marker. It has no effect on a program that loads XINI
+files.
+
 ## Fallback grammar limits
 
 The TextMate grammar colours line by line and knows text blocks. It cannot tell that a line starting with `[` inside an
@@ -76,6 +106,9 @@ override the grammar once the server runs.
 The server marks the units of quantity types, such as `t` in `20t`, with the token type `unit`. The extension declares
 that type with the super type `enumMember`, so every theme colours units like enum members, and a theme or an
 `editor.semanticTokenColorCustomizations` rule for `unit` takes precedence.
+
+The fields of structs and enum variants have the token type `field` with the super type `variable`, so a theme colours
+them like variables and not like keys, which are `property` tokens.
 
 ## Package for local installation
 
@@ -89,8 +122,8 @@ npm run package
 
 `npm run bundle` copies the development-checkout jar to `out/server/xini-lsp-all.jar` and prints both paths; it stops
 with the lookup message when `xini-lsp/target/` holds no matching jar or more than one. `npm run package` writes
-`out/xini-0.1.1.vsix`. Install it with **Extensions: Install from VSIX...** or
-`code --install-extension out/xini-0.1.1.vsix`.
+`out/xini-0.2.0.vsix`. Install it with **Extensions: Install from VSIX...** or
+`code --install-extension out/xini-0.2.0.vsix`.
 
 The package command never publishes or signs the extension. It supplies the packaging tool's `--skip-license` option
 because this directory holds no copy of the license file, so packaging does not stop for interactive confirmation. The

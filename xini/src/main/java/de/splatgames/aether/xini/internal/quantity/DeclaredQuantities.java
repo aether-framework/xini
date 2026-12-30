@@ -172,7 +172,10 @@ public final class DeclaredQuantities {
     }
 
     /**
-     * Finds the type of a name in the file of one module.
+     * Finds the type of a name in the files of one module.
+     *
+     * <p>A module of several files exports what any of its files declares with {@code pub}, so a public declaration
+     * answers before one without {@code pub} of the same name in another file of the module.
      *
      * @param module module name of the declaring file
      * @param name type name
@@ -186,12 +189,18 @@ public final class DeclaredQuantities {
         if (module.isEmpty()) {
             return null;
         }
+        XiniType hidden = null;
         for (int index = 0; index < this.types.size(); index++) {
             if (this.types.get(index).name().equals(name) && this.modules.get(index).equals(module)) {
-                return this.types.get(index);
+                if (this.declarations.get(index).isPublic()) {
+                    return this.types.get(index);
+                }
+                if (hidden == null) {
+                    hidden = this.types.get(index);
+                }
             }
         }
-        return null;
+        return hidden;
     }
 
     /**

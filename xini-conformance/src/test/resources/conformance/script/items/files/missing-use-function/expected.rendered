@@ -1,0 +1,9 @@
+error[XINI2201]: helper is not defined
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ helper(1) }
+  |        ^^^^^^
+  |
+  | = help: add `use app.lib::helper;` to a `script { }` block
+
+error: aborting due to 1 previous error

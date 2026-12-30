@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "snapshots": ["saved", "preview"], "edits": [{"remove": "port"}, {"set": "name", "string": "c"}, {"set": "first", "bool": true}, {"remove": "server.host"}]}

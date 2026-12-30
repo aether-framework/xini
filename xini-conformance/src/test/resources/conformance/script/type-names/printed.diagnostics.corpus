@@ -19,7 +19,7 @@ a: i64 = ${ 1.5 }
 ---
 error XINI2301 4:13
 ===
-bool-alias-printed-as-java
+bool-printed-as-written
 :error
 ===
 #xini 1

@@ -1,0 +1,6 @@
+#xini 1
+#module shop
+[stock]
+wait: Ticks = 2sec
+price: Coins = 3c
+late: shop::Ticks = 3t

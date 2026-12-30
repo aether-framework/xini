@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-typed-values" title="Give the settings their types">
-    <link-summary>Turn the INI file of a game server into XINI with typed numbers, a duration and a size, and print them from the program.</link-summary>
+    <link-summary id="summary">Turn the INI file of a game server into XINI with typed numbers, a duration and a size, and print them from the program.</link-summary>
+    <web-summary rel="summary"/>
     <p>Turn the settings of <code>harbor</code> into a XINI file with typed numbers, a duration and a size. Part 2 of
         seven adds a <tooltip term="header">header</tooltip> and two declarations. The following output is what the
         program prints after the lines of part 1.</p>

@@ -1724,7 +1724,7 @@ FILE@0..47
             WHITESPACE@45..46 " "
         SCRIPT_CLOSE@46..47 "}"
   EOF@47..47 ""
-error[XINI2100]@41..41: expected a second tuple element, found the end of the script
+error[XINI2100]@41..41: expected a second tuple element, found `)`
 ===
 lists
 :ok

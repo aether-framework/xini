@@ -80,6 +80,33 @@ final class XiniLanguageTest {
         assertThat(XiniLanguage.of(XiniLevel.XINI, windows).options()).isEqualTo(windows);
     }
 
+    @Test
+    @DisplayName("version 1.1 with documentation comments has its own shared languages and none at INI level")
+    void sharesDocumentationLanguages() {
+        for (final ScriptStructure structure : ScriptStructure.values()) {
+            final XiniParseOptions plain = XiniParseOptions.defaults().withScriptStructure(structure);
+            final XiniParseOptions docs = plain.withDocComments(true).withVersionMinor(1);
+            assertThat(XiniLanguage.xini(docs)).as(structure.name()).isSameAs(XiniLanguage.xini(docs))
+                    .isNotSameAs(XiniLanguage.xini(plain));
+            assertThat(XiniLanguage.xini(docs).options()).isEqualTo(docs);
+        }
+        for (final ScriptStructure structure : ScriptStructure.values()) {
+            final XiniParseOptions plain = XiniParseOptions.defaults().withScriptStructure(structure);
+            for (final XiniParseOptions mixed : List.of(plain.withDocComments(true), plain.withVersionMinor(1))) {
+                assertThat(XiniLanguage.xini(mixed)).as(mixed.toString()).isSameAs(XiniLanguage.xini(mixed))
+                        .isNotSameAs(XiniLanguage.xini(plain));
+                assertThat(XiniLanguage.xini(mixed).options()).isEqualTo(mixed);
+                final XiniParseOptions windows = mixed.withProfile(XiniProfile.WINDOWS);
+                assertThat(XiniLanguage.xini(windows).language()).isSameAs(XiniLanguage.xini(mixed).language());
+                assertThat(XiniLanguage.xini(windows).options()).isEqualTo(windows);
+            }
+        }
+        final XiniParseOptions docs = XiniParseOptions.defaults().withDocComments(true);
+        assertThat(XiniLanguage.ini(docs)).isSameAs(XiniLanguage.ini());
+        assertThat(XiniLanguage.xini().language().codes().find("XINI0100")).isNotNull();
+        assertThat(XiniLanguage.ini().language().codes().find("XINI0100")).isNull();
+    }
+
     /**
      * Verifies default-limit language caching for each script-structure choice.
      */

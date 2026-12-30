@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-units" title="Add units to numbers">
-    <link-summary>Declare the unit of the game, write respawn times in ticks, and read them as records.</link-summary>
+    <link-summary id="summary">Declare the unit of the game, write respawn times in ticks, and read them as records.</link-summary>
+    <web-summary rel="summary"/>
     <p>Write the game times of <code>harbor</code> in its own <tooltip term="unit">unit</tooltip>, ticks, and read
         each from Java as a <tooltip term="quantity">quantity</tooltip> record. Part 4 of seven adds a unit
         declaration, a <code>[gameplay]</code> section and a record. The following output is the line the program

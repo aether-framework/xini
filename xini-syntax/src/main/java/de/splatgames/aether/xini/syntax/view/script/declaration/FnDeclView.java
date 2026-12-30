@@ -73,6 +73,48 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
     }
 
     /**
+     * Returns direct library attributes of the form {@code #[name]} in document order.
+     *
+     * <p>Only library files have them.
+     *
+     * @return a fresh unmodifiable attribute list
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
+        return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);
+    }
+
+    /**
+     * Returns the declared type parameters.
+     *
+     * <p>Only library files have them.
+     *
+     * @return type parameter list, or {@code null} when absent
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public TypeParamListView typeParameters() {
+        return NodeAccess.child(this.syntax, TypeParamListView.TYPE, 0);
+    }
+
+    /**
+     * Returns the {@code where} clause behind the function head.
+     *
+     * <p>Only library files have it.
+     *
+     * @return clause, or {@code null} when absent
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public WhereClauseView whereClause() {
+        return NodeAccess.child(this.syntax, WhereClauseView.TYPE, 0);
+    }
+
+    /**
      * Reports whether the declaration has direct public visibility.
      *
      * @return whether {@code pub} is present
@@ -118,7 +160,7 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
     /**
      * Returns the block body form.
      *
-     * @return block, or {@code null} for an expression body or recovery
+     * @return block, or {@code null} for an expression body, recovery or a library function without a body
      */
     @Nullable
     @Contract(pure = true)
@@ -132,7 +174,7 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
     /**
      * Returns the equals-introduced expression body.
      *
-     * @return expression, or {@code null} for a block body or recovery
+     * @return expression, or {@code null} for a block body, recovery or a library function without a body
      */
     @Nullable
     @Contract(pure = true)

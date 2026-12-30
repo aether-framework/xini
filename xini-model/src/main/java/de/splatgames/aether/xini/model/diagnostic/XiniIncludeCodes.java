@@ -32,6 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries, templates and lint names are stable API. Each constant is immutable
  * and thread-safe, and {@link #toString()} returns the wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainIncludeCode :
@@ -151,7 +154,65 @@ public enum XiniIncludeCodes implements CodeDeclaration {
      * <p>The target is never looked up, also not when the directive is optional.
      */
     RESERVED_SCHEME(CodeSpec.of("XINI1417", Severity.ERROR, "include prefix reserved for the standard library",
-            "the include prefix `xini:` is reserved for the XINI standard library"));
+            "the include prefix `xini:` is reserved for the XINI standard library")),
+
+    /**
+     * Reports a request {@code xini:<id>} of a file at version 1.1 whose id names no module of the standard library.
+     *
+     * <p>The list of modules is fixed, so an optional include does not skip it.
+     *
+     * @since 0.2.0
+     */
+    UNKNOWN_LIBRARY_MODULE(CodeSpec.of("XINI1418", Severity.ERROR, "unknown standard library module",
+            "unknown standard library module {module}")),
+
+    /**
+     * Reports a prefixed request of a file at version 1.1 whose prefix the host has not registered.
+     *
+     * @since 0.2.0
+     */
+    UNKNOWN_INCLUDE_PREFIX(CodeSpec.of("XINI1419", Severity.ERROR, "unknown include prefix",
+            "unknown include prefix {prefix}")),
+
+    /**
+     * Reports a request of a file at version 1.1 that starts with {@code xini:} in some case but is not a module id
+     * in lower case, such as an extension, a part of a module or a prefix in upper case.
+     *
+     * @since 0.2.0
+     */
+    MALFORMED_LIBRARY_REQUEST(CodeSpec.of("XINI1420", Severity.ERROR, "malformed standard library request",
+            "malformed standard library request {request}")),
+
+    /**
+     * Reports a module of the standard library whose compiled text no longer has its compiled hash.
+     *
+     * <p>The XINI jar is damaged; the load fails and no other copy is tried.
+     *
+     * @since 0.2.0
+     */
+    LIBRARY_INTEGRITY(CodeSpec.of("XINI1421", Severity.ERROR, "standard library module failed its integrity check",
+            "standard library module {module} failed its integrity check")),
+
+    /**
+     * Warns that a file includes a module of the standard library that every file sees already.
+     *
+     * @since 0.2.0
+     */
+    ALWAYS_LOADED_INCLUDE(CodeSpec.of("XINI1422", Severity.WARNING, "include of a module that is always loaded",
+            "{module} is always loaded; the include does nothing"),
+            new LintInfo("prelude-include", LintLevel.WARN, null)),
+
+    /**
+     * Reports a relative include whose file could come from more than one member of the loader.
+     *
+     * <p>Text without a place of its own takes its includes from the one include member of the loader; with several
+     * members the include names no single file. Two members that hand out the same file identity cannot both supply
+     * it to one load.
+     *
+     * @since 0.2.0
+     */
+    INCLUDE_AMBIGUOUS(CodeSpec.of("XINI1423", Severity.ERROR, "include that more than one member could answer",
+            "include path {path} could come from more than one place: {reason}"));
 
     /**
      * Immutable declaration metadata.

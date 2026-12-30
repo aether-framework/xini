@@ -187,8 +187,6 @@ script {
 
 ---
 error XINI2108 4:9
-error XINI2202 4:16
-error XINI2202 4:22
 ===
 where-clause
 :error

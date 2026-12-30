@@ -47,5 +47,5 @@ computed
 #xini 1
 x = ${x
 ---
-warning XINI2015 2:1
 error XINI2001 2:5
+warning XINI2015 2:5

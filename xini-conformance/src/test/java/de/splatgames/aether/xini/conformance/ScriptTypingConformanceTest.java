@@ -41,8 +41,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The snapshots of the groups run in {@link ScriptHarnessConformanceTest}. This runner checks the layout of each
  * group, that none of them skips a case, and two properties of the type spelling that hold independently of the
- * committed snapshots: a type is printed in its Java spelling, so no {@code types} expectation and no diagnostic
- * message of the type-name group names a width alias such as {@code i32} or {@code bool}.
+ * committed snapshots: a key type is printed in its Java spelling, so no {@code types} expectation names a width
+ * alias such as {@code i32} or {@code bool}, and a diagnostic message of the type-name group writes the widths in
+ * their Java spelling and the truth type as {@code bool}, the name that scripts write.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -53,6 +54,11 @@ final class ScriptTypingConformanceTest {
      * A width alias that has a Java spelling, as a whole word.
      */
     private static final Pattern WIDTH_ALIAS = Pattern.compile("\\b(?:i32|i64|f32|f64|bool)\\b");
+
+    /**
+     * A type name that a diagnostic message does not use, as a whole word: a width alias or the long truth name.
+     */
+    private static final Pattern MESSAGE_ALIAS = Pattern.compile("\\b(?:i32|i64|f32|f64|boolean)\\b");
 
     /**
      * Upper bound of expectation lines inspected per file.
@@ -121,9 +127,9 @@ final class ScriptTypingConformanceTest {
     }
 
     @TestFactory
-    @DisplayName("no diagnostic message of a type-name case names a width alias")
+    @DisplayName("a diagnostic message of a type-name case names widths in Java and the truth type as bool")
     @NotNull
-    Stream<DynamicNode> messagesPrintTheJavaSpelling() {
+    Stream<DynamicNode> messagesSpellTypesForScripts() {
         return Stream.of("printed.diagnostics.corpus", "non-names.diagnostics.corpus")
                 .flatMap(name -> {
                     final Corpus corpus = Corpus.of(ScriptGroups.root().resolve("type-names").resolve(name))
@@ -133,7 +139,7 @@ final class ScriptTypingConformanceTest {
                                 for (final Diagnostic diagnostic : ScriptLoad.single(input).diagnostics()) {
                                     assertThat(diagnostic.message().toPlainString())
                                             .as("message in %s", caseName)
-                                            .doesNotContainPattern(WIDTH_ALIAS);
+                                            .doesNotContainPattern(MESSAGE_ALIAS);
                                 }
                             });
                     return AetherDynamicTests.toDynamicNodes(corpus.toTests());

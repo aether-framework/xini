@@ -24,7 +24,7 @@ import de.splatgames.aether.xini.format.XiniFormatResult;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
@@ -228,7 +228,7 @@ final class FormatMeaningTest {
      * @return rendering, to be compared and never printed
      */
     @NotNull
-    private static String value(@NotNull final ResolvedEntry entry) {
+    static String value(@NotNull final ResolvedEntry entry) {
         final XiniValue value = entry.value();
         if (value == null) {
             return "-";
@@ -247,7 +247,7 @@ final class FormatMeaningTest {
     @NotNull
     private static String render(@NotNull final XiniValue value, final boolean secret) {
         if (value instanceof final XiniValue.Secret masked) {
-            return "secret " + render(SecretPayloads.reveal(masked), false);
+            return "secret " + render(SecretValues.reveal(masked), false);
         }
         final String prefix = secret ? "secret " : "";
         if (value instanceof final XiniValue.Script script) {

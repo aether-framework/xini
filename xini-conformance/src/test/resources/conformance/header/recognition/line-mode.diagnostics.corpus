@@ -9,7 +9,7 @@ x = ${
 1
 }
 ---
-warning XINI2015 3:1
+warning XINI2015 3:5
 error XINI2004 4:1
 ===
 script-block

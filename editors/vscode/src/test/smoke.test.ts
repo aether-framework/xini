@@ -31,6 +31,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 
+import { SendRequest, libraryText } from '../library';
 import {
     LANGUAGE_ID,
     SERVER_JAR_NAME,
@@ -340,7 +341,7 @@ test('waits for server standard error to close before returning its exit code', 
     }
 });
 
-test('initialize, diagnostics, semantic tokens, shutdown, and exit use the real server contract', {
+test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exit use the real server contract', {
     timeout: 120_000
 }, async (context) => {
     const command = serverCommand(context);
@@ -367,7 +368,7 @@ test('initialize, diagnostics, semantic tokens, shutdown, and exit use the real 
         const legend = semanticTokens.legend as JsonObject;
         const tokenTypes = legend.tokenTypes as unknown[];
 
-        deepStrictEqual(result.serverInfo, { name: 'xini-lsp', version: '0.1.1' });
+        deepStrictEqual(result.serverInfo, { name: 'xini-lsp', version: '0.2.0' });
         equal(capabilities.positionEncoding, 'utf-16');
         equal(sync.change, 2);
         equal(sync.openClose, true);
@@ -437,6 +438,70 @@ test('initialize, diagnostics, semantic tokens, shutdown, and exit use the real 
         deepStrictEqual(autosave.filter((token) => token.start >= 19), [
             { line: 10, start: 19, length: 6, type: 'unit' }
         ]);
+
+        const hints = async (id: string): Promise<unknown[]> => {
+            session.send({
+                jsonrpc: '2.0',
+                id,
+                method: 'textDocument/inlayHint',
+                params: {
+                    textDocument: { uri: appUri },
+                    range: { start: { line: 0, character: 0 }, end: { line: 12, character: 0 } }
+                }
+            });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            return ((reply.result ?? []) as JsonObject[]).map((hint) => [hint.position, hint.label]);
+        };
+        deepStrictEqual(await hints('hints'), []);
+        session.send({
+            jsonrpc: '2.0',
+            method: 'workspace/didChangeConfiguration',
+            params: { settings: { xini: { inlayHints: { units: true } } } }
+        });
+        deepStrictEqual(await hints('hints with units'), [[{ line: 10, character: 25 }, '= 6000 t']]);
+
+        const connect = (): Promise<SendRequest> => Promise.resolve(async (method, params) => {
+            const id = `${method} ${params.uri}`;
+            session.send({ jsonrpc: '2.0', id, method, params });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            equal(reply.error, undefined);
+            return reply.result;
+        });
+        match(await libraryText('xini:clock/time', connect), /^#xini 1\.1\n#module xini\.clock\n/);
+        match(await libraryText('xini:prelude/collections/list', connect), /\n#module xini\.prelude\n/);
+        equal(await libraryText('xini:nothing', connect),
+            '; xini:nothing\n; The library of the running XINI language server has no text with this address.\n');
+
+        const listUri = 'xini:prelude/collections/list';
+        const list = await libraryText(listUri, connect);
+        const lines = list.split('\n');
+        session.send({
+            jsonrpc: '2.0',
+            method: 'textDocument/didOpen',
+            params: { textDocument: { uri: listUri, languageId: LANGUAGE_ID, version: 1, text: list } }
+        });
+        const ask = async (method: string, position?: JsonObject): Promise<unknown> => {
+            const id = `${method} of the list`;
+            session.send({ jsonrpc: '2.0', id, method, params: { textDocument: { uri: listUri }, position } });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            equal(reply.error, undefined);
+            return reply.result;
+        };
+        const push = lines.findIndex((line) => line.includes('fn push('));
+        const column = lines[push].indexOf('push(');
+        const listTokens = (await ask('textDocument/semanticTokens/full') as JsonObject).data as number[];
+        deepStrictEqual(decodeTokens(listTokens, tokenTypes).filter((token) => {
+            return token.line === push && token.start === column;
+        }), [{ line: push, start: column, length: 4, type: 'method' }]);
+        const hover = await ask('textDocument/hover', { line: push, character: column + 1 }) as JsonObject;
+        // The place of the declaration stands above its signature.
+        const [head] = String((hover.contents as JsonObject).value).split('\n\n---\n\n');
+        equal(head, 'xini:prelude › collections › list\n\n```xini\nfn push(mut self, x: T)\n```');
+        const link = lines.findIndex((line) => line.includes('[List::push]'));
+        const definition = JSON.stringify(await ask('textDocument/definition',
+            { line: link, character: lines[link].indexOf('push]') + 1 }));
+        ok(definition.includes(`"${listUri}"`), definition);
+        ok(definition.includes(`"start":{"line":${push},"character":${column}}`), definition);
 
         session.send({ jsonrpc: '2.0', id: 3, method: 'shutdown', params: null });
         const shutdown = await session.receive((message) => message.id === 3 && message.method === undefined);

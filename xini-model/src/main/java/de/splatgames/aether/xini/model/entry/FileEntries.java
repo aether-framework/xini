@@ -17,14 +17,18 @@
 package de.splatgames.aether.xini.model.entry;
 
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.XiniOrigin;
 import de.splatgames.aether.xini.model.condition.SymbolReference;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeRef;
+import de.splatgames.aether.xini.model.type.XiniType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +59,10 @@ import java.util.Set;
  */
 @ApiStatus.Experimental
 public final class FileEntries {
+
+    static {
+        EntryAccess.register(new Calls());
+    }
 
     /**
      * Queried file.
@@ -100,11 +109,6 @@ public final class FileEntries {
      */
     @NotNull
     private final Map<XiniPath, List<Declaration>> byPath;
-    /**
-     * Public declarations by their document-order ordinal.
-     */
-    @NotNull
-    private final Map<Integer, Declaration> declarationsByOrdinal;
     /**
      * Charged walk steps.
      */
@@ -153,8 +157,10 @@ public final class FileEntries {
      * @param termination the reason that entries are absent, when any
      * @throws NullPointerException if an argument, declaration or termination is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination) {
         this(file, declarations, List.of(), List.of(), new BitSet(), steps, termination, List.of(), true,
@@ -171,8 +177,10 @@ public final class FileEntries {
      * @param termination the reason that entries are absent, when any
      * @throws NullPointerException if an argument, declaration, section or termination is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination) {
@@ -193,8 +201,10 @@ public final class FileEntries {
      * @throws NullPointerException if an argument or list element is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, steps are negative, or
      *                                  ranges are not ascending, disjoint, and non-adjacent
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination,
@@ -217,8 +227,10 @@ public final class FileEntries {
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, an inactive or section
      *                                  ordinal differs from its index, a conditional bit is out of bounds, or steps are
      *                                  negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
                 @NotNull final BitSet conditional, @Range(from = 0, to = Long.MAX_VALUE) final long steps,
@@ -245,8 +257,10 @@ public final class FileEntries {
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, an inactive or section
      *                                  ordinal differs from its index, steps are negative, metadata is out of bounds,
      *                                  or ranges are not ascending, disjoint, and non-adjacent
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
                 @NotNull final BitSet conditional, @Range(from = 0, to = Long.MAX_VALUE) final long steps,
@@ -263,7 +277,6 @@ public final class FileEntries {
         }
         final List<Declaration> copied = new ArrayList<>();
         final LinkedHashMap<XiniPath, List<Declaration>> mutable = new LinkedHashMap<>();
-        final LinkedHashMap<Integer, Declaration> mutableOrdinals = new LinkedHashMap<>();
         int previousOrdinal = -1;
         for (final Declaration declaration : declarations) {
             final Declaration checked = Objects.requireNonNull(declaration, "declarations element");
@@ -272,7 +285,6 @@ public final class FileEntries {
             }
             copied.add(checked);
             mutable.computeIfAbsent(checked.path(), ignored -> new ArrayList<>()).add(checked);
-            mutableOrdinals.put(checked.ordinal(), checked);
             previousOrdinal = checked.ordinal();
         }
         final List<Declaration> copiedInactive = new ArrayList<>(inactive.size());
@@ -286,7 +298,7 @@ public final class FileEntries {
             index++;
         }
         for (int ordinal = conditional.nextSetBit(0); ordinal >= 0; ordinal = conditional.nextSetBit(ordinal + 1)) {
-            if (!mutableOrdinals.containsKey(ordinal)) {
+            if (atOrdinal(copied, ordinal) == null) {
                 throw new IllegalArgumentException("conditional declaration ordinal is out of bounds");
             }
         }
@@ -310,7 +322,6 @@ public final class FileEntries {
         this.paths = List.copyOf(immutable.keySet());
         this.sections = List.copyOf(copiedSections);
         this.byPath = Collections.unmodifiableMap(immutable);
-        this.declarationsByOrdinal = Collections.unmodifiableMap(mutableOrdinals);
         this.steps = steps;
         this.termination = Objects.requireNonNull(termination, "termination");
         Objects.requireNonNull(maskedRanges, "maskedRanges");
@@ -331,7 +342,7 @@ public final class FileEntries {
         for (final Map.Entry<Integer, SymbolReference> entry : symbolReferences.entrySet()) {
             final Integer key = Objects.requireNonNull(entry.getKey(), "symbolReferences key");
             final SymbolReference reference = Objects.requireNonNull(entry.getValue(), "symbolReferences value");
-            if (!this.declarationsByOrdinal.containsKey(key)) {
+            if (atOrdinal(this.declarations, key) == null) {
                 throw new IllegalArgumentException("symbol-reference declaration ordinal is out of bounds");
             }
             copiedReferences.put(key, reference);
@@ -345,7 +356,7 @@ public final class FileEntries {
         for (final DeferredComposite deferred : deferredComposites) {
             final DeferredComposite checked = Objects.requireNonNull(deferred, "deferredComposites element");
             if (checked.ordinal() <= previousDeferredOrdinal
-                    || this.declarationsByOrdinal.containsKey(checked.ordinal())
+                    || atOrdinal(this.declarations, checked.ordinal()) != null
                     || !copiedDeferredOrdinals.add(checked.ordinal())) {
                 throw new IllegalArgumentException("deferred-composite ordinals must be unique and ascending");
             }
@@ -415,10 +426,39 @@ public final class FileEntries {
     public boolean isConditional(@NotNull final Declaration declaration) {
         final Declaration checked = Objects.requireNonNull(declaration, "declaration");
         final int ordinal = checked.ordinal();
-        if (ordinal < 0 || ordinal >= this.declarations.size() || this.declarations.get(ordinal) != checked) {
+        if (atOrdinal(this.declarations, ordinal) != checked) {
             throw new IllegalArgumentException("declaration does not belong to this result");
         }
         return this.conditional.get(ordinal);
+    }
+
+    /**
+     * Finds the declaration with one ordinal.
+     *
+     * <p>Ordinals ascend but have gaps, where a value was withheld.
+     *
+     * @param declarations declarations in ascending order of their ordinals
+     * @param ordinal the ordinal
+     * @return the declaration, or {@code null} when none has the ordinal
+     * @since 0.2.0
+     */
+    @Nullable
+    private static Declaration atOrdinal(@NotNull final List<Declaration> declarations, final int ordinal) {
+        int low = 0;
+        int high = declarations.size() - 1;
+        while (low <= high) {
+            final int middle = (low + high) >>> 1;
+            final Declaration candidate = declarations.get(middle);
+            if (candidate.ordinal() == ordinal) {
+                return candidate;
+            }
+            if (candidate.ordinal() < ordinal) {
+                low = middle + 1;
+            } else {
+                high = middle - 1;
+            }
+        }
+        return null;
     }
 
     /**
@@ -437,7 +477,7 @@ public final class FileEntries {
     public SymbolReference symbolReference(@NotNull final Declaration declaration) {
         final Declaration checked = Objects.requireNonNull(declaration, "declaration");
         final int ordinal = checked.ordinal();
-        if (!checked.equals(this.declarationsByOrdinal.get(ordinal))) {
+        if (!checked.equals(atOrdinal(this.declarations, ordinal))) {
             throw new IllegalArgumentException("declaration does not belong to this result");
         }
         return this.symbolReferences.get(ordinal);
@@ -509,6 +549,32 @@ public final class FileEntries {
     }
 
     /**
+     * Returns every active key that the file writes, withheld list and map literals included, in document order.
+     *
+     * <p>A check about the keys themselves uses this list instead of {@link #declarations()}: a key whose value waits
+     * for a unit is written with the same path and the same modifiers as any other. Declarations that
+     * {@link #hasDeferredUnits(Declaration)} recognizes carry no value, but do carry the span of it.
+     *
+     * @return the immutable list of written keys
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<Declaration> writtenKeys() {
+        if (this.deferredComposites.isEmpty()) {
+            return this.visibleDeclarations;
+        }
+        final List<Declaration> result = new ArrayList<>(
+                this.visibleDeclarations.size() + this.deferredComposites.size());
+        result.addAll(this.visibleDeclarations);
+        for (final DeferredComposite composite : this.deferredComposites) {
+            result.add(composite.temporaryDeclaration(this.file));
+        }
+        result.sort(Comparator.comparingInt(Declaration::ordinal));
+        return List.copyOf(result);
+    }
+
+    /**
      * Finds rejected composites of one path for the declaration chain.
      *
      * <p>These records are not declarations and never contribute to the file-entry result. The chain creates a
@@ -517,8 +583,10 @@ public final class FileEntries {
      * @param path normalized path to find
      * @return deferred composites in source order
      * @throws NullPointerException if {@code path} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Unmodifiable
     public List<DeferredComposite> deferredFind(@NotNull final XiniPath path) {
@@ -583,7 +651,6 @@ public final class FileEntries {
      *
      * @return immutable candidate path list in first-occurrence order
      */
-    @ApiStatus.Internal
     @NotNull
     @Unmodifiable
     public List<XiniPath> chainPaths() {
@@ -609,8 +676,10 @@ public final class FileEntries {
      * @param path normalized path to find
      * @return immutable occurrence list for declaration-chain processing
      * @throws NullPointerException if {@code path} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Unmodifiable
     public List<Declaration> chainFind(@NotNull final XiniPath path) {
@@ -647,8 +716,10 @@ public final class FileEntries {
      * its exhaustion. Other incomplete outcomes still charge the steps that the walk accepted.
      *
      * @return whether the load-step limit stopped the walk
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public boolean stoppedByStepLimit() { return this.termination == WalkTermination.STEP_LIMIT; }
 
     /**
@@ -740,8 +811,10 @@ public final class FileEntries {
      * @param elementMismatchReported whether the first pass emitted a composite mismatch
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public record DeferredComposite(@NotNull XiniPath path, @NotNull Span span, @NotNull Span keySpan,
                              @NotNull Span valueSpan,
                              @Range(from = 1, to = Integer.MAX_VALUE) int line,
@@ -802,8 +875,10 @@ public final class FileEntries {
      *
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public enum WalkTermination {
         /**
          * The reader inspected every offered item.
@@ -829,5 +904,229 @@ public final class FileEntries {
          * An invalid path was skipped while the walk continued.
          */
         SKIPPED_ENTRIES
+    }
+
+    /**
+     * Gives the model implementation the members of the package {@code entry} that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal")
+    private static final class Calls implements EntryAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link EntryAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Builds the entries of a completed or truncated walk.
+         *
+         * @param file queried file
+         * @param declarations declarations in document order
+         * @param sections usable section headers in document order
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @return new immutable entries
+         * @throws NullPointerException if an argument, declaration, section or termination is {@code null}
+         * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+         */
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, final long steps,
+                @NotNull final WalkTermination termination) {
+            return new FileEntries(file, declarations, sections, steps, termination);
+        }
+
+        /**
+         * Builds the entries and the source-mask facts of a completed or truncated walk.
+         *
+         * @param file queried file
+         * @param declarations declarations in document order
+         * @param sections usable section headers in document order
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @param maskedRanges ascending, disjoint, non-adjacent value positions to mask
+         * @param maskedRangesComplete whether every secret value position is represented
+         * @return new immutable entries
+         * @throws NullPointerException if an argument or list element is {@code null}
+         * @throws IllegalArgumentException if ordinals are not strictly ascending, steps are negative, or ranges
+         *         overlap
+         */
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, final long steps,
+                @NotNull final WalkTermination termination, @NotNull final List<Span> maskedRanges,
+                final boolean maskedRangesComplete) {
+            return new FileEntries(file, declarations, sections, steps, termination, maskedRanges,
+                    maskedRangesComplete);
+        }
+
+        /**
+         * Builds all facts of a walk, including the deferred composites.
+         *
+         * @param file queried file
+         * @param declarations active declarations in document order
+         * @param sections active usable section headers in document order
+         * @param inactive inactive declarations in document order
+         * @param conditional active declaration ordinals that stand in branch bodies
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @param maskedRanges ascending, disjoint, non-adjacent value positions to mask
+         * @param maskedRangesComplete whether every secret value position is represented
+         * @param symbolReferences defined symbol references keyed by active declaration ordinal
+         * @param deferredComposites rejected composites retained for the declaration chain only
+         * @return new immutable entries
+         * @throws NullPointerException if an argument, element, key or value is {@code null}
+         * @throws IllegalArgumentException if ordinals, steps, metadata or ranges are not consistent
+         */
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
+                @NotNull final BitSet conditional, final long steps, @NotNull final WalkTermination termination,
+                @NotNull final List<Span> maskedRanges, final boolean maskedRangesComplete,
+                @NotNull final Map<Integer, SymbolReference> symbolReferences,
+                @NotNull final List<DeferredComposite> deferredComposites) {
+            return new FileEntries(file, declarations, sections, inactive, conditional, steps, termination,
+                    maskedRanges, maskedRangesComplete, symbolReferences, deferredComposites);
+        }
+
+        /**
+         * Returns the declarations of a path that the declaration chain sees.
+         *
+         * @param entries entries to ask
+         * @param path absolute path
+         * @return the declarations of the chain at that path, in document order
+         */
+        @Override
+        @NotNull
+        public List<Declaration> chainFind(@NotNull final FileEntries entries, @NotNull final XiniPath path) {
+            return entries.chainFind(path);
+        }
+
+        /**
+         * Returns the composites of a path that wait for the declared-type pass.
+         *
+         * @param entries entries to ask
+         * @param path absolute path
+         * @return the deferred composites at that path, in document order
+         */
+        @Override
+        @NotNull
+        public List<DeferredComposite> deferredFind(@NotNull final FileEntries entries,
+                @NotNull final XiniPath path) {
+            return entries.deferredFind(path);
+        }
+
+        /**
+         * Reports whether the walk of the entries ended at its step limit.
+         *
+         * @param entries entries to ask
+         * @return whether the step limit ended the walk
+         */
+        @Override
+        public boolean stoppedByStepLimit(@NotNull final FileEntries entries) {
+            return entries.stoppedByStepLimit();
+        }
+
+        /**
+         * Creates the result of a path without a type declaration.
+         *
+         * @param path path of the key
+         * @return a new undeclared result
+         * @throws NullPointerException if {@code path} is {@code null}
+         */
+        @Override
+        @NotNull
+        public DeclaredType undeclared(@NotNull final XiniPath path) {
+            return DeclaredType.undeclared(path);
+        }
+
+        /**
+         * Creates the result of a path with one agreeing type declaration.
+         *
+         * @param path path of the key
+         * @param type declared type
+         * @param quantity quantity declaration of the type, or {@code null}
+         * @param site the declaration that decides
+         * @param dissenting declarations that disagree with the site
+         * @return a new declared result
+         * @throws NullPointerException if a required argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public DeclaredType declared(@NotNull final XiniPath path, @NotNull final XiniType type,
+                @Nullable final QuantityDeclaration quantity, @NotNull final Declaration site,
+                @NotNull final List<Declaration> dissenting) {
+            return DeclaredType.declared(path, type, quantity, site, dissenting);
+        }
+
+        /**
+         * Creates the result of a path whose type declarations conflict.
+         *
+         * @param path path of the key
+         * @param site the declaration that is reported
+         * @param dissenting declarations that disagree with the site
+         * @return a new invalid result
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public DeclaredType invalid(@NotNull final XiniPath path, @NotNull final Declaration site,
+                @NotNull final List<Declaration> dissenting) {
+            return DeclaredType.invalid(path, site, dissenting);
+        }
+
+        /**
+         * Reports whether a declaration is one of the dissenting declarations of a result.
+         *
+         * @param type result to ask
+         * @param declaration declaration to look up
+         * @return whether the declaration disagrees with the deciding one
+         */
+        @Override
+        public boolean isDissenting(@NotNull final DeclaredType type, @NotNull final Declaration declaration) {
+            return type.isDissenting(declaration);
+        }
+
+        /**
+         * Creates the provenance of one occurrence of a key.
+         *
+         * @param declaration the occurrence
+         * @param origin its origin
+         * @param occurrence zero-based occurrence index
+         * @param winner whether this occurrence decides the value
+         * @return a new provenance
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public KeyProvenance provenance(@NotNull final Declaration declaration, @NotNull final XiniOrigin origin,
+                final int occurrence, final boolean winner) {
+            return new KeyProvenance(declaration, origin, occurrence, winner);
+        }
+
+        /**
+         * Creates a resolved entry with its declared type and modifiers.
+         *
+         * @param path path of the key
+         * @param provenance occurrences in load order
+         * @param declaredType declared type, or {@code null}
+         * @param modifiers effective modifiers
+         * @return a new resolved entry
+         * @throws NullPointerException if a required argument is {@code null}
+         * @throws IllegalArgumentException if the occurrences are inconsistent
+         */
+        @Override
+        @NotNull
+        public ResolvedEntry resolved(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance,
+                @Nullable final XiniType declaredType, @NotNull final ModifierSet modifiers) {
+            return new ResolvedEntry(path, provenance, declaredType, modifiers);
+        }
     }
 }

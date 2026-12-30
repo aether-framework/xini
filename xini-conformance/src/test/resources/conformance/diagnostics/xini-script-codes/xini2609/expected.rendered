@@ -1,4 +1,4 @@
-warning[XINI2610]: `w` needs the write capability, which is not granted; calls will be denied
+warning[XINI2610]: `w` writes keys, which this file may not do; calls to it will fail
  --> mem:/input.xini:4:8
   |
 4 | mut fn w() { let f = || { self.k = 2; }; f(); }

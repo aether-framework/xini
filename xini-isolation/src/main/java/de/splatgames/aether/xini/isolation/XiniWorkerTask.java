@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.isolation.diagnostic.XiniIsolationCodes;
 import de.splatgames.aether.xini.isolation.internal.CapturingFactory;
 import de.splatgames.aether.xini.isolation.internal.GuestDiagnostics;
 import de.splatgames.aether.xini.isolation.internal.MemoryResolver;
+import de.splatgames.aether.xini.isolation.internal.OutcomeMapping;
 import de.splatgames.aether.xini.isolation.wire.QuantityCatalog;
 import de.splatgames.aether.xini.isolation.wire.WireExtra;
 import de.splatgames.aether.xini.isolation.wire.WireFile;
@@ -72,6 +73,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.TreeSet;
 
 /**
@@ -284,7 +286,8 @@ public class XiniWorkerTask implements IsolatedTask<WorkerRequest, WorkerRespons
             loader = Xini.loader()
                     .scripts(this.policy)
                     .executor(capture)
-                    .host(XiniHostOptions.none().cancellation(context.cancellation()).settings(request.settings())
+                    .host(XiniHostOptions.none().cancelWhen(context.cancellation()::isCancelled)
+                            .settings(request.settings())
                             .live(types -> request.resolveChanges(QuantityCatalog.of(types), context.cancellation()),
                                     request.removed()))
                     .build();
@@ -332,7 +335,8 @@ public class XiniWorkerTask implements IsolatedTask<WorkerRequest, WorkerRespons
             return reject(context, XiniIsolationCodes.ANSWER_REJECTED);
         }
         final ExecutionResponse response = each(executor, execution, begun
-                + context.deadline().dividedBy(TARGETS_PARTS).multipliedBy(TARGETS_PARTS - 1L).toNanos());
+                        + context.deadline().dividedBy(TARGETS_PARTS).multipliedBy(TARGETS_PARTS - 1L).toNanos(),
+                target -> OutcomeMapping.isSecret(setup.program(), execution.kind(), target));
         final Map<XiniPath, ScriptOutcome> evaluated = this.evaluateReads(execution, response, image, executor,
                 context.deadline().minusNanos(System.nanoTime() - begun).dividedBy(EXTRAS_SHARE));
         final List<WireExtra> extras = new ArrayList<>(evaluated.size());
@@ -370,13 +374,19 @@ public class XiniWorkerTask implements IsolatedTask<WorkerRequest, WorkerRespons
      * @param executor the load's executor
      * @param execution the request
      * @param end {@link System#nanoTime()} at which the last of several targets ends
+     * @param secret whether a target's script is secret
      * @return one outcome per target, in request order
+     * @throws IllegalStateException for several targets of a call, which a request cannot have
      */
     @NotNull
-    private static ExecutionResponse each(@NotNull final ScriptExecutor executor,
-                                          @NotNull final ExecutionRequest execution, final long end) {
+    static ExecutionResponse each(@NotNull final ScriptExecutor executor, @NotNull final ExecutionRequest execution,
+                                  final long end, @NotNull final Predicate<? super XiniPath> secret) {
         if (execution.targets().size() == 1) {
             return executor.execute(execution);
+        }
+        // Splitting keeps only the kind, limits, overlay and cancellation; a call also has arguments.
+        if (execution.kind() == ExecutionRequest.Kind.CALL) {
+            throw new IllegalStateException("a call has one target");
         }
         final List<ScriptOutcome> outcomes = new ArrayList<>(execution.targets().size());
         final ScriptLimits limits = execution.limits();
@@ -385,7 +395,8 @@ public class XiniWorkerTask implements IsolatedTask<WorkerRequest, WorkerRespons
             if (!left.isPositive()) {
                 outcomes.add(ScriptOutcome.trapped(ScriptFailure.of(XiniRuntimeCodes.DEADLINE,
                         Diagnostic.builder(XiniRuntimeCodes.DEADLINE,
-                                Message.text(XiniRuntimeCodes.DEADLINE.summary())).build()), ScriptStats.none()));
+                                Message.text(XiniRuntimeCodes.DEADLINE.summary())).build()), ScriptStats.none())
+                        .withSecret(secret.test(target)));
                 continue;
             }
             final ExecutionRequest single = execution.kind() == ExecutionRequest.Kind.CHECK

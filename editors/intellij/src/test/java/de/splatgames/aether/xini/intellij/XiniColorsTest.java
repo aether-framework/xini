@@ -56,6 +56,7 @@ class XiniColorsTest {
             string    |                      | XINI_STRING
             number    |                      | XINI_NUMBER
             comment   |                      | XINI_COMMENT
+            comment   | documentation        | XINI_DOC_COMMENT
             operator  |                      | XINI_OPERATOR
             unit      |                      | XINI_UNIT
             unit      | declaration          | XINI_UNIT
@@ -66,6 +67,8 @@ class XiniColorsTest {
             method    | declaration          | XINI_FUNCTION_DECLARATION
             module    |                      | XINI_MODULE
             wildcard  |                      | XINI_WILDCARD
+            field     |                      | XINI_FIELD
+            field     | declaration          | XINI_FIELD
             variable  | declaration readonly | XINI_CONSTANT
             variable  | readonly             | XINI_CONSTANT
             variable  |                      | XINI_LOCAL_VARIABLE
@@ -74,6 +77,8 @@ class XiniColorsTest {
             parameter | declaration          | XINI_PARAMETER
             type      |                      | XINI_TYPE
             type      | declaration          | XINI_TYPE
+            typeParameter |                  | XINI_TYPE_PARAMETER
+            typeParameter | declaration      | XINI_TYPE_PARAMETER
             type      | defaultLibrary       | XINI_BUILTIN_TYPE
             struct    | declaration          | XINI_STRUCT
             enum      |                      | XINI_ENUM
@@ -109,13 +114,22 @@ class XiniColorsTest {
             assertTrue(names.add(key.getExternalName()), "duplicate " + key.getExternalName());
             assertNotNull(key.getFallbackAttributeKey(), key.getExternalName());
         }
-        assertEquals(24, names.size());
+        assertEquals(28, names.size());
+    }
+
+    @Test
+    @DisplayName("colours a name in a documentation comment as Java colours the target of a link")
+    void docReferenceInheritsTheTagValue() {
+        final TextAttributesKey parent = XiniColors.DOC_REFERENCE.getFallbackAttributeKey();
+        assertNotNull(parent);
+        assertEquals("DEFAULT_DOC_COMMENT_TAG_VALUE", parent.getExternalName());
     }
 
     @ParameterizedTest(name = "{0} -> {1} -> {2}")
     @CsvSource(delimiter = '|', textBlock = """
             XINI_SECTION              | CLASS_NAME_ATTRIBUTES         | DEFAULT_CLASS_NAME
             XINI_KEY                  | INSTANCE_FIELD_ATTRIBUTES     | DEFAULT_INSTANCE_FIELD
+            XINI_FIELD                | INSTANCE_FIELD_ATTRIBUTES     | DEFAULT_INSTANCE_FIELD
             XINI_DIRECTIVE            | ANNOTATION_NAME_ATTRIBUTES    | DEFAULT_METADATA
             XINI_DECORATOR            | ANNOTATION_NAME_ATTRIBUTES    | DEFAULT_METADATA
             XINI_MODIFIER             | JAVA_KEYWORD                  | DEFAULT_KEYWORD
@@ -124,6 +138,7 @@ class XiniColorsTest {
             XINI_NUMBER               | JAVA_NUMBER                   | DEFAULT_NUMBER
             XINI_UNIT                 | STATIC_FINAL_FIELD_ATTRIBUTES | STATIC_FIELD_ATTRIBUTES
             XINI_COMMENT              | JAVA_LINE_COMMENT             | DEFAULT_LINE_COMMENT
+            XINI_DOC_COMMENT          | JAVA_DOC_COMMENT              | DEFAULT_DOC_COMMENT
             XINI_OPERATOR             | JAVA_OPERATION_SIGN           | DEFAULT_OPERATION_SIGN
             XINI_FUNCTION_DECLARATION | METHOD_DECLARATION_ATTRIBUTES | DEFAULT_FUNCTION_DECLARATION
             XINI_FUNCTION_CALL        | METHOD_CALL_ATTRIBUTES        | DEFAULT_FUNCTION_CALL
@@ -136,6 +151,7 @@ class XiniColorsTest {
             XINI_ENUM_MEMBER          | STATIC_FINAL_FIELD_ATTRIBUTES | STATIC_FIELD_ATTRIBUTES
             XINI_BUILTIN_TYPE         | JAVA_KEYWORD                  | DEFAULT_KEYWORD
             XINI_PARAMETER            | PARAMETER_ATTRIBUTES          | DEFAULT_PARAMETER
+            XINI_TYPE_PARAMETER       | TYPE_PARAMETER_NAME_ATTRIBUTES | DEFAULT_PARAMETER
             XINI_LOCAL_VARIABLE       | LOCAL_VARIABLE_ATTRIBUTES     | DEFAULT_LOCAL_VARIABLE
             """)
     @DisplayName("inherits the colour of the Java element, which inherits the Java plugin's fallback")

@@ -1,11 +1,3 @@
-warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
- --> mem:/input.xini:3:10
-  |
-3 | override hook = ${ 2 }
-  |          ^^^^ first script form
-  |
-  | = help: request execution with `#scripts allow` in the header; the host must grant it
-
 error[XINI1603]: mem:/input.xini may not override `hook`
  --> mem:/input.xini:3:10
   |
@@ -22,6 +14,14 @@ error[XINI1603]: mem:/input.xini may not override `hook`
 2 | #include 'base.xini'
   |          -----------
 
+warning[XINI2015]: 1 script in this file will not run: the header has no valid `#scripts` directive
+ --> mem:/input.xini:3:17
+  |
+3 | override hook = ${ 2 }
+  |                 ^^ first script
+  |
+  | = help: request execution with `#scripts allow` in the header; the host must grant it
+
 warning[XINI1605]: `open` names missing.xini, which does not exist
  --> mem:/base.xini:2:6
   |
@@ -30,11 +30,11 @@ warning[XINI1605]: `open` names missing.xini, which does not exist
   |
   | = note: in file included from mem:/input.xini:2:10
 
-warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
- --> mem:/base.xini:2:22
+warning[XINI2015]: 1 script in this file will not run: the header has no valid `#scripts` directive
+ --> mem:/base.xini:2:29
   |
 2 | open('missing.xini') hook = ${ 1 }
-  |                      ^^^^ first script form
+  |                             ^^ first script
   |
   | = help: request execution with `#scripts allow` in the header; the host must grant it
   | = note: in file included from mem:/input.xini:2:10

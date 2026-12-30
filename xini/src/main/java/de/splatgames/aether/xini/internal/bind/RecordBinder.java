@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.bind.XiniCodec;
 import de.splatgames.aether.xini.bind.XiniDecodeException;
+import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
@@ -38,7 +39,7 @@ import de.splatgames.aether.xini.internal.view.DiagnosticView;
 import de.splatgames.aether.xini.internal.view.ReadView;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniResult;
 import org.jetbrains.annotations.NotNull;
@@ -128,10 +129,10 @@ public final class RecordBinder {
         Objects.requireNonNull(view, "view");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(options, "options");
-        final BindSession session = new BindSession(view.state(), view.root());
+        final BindSession session = new BindSession(view.state(), view.root(), options);
         final BindOutcome outcome = bindNested(session, view.base(), type, options, activeCodecDepth());
         if (!outcome.succeeded() || session.policyDiagnostics().hasErrors()) {
-            return XiniResult.failure(failure(session, type));
+            return ReadResults.failed(failure(session, type));
         }
         return ReadResults.success(type.cast(outcome.value()), DiagnosticView.views(session.warnings()),
                 view.state().plan());
@@ -160,7 +161,7 @@ public final class RecordBinder {
         Objects.requireNonNull(section, "section");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(options, "options");
-        final BindSession nested = new BindSession(owner.state(), owner.root());
+        final BindSession nested = new BindSession(owner.state(), owner.root(), options);
         final BindOutcome outcome = bindNested(nested, section, type, options,
                 Math.max(activeCodecDepth(), minimumDepth));
         if (!outcome.succeeded() || nested.policyDiagnostics().hasErrors()) {
@@ -334,8 +335,8 @@ public final class RecordBinder {
                                                 @NotNull final BindOptions options,
                                                 final int depth, final boolean selectedSecret) {
         return switch (component.kind()) {
-            case SCALAR -> scalar(session, section, path, component, shape, selectedSecret);
-            case LIST -> list(session, section, path, component, shape, selectedSecret);
+            case SCALAR -> scalar(session, section, path, component, shape, options.relaxesEnums(), selectedSecret);
+            case LIST -> list(session, section, path, component, shape, options.relaxesEnums(), selectedSecret);
             case MAP -> map(session, section, path, component, shape, options, selectedSecret);
             case MAP_OF_RECORDS -> mapOfRecords(
                     session, path, component, shape, options, depth, selectedSecret);
@@ -359,6 +360,7 @@ public final class RecordBinder {
      * @param path selected absolute path
      * @param component resolved component
      * @param shape owning record shape
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @param secret whether the selected entry is secret
      * @return component value or failure marker
      */
@@ -366,13 +368,139 @@ public final class RecordBinder {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static ComponentValue scalar(@NotNull final BindSession session, @NotNull final XiniPath section,
                                          @NotNull final XiniPath path, @NotNull final ComponentShape component,
-                                         @NotNull final RecordShape shape, final boolean secret) {
+                                         @NotNull final RecordShape shape, final boolean relaxedEnums,
+                                         final boolean secret) {
         final EntryRead read = evaluated(session, section, session.state().read(path), operation(component, shape));
         if (read == null) {
             return ComponentValue.failed(secret);
         }
-        final ReadOutcome<?> outcome = TypedReads.read(read, target(component), TypedReads.Shape.SCALAR, false);
+        final ReadOutcome<?> outcome = scalarRead(read, target(component), relaxedEnums);
         return outcome(session, section, path, component, shape, read, outcome, secret || isSecret(read));
+    }
+
+    /**
+     * Converts one scalar the way a typed getter does, with the two widenings binding adds.
+     *
+     * <p>Both apply only after the strict conversion failed, so no conversion that succeeds strictly changes its
+     * result: an enum spelling is retried with the lenient rule when the options relax enums, and a {@code size}
+     * value read for a {@code long} is retried as {@code getSize} reads it, in bytes. Every {@code size} fits a
+     * {@code long}, since a larger one does not load.
+     *
+     * @param read located read
+     * @param target Java target of the component
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
+     * @return conversion outcome
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static ReadOutcome<?> scalarRead(@NotNull final EntryRead read, @NotNull final JavaTarget target,
+                                             final boolean relaxedEnums) {
+        final ReadOutcome<?> strict = TypedReads.read(read, target, TypedReads.Shape.SCALAR, false);
+        if (relaxedEnums && isEnumMiss(strict, target)) {
+            return TypedReads.read(read, target, TypedReads.Shape.SCALAR, true);
+        }
+        if (target == JavaTarget.LONG && strict instanceof ReadOutcome.Fault<?> && holdsSize(read)) {
+            return TypedReads.read(read, JavaTarget.SIZE, TypedReads.Shape.SCALAR, false);
+        }
+        return strict;
+    }
+
+    /**
+     * Converts a list the way {@code getList} does, with the widenings of {@link #scalarRead}.
+     *
+     * @param read located read
+     * @param target Java target of the elements
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
+     * @return conversion outcome
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static ReadOutcome<?> listRead(@NotNull final EntryRead read, @NotNull final JavaTarget target,
+                                           final boolean relaxedEnums) {
+        final ReadOutcome<?> strict = TypedReads.list(read, target, false);
+        if (relaxedEnums && isEnumMiss(strict, target)) {
+            return TypedReads.list(read, target, true);
+        }
+        if (target == JavaTarget.LONG && strict instanceof ReadOutcome.Fault<?> && holdsSize(read)) {
+            return TypedReads.list(read, JavaTarget.SIZE, false);
+        }
+        return strict;
+    }
+
+    /**
+     * Converts a map value the way {@code getMap} does, with the widenings of {@link #scalarRead}.
+     *
+     * @param read located read
+     * @param target Java target of the values
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
+     * @return conversion outcome
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static ReadOutcome<?> mapRead(@NotNull final EntryRead read, @NotNull final JavaTarget target,
+                                          final boolean relaxedEnums) {
+        final ReadOutcome<?> strict = TypedReads.map(read, target, false);
+        if (relaxedEnums && isEnumMiss(strict, target)) {
+            return TypedReads.map(read, target, true);
+        }
+        if (target == JavaTarget.LONG && strict instanceof ReadOutcome.Fault<?> && holdsSize(read)) {
+            return TypedReads.map(read, JavaTarget.SIZE, false);
+        }
+        return strict;
+    }
+
+    /**
+     * Reports whether a strict conversion failed only because the text names no enum constant exactly.
+     *
+     * @param outcome strict outcome
+     * @param target Java target
+     * @return whether the lenient enum rule may still match
+     * @since 0.2.0
+     */
+    private static boolean isEnumMiss(@NotNull final ReadOutcome<?> outcome, @NotNull final JavaTarget<?> target) {
+        return target.type().isEnum() && outcome instanceof final ReadOutcome.Fault<?> fault
+                && fault.code() == XiniAccessCodes.ENUM_CONSTANT_UNKNOWN;
+    }
+
+    /**
+     * Reports whether a read holds a {@code size}, alone, as every element of a list or as every value of a map.
+     *
+     * <p>Only a value whose type is {@code size} widens to {@code long}; text, numbers and other quantities keep
+     * their strict outcome.
+     *
+     * @param read located read
+     * @return whether the value is made of sizes
+     * @since 0.2.0
+     */
+    private static boolean holdsSize(@NotNull final EntryRead read) {
+        if (read.kind() == EntryRead.Kind.ABSENT) {
+            return false;
+        }
+        final XiniValue value = revealed(TypedReads.value(read));
+        if (value instanceof final XiniValue.ListValue list) {
+            return !list.elements().isEmpty()
+                    && list.elements().stream().allMatch(element -> revealed(element) instanceof XiniValue.Size);
+        }
+        if (value instanceof final XiniValue.MapValue map) {
+            return !map.entries().isEmpty()
+                    && map.entries().values().stream().allMatch(entry -> revealed(entry) instanceof XiniValue.Size);
+        }
+        return value instanceof XiniValue.Size;
+    }
+
+    /**
+     * Takes the payload out of a secret wrapper for a type test; the payload never leaves the binder.
+     *
+     * @param value stored value
+     * @return the payload of a secret, else the value
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniValue revealed(@NotNull final XiniValue value) {
+        return value instanceof final XiniValue.Secret secret ? SecretValues.reveal(secret) : value;
     }
 
     /**
@@ -383,6 +511,7 @@ public final class RecordBinder {
      * @param path selected absolute path
      * @param component resolved component
      * @param shape owning record shape
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @param secret whether the selected entry is secret
      * @return component value or failure marker
      */
@@ -390,12 +519,13 @@ public final class RecordBinder {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static ComponentValue list(@NotNull final BindSession session, @NotNull final XiniPath section,
                                        @NotNull final XiniPath path, @NotNull final ComponentShape component,
-                                       @NotNull final RecordShape shape, final boolean secret) {
+                                       @NotNull final RecordShape shape, final boolean relaxedEnums,
+                                       final boolean secret) {
         final EntryRead read = evaluated(session, section, session.state().read(path), operation(component, shape));
         if (read == null) {
             return ComponentValue.failed(secret);
         }
-        final ReadOutcome<?> outcome = TypedReads.list(read, target(component), false);
+        final ReadOutcome<?> outcome = listRead(read, target(component), relaxedEnums);
         return outcome(session, section, path, component, shape, read, outcome, secret || isSecret(read));
     }
 
@@ -423,7 +553,7 @@ public final class RecordBinder {
             return ComponentValue.failed(selectedSecret);
         }
         if (read.kind() != EntryRead.Kind.ABSENT || read.isComputedNone()) {
-            final ReadOutcome<?> converted = TypedReads.map(read, target(component), false);
+            final ReadOutcome<?> converted = mapRead(read, target(component), options.relaxesEnums());
             return outcome(session, section, path, component, shape, read, converted,
                     selectedSecret || isSecret(read));
         }
@@ -453,8 +583,7 @@ public final class RecordBinder {
             if (ownRead.isComputedNone()) {
                 continue;
             }
-            final ReadOutcome<?> converted = TypedReads.read(
-                    ownRead, target(component), TypedReads.Shape.SCALAR, false);
+            final ReadOutcome<?> converted = scalarRead(ownRead, target(component), options.relaxesEnums());
             final XiniPath ownPath = path.child(relative.last());
             final ComponentValue value = outcome(
                     session, section, ownPath, component, shape, ownRead, converted, ownSecret || isSecret(ownRead));
@@ -560,7 +689,7 @@ public final class RecordBinder {
         }
         XiniValue value = Objects.requireNonNull(read.value(), "value");
         if (value instanceof final XiniValue.Secret secret) {
-            value = SecretPayloads.reveal(secret);
+            value = SecretValues.reveal(secret);
         }
         return value instanceof final XiniValue.Quantity quantity ? quantity.value().type().name() : null;
     }
@@ -745,7 +874,7 @@ public final class RecordBinder {
             session.report(AccessFailures.scriptDeniedDiagnostic(
                     session.state(), section, path, operation(component, shape)));
         } else if (outcome instanceof final ReadOutcome.Fault<?> fault) {
-            session.report(AccessFailures.typeFaultDiagnostic(
+            session.report(AccessFailures.bindingFaultDiagnostic(
                     session.state(), read.entry(), section, path, operation(component, shape), fault));
         } else if (read.isComputedNone()) {
             session.report(AccessFailures.computedNoneDiagnostic(
@@ -832,11 +961,14 @@ public final class RecordBinder {
         final SectionListing listing = SectionListing.of(session.state(), section);
         final LinkedHashMap<String, Unknown> unknown = new LinkedHashMap<>();
         for (int index = 0; index < listing.relativePaths().size(); index++) {
-            final String name = listing.relativePaths().get(index).segments().getFirst();
+            final XiniPath relative = listing.relativePaths().get(index);
+            final String name = relative.segments().getFirst();
             final ResolvedEntry entry = listing.reads().get(index).entry();
+            final int below = relative.segments().size() > 1 ? 1 : 0;
             unknown.compute(name, (ignored, current) -> current == null
-                    ? new Unknown(entry, 1) : current.withEntry(entry));
+                    ? new Unknown(entry, below) : current.withEntry(entry, below));
         }
+        final boolean optionsGiven = session.optionsGiven();
         for (final XiniPath child : session.state().childSections(section)) {
             unknown.putIfAbsent(child.last(), new Unknown(null, 0));
         }
@@ -844,7 +976,7 @@ public final class RecordBinder {
             if (!claimed.contains(entry.getKey())) {
                 final Unknown value = entry.getValue();
                 session.report(BindFailures.unknown(section.child(entry.getKey()), value.first(), value.keysBelow(),
-                        record, options.isStrict()));
+                        record, options.isStrict(), optionsGiven));
             }
         }
     }
@@ -868,7 +1000,7 @@ public final class RecordBinder {
      * Aggregates the first site and count for one direct unknown child.
      *
      * @param first first listed entry, or {@code null}
-     * @param keysBelow listed key count beneath the child
+     * @param keysBelow listed key count strictly beneath the child, without a key of the child's own name
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -878,11 +1010,12 @@ public final class RecordBinder {
          * Adds one listed entry while preserving the first source site.
          *
          * @param entry current listed entry, or {@code null}
+         * @param below {@code 1} for a key beneath the child, {@code 0} for a key of the child's own name
          * @return updated aggregate
          */
         @NotNull
-        private Unknown withEntry(@Nullable final ResolvedEntry entry) {
-            return new Unknown(this.first == null ? entry : this.first, this.keysBelow + 1);
+        private Unknown withEntry(@Nullable final ResolvedEntry entry, final int below) {
+            return new Unknown(this.first == null ? entry : this.first, this.keysBelow + below);
         }
     }
 

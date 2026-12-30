@@ -1,0 +1,23 @@
+#xini 1
+#scripts allow
+
+script {
+    fn area(width: int, height: int) -> int {
+        width * height
+    }
+
+    fn border(width: int, height: int) -> int = 2 * (width + height);
+
+    fn first() -> int {
+        let all = [7, 8]
+        ;
+        all[0]
+    }
+
+    fn last() -> int { 8 }
+}
+
+[room]
+area = ${ area(4, 5) }
+border = ${ border(4, 5) }
+first = ${ first() }

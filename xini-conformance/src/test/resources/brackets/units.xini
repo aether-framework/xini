@@ -1,0 +1,4 @@
+#xini 1.1
+#module skyharbor.units
+pub unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+pub unit Health: int { hp = 1, hb = 2hp }

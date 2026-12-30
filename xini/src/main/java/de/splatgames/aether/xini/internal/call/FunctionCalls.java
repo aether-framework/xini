@@ -22,15 +22,17 @@ import de.splatgames.aether.xini.call.XiniCallResult;
 import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.exception.XiniException;
-import de.splatgames.aether.xini.exception.XiniInternalException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.internal.access.CallResults;
+import de.splatgames.aether.xini.internal.read.JavaValueConversion;
 import de.splatgames.aether.xini.internal.access.Exceptions;
 import de.splatgames.aether.xini.internal.bind.QuantityWrites;
 import de.splatgames.aether.xini.internal.failure.AccessFailures;
 import de.splatgames.aether.xini.internal.live.LiveConfig;
+import de.splatgames.aether.xini.internal.live.LiveTransaction;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
@@ -46,7 +48,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptFailure;
@@ -103,20 +105,45 @@ public final class FunctionCalls {
      * @throws XiniMissingKeyException if nothing is defined at the path
      * @throws XiniTypeException {@code XINI5005} if the path defines no function
      * @throws XiniScriptDeniedException {@code XINI5004} if the defining file does not run its scripts
+     * @throws XiniTypeException {@code XINI5006} if a parameter or the result has a type that cannot cross to Java,
+     *         such as a function type or a tuple
      */
     @NotNull
     public static XiniFunction open(@NotNull final ReadView view, @NotNull final String path) {
         Objects.requireNonNull(view, "view");
         Objects.requireNonNull(path, "path");
         final XiniPath relative = XiniPath.parse(path);
-        final XiniPath absolute = relative.isRoot() ? view.base() : view.base().resolve(relative);
+        return openAbsolute(view, relative.isRoot() ? view.base() : view.base().resolve(relative));
+    }
+
+    /**
+     * Opens the handle of a function at an absolute path, resolved in the state of a view.
+     *
+     * @param view the view whose state is read and whose handles the new one joins
+     * @param absolute absolute path of the function
+     * @return the handle
+     * @throws XiniMissingKeyException if nothing is defined at the path
+     * @throws XiniTypeException {@code XINI5005} if the path defines no function, {@code XINI5006} if its signature
+     *         cannot cross to Java
+     * @throws XiniScriptDeniedException {@code XINI5004} if the defining file does not run its scripts
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniFunction openAbsolute(@NotNull final ReadView view, @NotNull final XiniPath absolute) {
         final PublishedState state = view.state();
         final ScriptForms.Kind kind = resolve(state, view.base(), absolute, "function");
-        final FunctionSignature signature = state.scripts().signature(absolute);
-        if (signature == null) {
-            throw Exceptions.type(AccessFailures.notAFunction(state, absolute), absolute, "function", "key");
+        try {
+            final FunctionSignature signature = state.scripts().signature(absolute);
+            if (signature == null) {
+                throw Exceptions.type(AccessFailures.notAFunction(state, absolute), absolute, "function", "key");
+            }
+            return new Handle(view, absolute, signature, kind == ScriptForms.Kind.MUT_FUNCTION,
+                    state.scripts().isSecretFunction(absolute));
+        } catch (final IllegalArgumentException noKeyType) {
+            throw Exceptions.type(AccessFailures.callArguments(state, "`" + absolute
+                    + "` cannot be opened from Java: " + noKeyType.getMessage()), absolute,
+                    "function", "function with a type that cannot cross to Java");
         }
-        return new Handle(view, absolute, signature, kind == ScriptForms.Kind.MUT_FUNCTION);
     }
 
     /**
@@ -216,7 +243,7 @@ public final class FunctionCalls {
      */
     @NotNull
     private static XiniValue exactReal(@NotNull final XiniValue value, @NotNull final XiniType target) {
-        if (SecretPayloads.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
+        if (SecretValues.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
                 && carrier instanceof final Number number) {
             return new XiniValue.Real(number.doubleValue(), target, false, null);
         }
@@ -238,6 +265,37 @@ public final class FunctionCalls {
         }
         final String full = type.getName();
         return full.isEmpty() ? "object" : full;
+    }
+
+    /**
+     * Tells whether two signatures agree in everything a caller depends on.
+     *
+     * <p>Parameter names are not compared: a caller passes arguments by position, so a renamed parameter keeps a
+     * handle working. Secrecy is not part of a {@link FunctionSignature} of a state: a function is secret by its
+     * declaration or by what it reads, which the state tells.
+     *
+     * @param made the signature a handle was made for
+     * @param now the signature the function has now
+     * @return {@code true} if both have the same parameter and result types and the same writing flag
+     * @since 0.2.0
+     */
+    private static boolean sameShape(@NotNull final FunctionSignature made, @NotNull final FunctionSignature now) {
+        return made.isMutating() == now.isMutating() && made.parameterTypes().equals(now.parameterTypes())
+                && made.result().equals(now.result());
+    }
+
+    /**
+     * Words a signature for a message, without its name, its parameter names or any value.
+     *
+     * @param signature the signature
+     * @param secret whether the function is secret
+     * @return the function type, prefixed by {@code secret} and {@code mut} where they apply
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String shown(@NotNull final FunctionSignature signature, final boolean secret) {
+        return (secret ? "secret " : "") + (signature.isMutating() ? "mut " : "")
+                + signature.functionType().name();
     }
 
     /**
@@ -284,25 +342,42 @@ public final class FunctionCalls {
         private final boolean writing;
 
         /**
+         * Whether the function was secret at creation.
+         *
+         * @since 0.2.0
+         */
+        private final boolean secret;
+
+        /**
          * Creates a handle.
          *
          * @param view the view the handle came from
          * @param path absolute path of the function
          * @param signature signature at creation
          * @param writing whether the function is a {@code mut fn}
+         * @param secret whether the function is secret
          * @throws IllegalArgumentException if the signature crosses no host boundary
          */
         Handle(@NotNull final ReadView view, @NotNull final XiniPath path, @NotNull final FunctionSignature signature,
-               final boolean writing) {
+               final boolean writing, final boolean secret) {
+            this.secret = secret;
             this.view = view;
             this.path = path;
             this.signature = signature;
             final List<XiniType> types = new ArrayList<>(signature.parameterTypes().size());
             for (final CheckType type : signature.parameterTypes()) {
-                types.add(Objects.requireNonNull(type.toKeyType(), "parameter type"));
+                final XiniType keyType = type.toKeyType();
+                if (keyType == null) {
+                    throw new IllegalArgumentException("no configuration key has the type " + type.name());
+                }
+                types.add(keyType);
             }
             this.parameters = List.copyOf(types);
-            this.result = Objects.requireNonNull(FunctionResultType.from(signature.result()), "result type");
+            final FunctionResultType resultType = FunctionResultType.from(signature.result());
+            if (resultType == null) {
+                throw new IllegalArgumentException("no configuration key has the type " + signature.result().name());
+            }
+            this.result = resultType;
             this.writing = writing;
         }
 
@@ -366,12 +441,33 @@ public final class FunctionCalls {
         public <T> T call(@NotNull final Class<T> resultType, @NotNull final Object... arguments) {
             Objects.requireNonNull(resultType, "resultType");
             Objects.requireNonNull(arguments, "arguments");
+            try {
+                return this.typed(resultType, arguments);
+            } catch (final XiniException failure) {
+                throw this.remembered(failure);
+            }
+        }
+
+        /**
+         * Calls the function and converts its value, for {@link #call(Class, Object...)}.
+         *
+         * @param <T> type of the value
+         * @param resultType class of the value
+         * @param arguments arguments in parameter order
+         * @return the value, the real one for a secret function
+         * @throws XiniException for every refusal and failure the interface names
+         * @throws IllegalStateException if a run that promised a value delivered none
+         * @since 0.2.0
+         */
+        @NotNull
+        private <T> T typed(@NotNull final Class<T> resultType, @NotNull final Object[] arguments) {
             final PublishedState state = this.view.state();
             final QuantityRecord<?> record = state.quantityRecords().find(resultType);
             final JavaTarget<T> target = record == null ? ReadView.target(resultType) : null;
             final String expected = record == null ? Objects.requireNonNull(target, "target").expected()
                     : record.typeName();
             resolve(state, this.view.base(), this.path, "call");
+            this.requireCurrent(state);
             final XiniType valueType = this.result.valueType();
             if (valueType == null || valueType.isOptional()) {
                 throw this.resultFault(state, new ReadOutcome.Fault<>(XiniAccessCodes.TYPE_MISMATCH,
@@ -379,7 +475,7 @@ public final class FunctionCalls {
             }
             final Ran ran = this.run(state, arguments);
             final XiniValue value = Objects.requireNonNull(ran.value(), "value");
-            final XiniValue revealed = SecretPayloads.unmask(value);
+            final XiniValue revealed = SecretValues.unmask(value);
             if (record != null) {
                 return this.registered(state, record, resultType, revealed);
             }
@@ -407,7 +503,26 @@ public final class FunctionCalls {
         @Override
         public XiniValue call(@NotNull final Object... arguments) {
             Objects.requireNonNull(arguments, "arguments");
-            return this.run(this.view.state(), arguments).shown();
+            try {
+                return this.run(this.view.state(), arguments).shown();
+            } catch (final XiniException failure) {
+                throw this.remembered(failure);
+            }
+        }
+
+        /**
+         * Records a failure as one of the transaction this handle belongs to, so that {@code tryEdit} reports it.
+         *
+         * @param failure the failure of a call
+         * @return the same failure
+         * @since 0.2.0
+         */
+        @NotNull
+        private XiniException remembered(@NotNull final XiniException failure) {
+            if (this.view.root() instanceof final LiveTransaction transaction) {
+                transaction.remember(failure);
+            }
+            return failure;
         }
 
         /**
@@ -425,11 +540,11 @@ public final class FunctionCalls {
             final PublishedState state = this.view.state();
             try {
                 final Ran ran = this.run(state, arguments);
-                return XiniCallResult.success(ran.shown(), ran.stats(), ran.written());
+                return CallResults.completed(ran.shown(), ran.stats(), ran.written());
             } catch (final XiniScriptFailedException failed) {
-                return XiniCallResult.failure(failed, ScriptStats.none());
+                return CallResults.failed(failed, ScriptStats.none());
             } catch (final XiniException refused) {
-                return XiniCallResult.failure(refused, ScriptStats.none());
+                return CallResults.failed(refused, ScriptStats.none());
             }
         }
 
@@ -482,27 +597,29 @@ public final class FunctionCalls {
          * @return what the call delivered
          * @throws XiniException for every refusal and failure the interface names
          * @throws IllegalStateException if a writing function is called inside a change of its configuration
-         * @throws XiniInternalException {@code XINI5011} for a fault of the executor other than a rejected argument
+         * @throws XiniException {@code XINI5011} for a fault of the executor other than a rejected argument
          */
         @NotNull
         private Ran run(@NotNull final PublishedState state, @NotNull final Object[] arguments) {
             resolve(state, this.view.base(), this.path, "call");
-            if (!this.signature.equals(state.scripts().signature(this.path))) {
-                throw Exceptions.type(AccessFailures.notAFunction(state, this.path), this.path, "function",
-                        "changed function");
-            }
+            this.requireCurrent(state);
             final List<XiniValue> values = this.arguments(state, arguments);
             final boolean secret = state.scripts().isSecretFunction(this.path);
             final ScriptOutcome outcome;
             final List<XiniPath> written;
             if (this.writing) {
-                if (!(this.view.root() instanceof final LiveConfig live)) {
+                final ScriptCalls.Written call;
+                if (this.view.root() instanceof final LiveTransaction transaction) {
+                    call = transaction.config().callJoined(transaction,
+                            current -> transaction.whileCalling(() -> this.invoke(current, values)));
+                } else if (this.view.root() instanceof final LiveConfig live) {
+                    call = live.callWriting(this.path, state.scripts().deadline(),
+                            current -> this.invoke(current, values));
+                } else {
                     throw Exceptions.writeNotAllowed(AccessFailures.writeNotAllowed(state, this.path,
                             "a snapshot cannot be changed"), this.path,
                             XiniScriptDeniedException.Reason.IMMUTABLE_SNAPSHOT);
                 }
-                final ScriptCalls.Written call = live.callWriting(this.path, state.scripts().deadline(),
-                        current -> this.invoke(current, values));
                 final ScriptFailure refusal = call.refusal();
                 if (refusal != null) {
                     throw this.failed(state, secret ? refusal.redacted() : refusal);
@@ -510,7 +627,9 @@ public final class FunctionCalls {
                 outcome = Objects.requireNonNull(call.outcome(), "outcome");
                 written = call.written();
             } else {
-                outcome = this.invoke(state, values);
+                outcome = this.view.root() instanceof final LiveTransaction transaction
+                        ? transaction.whileCalling(() -> this.invoke(state, values))
+                        : this.invoke(state, values);
                 written = List.of();
             }
             return switch (outcome) {
@@ -532,14 +651,17 @@ public final class FunctionCalls {
          * @param state the state to run against
          * @param values converted arguments
          * @return the outcome of the run
-         * @throws XiniTypeException {@code XINI5006} if the executor rejects the arguments, or if the function changed
-         * @throws XiniInternalException {@code XINI5011} for another fault of the executor
+         * @throws XiniTypeException {@code XINI5006} if the executor rejects the arguments, {@code XINI5005} if the
+         *                           key is no function any more, {@code XINI5013} if the function changed its signature
+         * @throws XiniException {@code XINI5011} for another fault of the executor
+         * @throws IllegalStateException if the calling thread evaluates this configuration already
          */
         @NotNull
         private ScriptOutcome invoke(@NotNull final PublishedState state, @NotNull final List<XiniValue> values) {
-            if (!this.signature.equals(state.scripts().signature(this.path))) {
-                throw Exceptions.type(AccessFailures.notAFunction(state, this.path), this.path, "function",
-                        "changed function");
+            this.requireCurrent(state);
+            if (state.scripts().isEvaluatingHere()) {
+                throw new IllegalStateException("a function cannot be called while the calling thread evaluates this"
+                        + " configuration, such as from a function of the host; call it after the evaluation");
             }
             try {
                 return state.scripts().call(this.path, values);
@@ -618,7 +740,7 @@ public final class FunctionCalls {
                 }
                 if (argument instanceof final XiniValue.Secret secret) {
                     // the executor needs the real value; no message ever shows it
-                    argument = SecretPayloads.reveal(secret);
+                    argument = SecretValues.reveal(secret);
                 }
                 final TypeTable.StructType struct = argument instanceof Record && !(argument instanceof XiniValue)
                         && state.quantityRecords().find(argument.getClass()) == null
@@ -629,11 +751,15 @@ public final class FunctionCalls {
                             ? StructArguments.convert(state, table, resolver, (Record) argument, struct,
                             MAX_ARGUMENT_NODES)
                             : QuantityWrites.argument(state, argument, declared, MAX_ARGUMENT_NODES);
+                } catch (final JavaValueConversion.UnpairedText unpaired) {
+                    throw this.refused(state, "argument " + (index + 1) + " of `" + this.path
+                            + "` holds half of a surrogate pair");
                 } catch (final IllegalArgumentException | IllegalStateException | NullPointerException unsupported) {
                     throw this.refused(state, this.mismatch(index, declared, kindOf(argument)));
                 }
                 final Conformance conformance = LiteralClassifier.conform(widened(converted, declared), declared,
-                        resolver, Cancellation.NONE);
+                        StructArguments.resolverOf(table, this.signature.parameterTypes().get(index), resolver),
+                        Cancellation.NONE);
                 if (!conformance.conforms()) {
                     throw this.refused(state, this.mismatch(index, declared, converted.type().name()));
                 }
@@ -667,6 +793,60 @@ public final class FunctionCalls {
         private XiniTypeException refused(@NotNull final PublishedState state, @NotNull final String detail) {
             return Exceptions.type(AccessFailures.callArguments(state, detail), this.path, "arguments",
                     "other arguments");
+        }
+
+        /**
+         * Tells whether the function at the path still has the signature of this handle.
+         *
+         * @return {@code false} when the key is gone, no function, denied or of another signature
+         * @since 0.2.0
+         */
+        @Override
+        public boolean isCurrent() {
+            final PublishedState state = this.view.state();
+            try {
+                resolve(state, this.view.base(), this.path, "call");
+            } catch (final XiniException notCallable) {
+                return false;
+            }
+            final FunctionSignature now = state.scripts().signature(this.path);
+            return now != null && sameShape(this.signature, now)
+                    && this.secret == state.scripts().isSecretFunction(this.path);
+        }
+
+        /**
+         * Returns a handle for the function now at the path, in the same view.
+         *
+         * @return the new handle
+         * @throws XiniException as {@link XiniSection#function(String)} throws
+         * @since 0.2.0
+         */
+        @NotNull
+        @Override
+        public XiniFunction renew() {
+            return openAbsolute(this.view, this.path);
+        }
+
+        /**
+         * Refuses a call when the function at the path is no function any more or has another signature.
+         *
+         * @param state the state of the call
+         * @throws XiniTypeException {@code XINI5005} if the path defines no function, {@code XINI5013} if the function
+         *                           has another signature than this handle
+         * @since 0.2.0
+         */
+        private void requireCurrent(@NotNull final PublishedState state) {
+            final FunctionSignature now = state.scripts().signature(this.path);
+            if (now == null) {
+                throw Exceptions.type(AccessFailures.notAFunction(state, this.path), this.path, "function", "key");
+            }
+            final boolean secretNow = state.scripts().isSecretFunction(this.path);
+            if (!sameShape(this.signature, now) || this.secret != secretNow) {
+                final String before = shown(this.signature, this.secret);
+                final String after = shown(now, secretNow);
+                throw Exceptions.type(AccessFailures.signatureChanged(state, this.path, before, after), this.path,
+                        before, after);
+            }
         }
 
         /**

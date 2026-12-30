@@ -104,8 +104,8 @@ import java.util.Objects;
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. {@link #ini(XiniProfile)} returns one shared instance per profile;
- * {@link #xini()} returns the one shared XINI-level instance. The adapted {@link #lexer()} and
- * {@link #initialModes()} objects are shared as well.
+ * {@link #xini()}, {@link #xiniDocs()} and {@link #library()} return one shared XINI-level instance each. The adapted
+ * {@link #lexer()} and {@link #initialModes()} objects are shared as well.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -129,6 +129,22 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * <!-- @formatter:on -->
      */
     public static final int REGION_END = TokenFlags.USER_1;
+
+    /**
+     * Marks the token at which a form without its closing bracket ends.
+     *
+     * <p>The next line can only be a line of the file, for example a section header or a key, so the open list, map,
+     * unit list or script region ends before it. The form counts as unterminated: {@link #REGION_END} is not set. A
+     * form that has its closing bracket further down is never cut. For such a form the token is the line terminator.
+     * An expression in a text also ends where the next expression of that text begins and at a quote that nothing
+     * closes; the flag then stands on that token. INI-level lexing never sets it.
+     *
+     * <p>A block inside a region can lack its opening brace instead. The region then goes on behind closing braces that
+     * would end it, and the flag stands on each of them, the last one included.
+     *
+     * @since 0.2.0
+     */
+    public static final int REGION_CUT = TokenFlags.USER_2;
 
     /**
      * Shared whole-file base stack for both language levels.
@@ -164,13 +180,43 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Identity-stable XINI-level lexer.
      */
     @NotNull
-    private static final XiniLexer XINI_LEXER = new XiniLexer();
+    private static final XiniLexer XINI_LEXER = new XiniLexer(false, false, new XiniLexer(false, false, null));
+
+    /**
+     * Identity-stable XINI-level lexer that also recognizes documentation comments.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true, new XiniLexer(false, true, null));
+
+    /**
+     * Identity-stable XINI-level lexer that also accepts the forms of library files and documentation comments.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, true, null);
 
     /**
      * Loader profile represented by an INI-level instance, or {@code null} at XINI level.
      */
     @Nullable
     private final XiniProfile profile;
+
+    /**
+     * Whether the forms of library files are accepted.
+     *
+     * @since 0.2.0
+     */
+    private final boolean library;
+
+    /**
+     * Whether documentation comments are recognized at the data level.
+     *
+     * @since 0.2.0
+     */
+    private final boolean docs;
 
     /**
      * Precomputed token rules selected by the language level.
@@ -191,16 +237,25 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      */
     private XiniLexer(@NotNull final XiniProfile profile) {
         this.profile = profile;
+        this.library = false;
+        this.docs = false;
         this.rules = new IniRules(profile.lexicalRules());
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 
     /**
-     * Creates the one immutable XINI-level lexer and its framework adapter.
+     * Creates one immutable XINI-level lexer and its framework adapter.
+     *
+     * @param library whether the forms of library files are accepted
+     * @param docs whether documentation comments are recognized at the data level
+     * @param unrecovered same lexer without recovery, which tells whether an open form closes, or {@code null} when
+     *         no form without its closing bracket ends early
      */
-    private XiniLexer() {
+    private XiniLexer(final boolean library, final boolean docs, @Nullable final XiniLexer unrecovered) {
         this.profile = null;
-        this.rules = new XiniRules();
+        this.library = library;
+        this.docs = docs;
+        this.rules = new XiniRules(library, docs, unrecovered == null ? null : unrecovered.lexer);
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 
@@ -236,6 +291,40 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     @Contract(pure = true)
     public static XiniLexer xini() {
         return XINI_LEXER;
+    }
+
+    /**
+     * Returns the shared XINI-level lexer that recognizes documentation comments.
+     *
+     * <p>Outside the forms below it scans exactly like {@link #xini()}. A line that starts with {@code ///} but not
+     * with {@code ////} is one {@link XiniKind#DOC_LINE} token and a line that starts with {@code //!} is one
+     * {@link XiniKind#INNER_DOC_LINE} token, at the start of a line and inside a list, a map or a unit list. Neither
+     * ends the header. The same characters after anything but blanks belong to the text they stand in.
+     *
+     * @return the one shared lexer for files with documentation comments
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static XiniLexer xiniDocs() {
+        return DOCS_LEXER;
+    }
+
+    /**
+     * Returns the shared XINI-level lexer for the files of the standard library.
+     *
+     * <p>Outside the forms below it scans exactly like {@link #xiniDocs()}, except that a {@code //!} line below the
+     * header is no documentation line and stays the error of an ordinary file. In a script, {@code #} directly before
+     * {@code [} is one {@link XiniKind#HASH} token. Before the first section or key, a line that starts with
+     * {@code //!} is a line comment and a line that starts with {@code #![} is a hash comment without a diagnostic.
+     *
+     * @return the one shared library lexer
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static XiniLexer library() {
+        return LIBRARY_LEXER;
     }
 
     /**
@@ -307,6 +396,12 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     @Override
     @Contract(pure = true)
     public String toString() {
-        return this.profile == null ? "XiniLexer[xini]" : "XiniLexer[ini, profile=" + this.profile.id() + "]";
+        if (this.profile != null) {
+            return "XiniLexer[ini, profile=" + this.profile.id() + "]";
+        }
+        if (this.library) {
+            return "XiniLexer[xini, library]";
+        }
+        return this.docs ? "XiniLexer[xini, docs]" : "XiniLexer[xini]";
     }
 }

@@ -1,0 +1,4 @@
+#xini 1
+#module clock
+#scripts allow
+script { pub fn now() -> int = 2; }

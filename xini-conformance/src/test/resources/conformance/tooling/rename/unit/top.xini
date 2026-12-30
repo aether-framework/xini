@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+#include 'root.xini'
+b: base::Ticks = 1sec5t

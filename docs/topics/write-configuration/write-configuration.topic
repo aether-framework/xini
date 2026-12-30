@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="write-configuration" title="User guide">
-    <link-summary>Write and maintain XINI files: typed values, units, secrets, sections, includes and environments.</link-summary>
+    <link-summary id="summary">Write and maintain XINI files: typed values, units, secrets, sections, includes and environments.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>User guide</title>
         <description>Write and maintain configuration files, from a plain INI file to typed, checked XINI.</description>
@@ -16,7 +17,7 @@
         <primary>
             <title>Write values</title>
             <a href="give-a-number-its-unit.topic" type="idea"
-               summary="Declare your own units, such as game ticks, and have every value with a unit checked.">Give a number its unit</a>
+               summary="Declare your own units, such as game ticks, and have the values of typed keys checked.">Give a number its unit</a>
             <a href="write-lists-and-maps.topic" type="library"
                summary="Write several values of one key as a list, and named values as a map.">Write lists and maps</a>
             <a href="mark-a-value-as-secret.topic" type="account"

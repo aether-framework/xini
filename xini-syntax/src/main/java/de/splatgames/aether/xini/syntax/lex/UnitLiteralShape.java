@@ -67,7 +67,7 @@ public final class UnitLiteralShape {
      */
     @NotNull
     public static final @Unmodifiable List<String> SIZE_UNITS = List.of(
-            "B", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
+            "B", "kB", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
 
     /**
      * Complete copied spelling, including an optional sign.
@@ -540,6 +540,9 @@ public final class UnitLiteralShape {
 
     /**
      * Classifies a shape by the names of all its unit parts.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

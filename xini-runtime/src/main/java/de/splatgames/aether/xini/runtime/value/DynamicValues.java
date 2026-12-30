@@ -19,7 +19,7 @@ package de.splatgames.aether.xini.runtime.value;
 
 import de.splatgames.aether.nodes.runtime.ExecutionContext;
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.ValueVariant;
 import org.jetbrains.annotations.ApiStatus;
@@ -240,7 +240,7 @@ public final class DynamicValues {
     private static XiniValue real(@NotNull final XiniValue value) {
         XiniValue current = value;
         while (current instanceof final XiniValue.Secret secret) {
-            current = SecretPayloads.reveal(secret);
+            current = SecretValues.reveal(secret);
         }
         return current;
     }

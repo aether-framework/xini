@@ -1,10 +1,10 @@
-error[XINI2001]: unterminated script region opened here
+error[XINI2001]: the script that starts here is not closed
  --> mem:/input.xini:3:1
   |
 3 | script { const A: string = "abc; }
   | ^^^^^^
 
-error[XINI2009]: unterminated string or block comment in a script
+error[XINI2009]: this string is not closed
  --> mem:/input.xini:3:28
   |
 3 | script { const A: string = "abc; }

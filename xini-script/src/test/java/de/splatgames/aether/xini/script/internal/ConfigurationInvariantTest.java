@@ -115,7 +115,7 @@ class ConfigurationInvariantTest {
         assertThat(inputs(after)).as(edit).isEqualTo(inputs(before));
         assertThat(inputs(longer)).as(edit).isEqualTo(inputs(before));
         assertThat(after.verdict("v")).isEqualTo(before.verdict("v"))
-                .contains("XINI2501 no key or section `gone`");
+                .contains("XINI2501 there is no key or section `gone`");
     }
 
     @Test

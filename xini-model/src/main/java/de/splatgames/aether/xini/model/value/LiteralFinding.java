@@ -62,11 +62,12 @@ public record LiteralFinding(@NotNull Kind kind, @Nullable String subject, @Null
         Objects.requireNonNull(kind, "kind");
         final boolean needsSubject = switch (kind) {
             case NUMBER_OUT_OF_RANGE, NEAR_LITERAL, INVALID_DATE_TIME, FRACTIONAL_BASE_UNIT -> true;
-            case LOWERCASE_LONG_SUFFIX, DOUBLE_SUFFIX_LOOKS_LIKE_UNIT, COMMENT_LIKE_VALUE -> false;
+            case LOWERCASE_LONG_SUFFIX, DOUBLE_SUFFIX_LOOKS_LIKE_UNIT, COMMENT_LIKE_VALUE, DECIMAL_KILOBYTE -> false;
         };
         final boolean needsDetail = switch (kind) {
             case DOUBLE_SUFFIX_LOOKS_LIKE_UNIT, NEAR_LITERAL, COMMENT_LIKE_VALUE -> true;
-            case NUMBER_OUT_OF_RANGE, LOWERCASE_LONG_SUFFIX, INVALID_DATE_TIME, FRACTIONAL_BASE_UNIT -> false;
+            case NUMBER_OUT_OF_RANGE, LOWERCASE_LONG_SUFFIX, INVALID_DATE_TIME, FRACTIONAL_BASE_UNIT,
+                 DECIMAL_KILOBYTE -> false;
         };
         if (needsSubject && subject == null) {
             throw new IllegalArgumentException(kind + " needs a subject");
@@ -95,6 +96,9 @@ public record LiteralFinding(@NotNull Kind kind, @Nullable String subject, @Null
 
     /**
      * Names context-free observations that a later model pass may raise as lints.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -128,6 +132,12 @@ public record LiteralFinding(@NotNull Kind kind, @Nullable String subject, @Null
         /**
          * A bare value starts like an inline comment after its delimiter.
          */
-        COMMENT_LIKE_VALUE
+        COMMENT_LIKE_VALUE,
+        /**
+         * A size is written in {@code KB}, which is 1000 bytes and easily taken for 1024.
+         *
+         * @since 0.2.0
+         */
+        DECIMAL_KILOBYTE
     }
 }

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.SymbolType;
 import de.splatgames.aether.xini.model.condition.SymbolValue;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.ClassifiedLiteral;
 import de.splatgames.aether.xini.model.value.DecodedString;
@@ -248,6 +249,11 @@ final class ConditionEvaluator {
             case LITERAL -> checkLiteral(frame.view, reports, reported);
             case SYMBOL -> {
                 final String name = frame.view.symbolName();
+                if (name != null && !XiniSymbols.isValidName(name)) {
+                    reports.invalidName(frame.view, name);
+                    reported[0] = true;
+                    yield StaticType.ERROR;
+                }
                 final SymbolValue value = name == null ? null : table.find(name);
                 yield value == null ? StaticType.UNKNOWN : StaticType.of(value.type());
             }

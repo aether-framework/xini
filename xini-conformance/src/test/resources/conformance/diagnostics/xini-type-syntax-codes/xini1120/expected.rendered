@@ -1,4 +1,4 @@
-error[XINI1120]: malformed unit declaration; expected `{`
+error[XINI1120]: this `unit` is not written correctly; expected `{`
  --> mem:/input.xini:2:18
   |
 2 | unit Ticks: long = 5

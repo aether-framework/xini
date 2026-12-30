@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.include;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
@@ -98,6 +99,7 @@ final class IncludePrecedence {
                                         Arg.path("path", ModelReports.bounded(edge.request()))))
                         .primary(edge.directive(), null)
                         .secondary(first.directive(), "included here first")
+                        .tag(DiagnosticTag.UNNECESSARY)
                         .build());
             } else if (edge.outcome() == IncludeEdgeInfo.Outcome.CACHED && graph.rank(target) < maximumRank) {
                 final IncludeEdgeInfo entered = Objects.requireNonNull(graph.enteredBy(target), "target entering edge");

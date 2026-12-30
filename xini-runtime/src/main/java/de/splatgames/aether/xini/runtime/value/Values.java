@@ -27,6 +27,8 @@ import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -72,6 +74,14 @@ import java.util.Objects;
  * @since 0.1.0
  */
 public final class Values {
+
+    /**
+     * Decimal digits that one binary digit is worth, rounded down.
+     *
+     * @since 0.2.0
+     */
+    private static final double DIGITS_PER_BIT = 0.30102999566398;
+
 
     /**
      * Number of converted nodes between cancellation polls.
@@ -423,6 +433,26 @@ public final class Values {
     }
 
     /**
+     * Estimates the length of a text without building it.
+     *
+     * <p>The result is never greater than the length of {@link #text}. For a whole number without a sign it is the
+     * number of its digits or one less.
+     *
+     * @param carrier runtime value of a scalar type
+     * @return lower bound of the length in UTF-16 code units, or 0 for a value whose text is always short
+     * @throws NullPointerException if {@code carrier} is {@code null}
+     * @since 0.2.0
+     */
+    public static long leastTextLength(@NotNull final Object carrier) {
+        final BigInteger digits = switch (Objects.requireNonNull(carrier, "carrier")) {
+            case final BigInteger number -> number;
+            case final BigDecimal number -> number.unscaledValue();
+            default -> BigInteger.ZERO;
+        };
+        return digits.signum() == 0 ? 0L : 1L + (long) ((digits.abs().bitLength() - 1) * DIGITS_PER_BIT);
+    }
+
+    /**
      * Iteratively converts one runtime carrier graph to model values.
      *
      * @param context active execution context
@@ -440,7 +470,7 @@ public final class Values {
         }
         final IdentityHashMap<Object, Map<XiniType, XiniValue>> converted = new IdentityHashMap<>();
         final ArrayDeque<ToFrame> pending = new ArrayDeque<>();
-        pending.push(new ToFrame(root, type, false));
+        pending.push(new ToFrame(root, type, variants, false));
         long completed = 0L;
         while (!pending.isEmpty()) {
             final ToFrame frame = pending.pop();
@@ -449,13 +479,13 @@ public final class Values {
                 continue;
             }
             if (!frame.expanded() && isRuntimeComposite(frame.carrier())) {
-                validateRuntimeComposite(context, frame.carrier(), frame.type(), variants);
-                pending.push(new ToFrame(frame.carrier(), frame.type(), true));
-                pushRuntimeChildren(context, pending, frame.carrier(), frame.type(), variants);
+                validateRuntimeComposite(context, frame.carrier(), frame.type(), frame.variants());
+                pending.push(new ToFrame(frame.carrier(), frame.type(), frame.variants(), true));
+                pushRuntimeChildren(context, pending, frame.carrier(), frame.type(), frame.variants());
                 continue;
             }
             final XiniValue result = buildModelComposite(
-                    context, frame.carrier(), frame.type(), variants, converted);
+                    context, frame.carrier(), frame.type(), frame.variants(), converted);
             final Map<XiniType, XiniValue> typedResults = convertedTypes == null
                     ? new LinkedHashMap<>() : convertedTypes;
             typedResults.put(frame.type(), result);
@@ -485,12 +515,15 @@ public final class Values {
         if (!isModelComposite(root)) {
             return fromModelScalar(root, type);
         }
-        final IdentityHashMap<XiniValue, Object> converted = new IdentityHashMap<>();
+        // one value may stand for two declared types of one name, whose resolvers differ
+        final IdentityHashMap<VariantTypes, IdentityHashMap<XiniValue, Object>> converted = new IdentityHashMap<>();
         final ArrayDeque<FromFrame> pending = new ArrayDeque<>();
-        pending.push(new FromFrame(root, type, false));
+        pending.push(new FromFrame(root, type, variants, false));
         while (!pending.isEmpty()) {
             final FromFrame frame = pending.pop();
-            if (converted.containsKey(frame.value())) {
+            final IdentityHashMap<XiniValue, Object> done = converted.computeIfAbsent(frame.variants(),
+                    _ -> new IdentityHashMap<>());
+            if (done.containsKey(frame.value())) {
                 continue;
             }
             rejectSpecial(frame.value());
@@ -498,15 +531,15 @@ public final class Values {
                 throw modelMismatch(frame.value(), frame.type());
             }
             if (!frame.expanded() && isModelComposite(frame.value())) {
-                validateModelComposite(frame.value(), frame.type(), variants);
-                pending.push(new FromFrame(frame.value(), frame.type(), true));
-                pushModelChildren(pending, frame.value(), frame.type(), variants);
+                validateModelComposite(frame.value(), frame.type(), frame.variants());
+                pending.push(new FromFrame(frame.value(), frame.type(), frame.variants(), true));
+                pushModelChildren(pending, frame.value(), frame.type(), frame.variants());
                 continue;
             }
-            final Object result = buildRuntimeComposite(frame.value(), frame.type(), variants, converted);
-            converted.put(frame.value(), result);
+            final Object result = buildRuntimeComposite(frame.value(), frame.type(), frame.variants(), converted);
+            done.put(frame.value(), result);
         }
-        return Objects.requireNonNull(converted.get(root), "converted root");
+        return Objects.requireNonNull(converted.get(variants).get(root), "converted root");
     }
 
     /**
@@ -587,7 +620,7 @@ public final class Values {
                 checkpoint(context, index);
                 final Object child = list.get(index);
                 if (isRuntimeComposite(child)) {
-                    pending.push(new ToFrame(child, elementType, false));
+                    pending.push(new ToFrame(child, elementType, variants, false));
                 }
             }
         } else if (carrier instanceof final XiniMap map) {
@@ -596,7 +629,7 @@ public final class Values {
                 checkpoint(context, index);
                 final Object child = map.valueAt(index);
                 if (isRuntimeComposite(child)) {
-                    pending.push(new ToFrame(child, valueType, false));
+                    pending.push(new ToFrame(child, valueType, variants, false));
                 }
             }
         } else {
@@ -606,7 +639,8 @@ public final class Values {
                 checkpoint(context, index);
                 final Object child = variant.field(index);
                 if (isRuntimeComposite(child)) {
-                    pending.push(new ToFrame(child, layout.fieldTypes().get(index), false));
+                    pending.push(new ToFrame(child, layout.fieldTypes().get(index),
+                            variants.field(type, variant.name(), index), false));
                 }
             }
         }
@@ -746,7 +780,7 @@ public final class Values {
             for (int index = list.elements().size() - 1; index >= 0; index--) {
                 final XiniValue child = list.elements().get(index);
                 if (isModelComposite(child)) {
-                    pending.push(new FromFrame(child, elementType, false));
+                    pending.push(new FromFrame(child, elementType, variants, false));
                 }
             }
         } else if (value instanceof final XiniValue.MapValue map) {
@@ -755,7 +789,7 @@ public final class Values {
             for (int index = values.size() - 1; index >= 0; index--) {
                 final XiniValue child = values.get(index);
                 if (isModelComposite(child)) {
-                    pending.push(new FromFrame(child, valueType, false));
+                    pending.push(new FromFrame(child, valueType, variants, false));
                 }
             }
         } else {
@@ -765,7 +799,8 @@ public final class Values {
             for (int index = struct.fields().size() - 1; index >= 0; index--) {
                 final XiniValue child = struct.fields().get(index);
                 if (isModelComposite(child)) {
-                    pending.push(new FromFrame(child, layout.fieldTypes().get(index), false));
+                    pending.push(new FromFrame(child, layout.fieldTypes().get(index),
+                            variants.field(type, struct.variant(), index), false));
                 }
             }
         }
@@ -777,18 +812,19 @@ public final class Values {
      * @param value model composite
      * @param type expected type
      * @param variants declared layouts
-     * @param converted completed child carriers
+     * @param converted completed child carriers by resolver and value identity
      * @return runtime composite
      */
     @NotNull
     private static Object buildRuntimeComposite(@NotNull final XiniValue value, @NotNull final XiniType type,
                                                 @NotNull final VariantTypes variants,
-                                                @NotNull final IdentityHashMap<XiniValue, Object> converted) {
+                                                @NotNull final IdentityHashMap<VariantTypes,
+                                                        IdentityHashMap<XiniValue, Object>> converted) {
         if (value instanceof final XiniValue.ListValue list) {
             final XiniType elementType = Objects.requireNonNull(type.elementType(), "type.elementType").nonOptional();
             final Object[] children = new Object[list.elements().size()];
             for (int index = 0; index < children.length; index++) {
-                children[index] = convertedOrScalar(converted, list.elements().get(index), elementType);
+                children[index] = convertedOrScalar(converted, list.elements().get(index), elementType, variants);
             }
             return XiniList.adopt(children);
         }
@@ -799,7 +835,7 @@ public final class Values {
             int index = 0;
             for (final Map.Entry<String, XiniValue> entry : map.entries().entrySet()) {
                 keys[index] = entry.getKey();
-                values[index] = convertedOrScalar(converted, entry.getValue(), valueType);
+                values[index] = convertedOrScalar(converted, entry.getValue(), valueType, variants);
                 index++;
             }
             return XiniMap.adopt(keys, values);
@@ -809,7 +845,7 @@ public final class Values {
         final Object[] fields = new Object[struct.fields().size()];
         for (int index = 0; index < fields.length; index++) {
             fields[index] = convertedOrScalar(converted, struct.fields().get(index),
-                    layout.fieldTypes().get(index));
+                    layout.fieldTypes().get(index), variants.field(type, struct.variant(), index));
         }
         return XiniVariant.adopt(layout.isStruct() ? XiniVariant.Family.STRUCT : XiniVariant.Family.ENUM,
                 type, layout.tag(), layout.isStruct() ? type.name() : struct.variant(), fields);
@@ -934,19 +970,23 @@ public final class Values {
     /**
      * Returns a memoized runtime composite or converts one scalar child.
      *
-     * @param converted completed runtime composites
+     * @param converted completed runtime composites by resolver and value identity
      * @param child model child
      * @param type expected child type
+     * @param variants layouts for the child type
      * @return converted child
      */
     @NotNull
-    private static Object convertedOrScalar(@NotNull final IdentityHashMap<XiniValue, Object> converted,
-                                            @NotNull final XiniValue child, @NotNull final XiniType type) {
+    private static Object convertedOrScalar(@NotNull final IdentityHashMap<VariantTypes,
+                                                    IdentityHashMap<XiniValue, Object>> converted,
+                                            @NotNull final XiniValue child, @NotNull final XiniType type,
+                                            @NotNull final VariantTypes variants) {
         if (!child.type().equals(type)) {
             throw modelMismatch(child, type);
         }
         return isModelComposite(child)
-                ? Objects.requireNonNull(converted.get(child), "converted child") : fromModelScalar(child, type);
+                ? Objects.requireNonNull(converted.get(variants).get(child), "converted child")
+                : fromModelScalar(child, type);
     }
 
     /**
@@ -1026,12 +1066,14 @@ public final class Values {
      *
      * @param carrier runtime carrier
      * @param type expected non-optional type
+     * @param variants layouts for the type
      * @param expanded whether child frames have been pushed
      *
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record ToFrame(@NotNull Object carrier, @NotNull XiniType type, boolean expanded) {
+    private record ToFrame(@NotNull Object carrier, @NotNull XiniType type, @NotNull VariantTypes variants,
+                           boolean expanded) {
 
         /**
          * Validates frame references.
@@ -1041,6 +1083,7 @@ public final class Values {
         private ToFrame {
             Objects.requireNonNull(carrier, "carrier");
             Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(variants, "variants");
         }
     }
 
@@ -1049,12 +1092,14 @@ public final class Values {
      *
      * @param value model value
      * @param type expected non-optional type
+     * @param variants layouts for the type
      * @param expanded whether child frames have been pushed
      *
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record FromFrame(@NotNull XiniValue value, @NotNull XiniType type, boolean expanded) {
+    private record FromFrame(@NotNull XiniValue value, @NotNull XiniType type, @NotNull VariantTypes variants,
+                             boolean expanded) {
 
         /**
          * Validates frame references.
@@ -1064,6 +1109,7 @@ public final class Values {
         private FromFrame {
             Objects.requireNonNull(value, "value");
             Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(variants, "variants");
         }
     }
 }

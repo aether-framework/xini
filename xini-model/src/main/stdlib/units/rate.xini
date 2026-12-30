@@ -1,0 +1,56 @@
+#xini 1.1
+#module xini.units
+//! Data rates, in bits and in bytes per second.
+//!
+//! @author Erik Pförtner
+
+/// The speed of a line in bits per second, as a network contract or a modem states it.
+///
+/// Every value is a whole number of bits per second. The units grow in steps of 1000: `1Mbps` is 1,000,000 bits per
+/// second. The base type is [long]. For bytes per second use `ByteRate`; the two do not mix, and `1Bps` is not `1bps`.
+///
+/// ```
+/// #xini 1.1
+/// #include 'xini:units'
+///
+/// [network]
+/// uplink: xini.units::DataRate = 250Mbps
+/// downlink: xini.units::DataRate = 1Gbps
+/// ```
+pub unit DataRate {
+    /// One bit per second, the base unit.
+    bps = 1,
+    /// One kilobit per second, 1,000 bits per second.
+    kbps = 1000bps,
+    /// One megabit per second, 1,000 kilobits per second.
+    Mbps = 1000kbps,
+    /// One gigabit per second, 1,000 megabits per second.
+    Gbps = 1000Mbps,
+    /// One terabit per second, 1,000 gigabits per second.
+    Tbps = 1000Gbps
+}
+
+/// A rate of transfer in bytes per second, as a download or a disk reports it.
+///
+/// Every value is a whole number of bytes per second. The units grow in steps of 1000: `1MBps` is 1,000,000 bytes per
+/// second. The base type is [long]. For bits per second use `DataRate`; the two do not mix.
+///
+/// ```
+/// #xini 1.1
+/// #include 'xini:units'
+///
+/// [backup]
+/// throttle: xini.units::ByteRate = 20MBps
+/// ```
+pub unit ByteRate {
+    /// One byte per second, the base unit.
+    Bps = 1,
+    /// One kilobyte per second, 1,000 bytes per second.
+    kBps = 1000Bps,
+    /// One megabyte per second, 1,000 kilobytes per second.
+    MBps = 1000kBps,
+    /// One gigabyte per second, 1,000 megabytes per second.
+    GBps = 1000MBps,
+    /// One terabyte per second, 1,000 gigabytes per second.
+    TBps = 1000GBps
+}

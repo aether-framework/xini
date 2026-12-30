@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { struct Pt { width: int, height: int } }
+v = ${ Pt { widht: 1, height: 2 }.width }

@@ -1,4 +1,4 @@
 warning XINI1605 mem:/base.xini:2:6
-warning XINI2015 mem:/base.xini:2:22
+warning XINI2015 mem:/base.xini:2:29
 error XINI1603 mem:/input.xini:3:10
-warning XINI2015 mem:/input.xini:3:10
+warning XINI2015 mem:/input.xini:3:17

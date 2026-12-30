@@ -1,0 +1,15 @@
+#xini 1
+#scripts allow
+script {
+    enum Mode { Slow, Fast }
+    fn spawn(count: int, loud: bool) -> int { count }
+    fn twice(n: int) -> int { n * 2 }
+    fn run() -> int {
+        let plain = 3;
+        let text = "a";
+        let written: int = twice(1);
+        let mode = Mode::Fast;
+        let result = twice(4);
+        result
+    }
+}

@@ -43,6 +43,19 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 class CheckTypeTest {
 
     @Test
+    @DisplayName("the texts of declared and quantity types can be supplied, all other parts stay")
+    void nameWithSuppliedTexts() {
+        final CheckType point = CheckType.declared(new XiniSymbol.Item(Name.of("Point"), ItemKind.STRUCT,
+                ResourceId.parse("mem:/t.xini")));
+        final CheckType type = CheckType.mapOf(CheckType.STRING, CheckType.optionalOf(CheckType.listOf(point)));
+
+        assertThat(type.name(part -> "shop::" + part.name())).isEqualTo("Map<string, List<shop::Point>?>");
+        assertThat(CheckType.INT.name(part -> "never asked")).isEqualTo("int");
+        assertThatNullPointerException().isThrownBy(() -> type.name(part -> null));
+        assertThatNullPointerException().isThrownBy(() -> CheckType.INT.name(null));
+    }
+
+    @Test
     @DisplayName("aliases share canonical diagnostic spellings")
     void canonicalizesAliases() {
         assertThat(List.of(CheckType.builtIn("i32").name(), CheckType.builtIn("int").name(),
@@ -51,7 +64,7 @@ class CheckTypeTest {
                 CheckType.builtIn("f64").name(), CheckType.builtIn("double").name(),
                 CheckType.builtIn("bool").name(), CheckType.builtIn("boolean").name()))
                 .containsExactly("int", "int", "long", "long", "float", "float", "double", "double",
-                        "boolean", "boolean");
+                        "bool", "bool");
         assertThat(CheckType.builtIn("never")).isSameAs(CheckType.NEVER);
         assertThat(CheckType.builtIn("byte")).isNull();
         assertThat(CheckType.builtIn("Int")).isNull();
@@ -66,6 +79,16 @@ class CheckTypeTest {
                 "Result", "Section", "Value")).allMatch(CheckType::isBuiltInName);
         assertThat(List.of("Ticks", "Int", "list", "byte", "", "Option")).noneMatch(CheckType::isBuiltInName);
         assertThatNullPointerException().isThrownBy(() -> CheckType.isBuiltInName(null)).withMessage("name");
+    }
+
+    @Test
+    @DisplayName("the primitive names are the scalars and never, without the generic and dynamic types")
+    void primitiveNames() {
+        assertThat(List.of("int", "long", "u16", "bool", "string", "duration", "size", "never"))
+                .allMatch(CheckType::isPrimitiveName);
+        assertThat(List.of("List", "Map", "Result", "Section", "Value", "Option", "Int", ""))
+                .noneMatch(CheckType::isPrimitiveName);
+        assertThatNullPointerException().isThrownBy(() -> CheckType.isPrimitiveName(null)).withMessage("name");
     }
 
     @Test

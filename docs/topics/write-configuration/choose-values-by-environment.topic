@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="choose-values-by-environment" title="Choose values by environment">
-    <link-summary>Keep one file for every environment and let a conditional group pick the values of production.</link-summary>
+    <link-summary id="summary">Keep one file for every environment and let a conditional group pick the values of production.</link-summary>
+    <web-summary rel="summary"/>
     <p>Keep one configuration file for every environment, and let a conditional group pick the values of
         production. The application names the environment when it loads the file.</p>
     <p>Before you start, make sure you have the following:</p>

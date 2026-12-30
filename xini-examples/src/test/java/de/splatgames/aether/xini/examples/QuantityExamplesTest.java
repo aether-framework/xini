@@ -37,6 +37,11 @@ class QuantityExamplesTest {
     }
 
     @Test
+    void theAmountFollowsTheUnitsTheFileWrites() {
+        assertEquals(List.of("1.5", "minute"), QuantityExamples.quantityAmountRead());
+    }
+
+    @Test
     void triadReturnsPresentFallbackAndNullableValues() {
         assertEquals(List.of(1_800L, "Ticks", true, true), QuantityExamples.quantityTriad());
     }

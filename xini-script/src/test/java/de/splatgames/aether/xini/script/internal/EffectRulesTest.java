@@ -245,6 +245,6 @@ class EffectRulesTest {
     @DisplayName("the message of a check names the type that was found")
     void verdictText() {
         assertThat(KeyLoads.script("check v = 1\n").verdict("v"))
-                .startsWith("XINI2318 a check must be `boolean` or `Result<(), string>`, found `int`");
+                .startsWith("XINI2318 a check must be `bool` or `Result<(), string>`, found `int`");
     }
 }

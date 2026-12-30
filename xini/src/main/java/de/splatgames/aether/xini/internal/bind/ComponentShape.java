@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.XiniSection;
 import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.bind.XiniCodec;
 import de.splatgames.aether.xini.bind.XiniCodecs;
+import de.splatgames.aether.xini.internal.bridge.NodeAccess;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecords;
@@ -203,8 +204,8 @@ final class ComponentShape {
                 if (elementTarget != null) {
                     return new ComponentShape(component, optional, Kind.LIST, raw, elementTarget, null, null);
                 }
-                final XiniCodec<?> elementCodec = element == List.class
-                        ? nestedListCodec(elementType, options, records)
+                final XiniCodec<?> elementCodec = element == List.class || element == Map.class
+                        ? nestedCodec(elementType, options, records)
                         : codec(options, records, element);
                 if (elementCodec != null) {
                     return new ComponentShape(component, optional, Kind.CODEC, raw, null,
@@ -227,6 +228,11 @@ final class ComponentShape {
                 final JavaTarget<?> valueTarget = JavaTarget.of(value);
                 if (valueTarget != null) {
                     return new ComponentShape(component, optional, Kind.MAP, raw, valueTarget, null, null);
+                }
+                if (value == List.class || value == Map.class) {
+                    final XiniCodec<?> nested = nestedCodec(valueType, options, records);
+                    return nested == null ? unsupported(component, optional, raw)
+                            : new ComponentShape(component, optional, Kind.CODEC, raw, null, mapCodec(nested), null);
                 }
                 if (valueCodec != null) {
                     return new ComponentShape(component, optional, Kind.CODEC, raw, null,
@@ -372,45 +378,40 @@ final class ComponentShape {
     }
 
     /**
-     * Composes the codec of an inner list type recursively; its innermost element is a scalar, an enum or a class with
-     * a registered or quantity codec.
+     * Composes the codec of an inner collection type: lists and maps with string keys, nested to
+     * whose innermost class is a scalar, an enum or a class with a registered or quantity codec. The nesting bound of
+     * type tokens does not apply: the type is written by the application.
      *
-     * @param listType the inner {@code List<...>} type
+     * @param type the inner {@code List<...>} or {@code Map<String, ...>} type
      * @param options binding options
      * @param records quantity records of the bound state
-     * @return list codec, or {@code null} when an element shape is not supported
+     * @return composed codec, or {@code null} when a part of the type is not supported
+     * @since 0.2.0
      */
     @Nullable
-    private static XiniCodec<?> nestedListCodec(@NotNull final Type listType, @NotNull final BindOptions options,
-                                                @NotNull final QuantityRecords records) {
-        final Class<?> element = raw(argument(listType, 0));
-        if (element == null) {
-            return null;
-        }
-        final XiniCodec<?> inner;
-        if (element == List.class) {
-            inner = nestedListCodec(argument(listType, 0), options, records);
-        } else {
+    private static XiniCodec<?> nestedCodec(@NotNull final Type type, @NotNull final BindOptions options,
+                                            @NotNull final QuantityRecords records) {
+        return TypeCodecs.compose(type, element -> {
             final XiniCodec<?> given = codec(options, records, element);
-            inner = given != null ? given : scalarCodec(element);
-        }
-        return inner == null ? null : listCodec(inner);
+            return given != null ? given : scalarCodec(element, options.relaxesEnums());
+        });
     }
 
     /**
      * Returns the codec of a class that a single list binds as its element, so that a list of lists binds the same
-     * classes.
+     * classes; enum constants match with the lenient rule after the strict one when binding relaxes enums.
      *
      * @param type element class
+     * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @return codec, or {@code null} when the class has no Java target
      */
     @Nullable
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    static XiniCodec<?> scalarCodec(@NotNull final Class<?> type) {
-        if (type.isEnum()) {
-            return XiniCodecs.enumOf((Class) type);
+    static XiniCodec<?> scalarCodec(@NotNull final Class<?> type, final boolean relaxedEnums) {
+        if (JavaTarget.of(type) == null) {
+            return null;
         }
-        return JavaTarget.of(type) == null ? null : new TargetCodec<>(type);
+        return new TargetCodec<>(type, type.isEnum() && relaxedEnums
+                ? NodeAccess.Element.RELAXED_BINDING : NodeAccess.Element.BINDING);
     }
 
     /**

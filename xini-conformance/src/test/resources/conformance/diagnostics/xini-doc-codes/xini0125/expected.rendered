@@ -1,0 +1,25 @@
+exit 0
+warning[XINI0125]: example 1 of `port` is no file
+ --> input.xini:4:5
+  |
+4 | /// ```xini
+  |     ^^^^^^^
+  |
+  | = help: an example is a file; begin it with `#xini 1.1`
+
+warning[XINI0125]: example 1 of `host` does not load
+  --> input.xini:13:5
+   |
+13 | /// host = "b"
+   |     ^^^^
+   |
+   | = help: error[XINI1201]: key `host` is defined twice in this file
+
+warning[XINI0125]: example 1 of `timeout` loads, but `fails=XINI1143` expects an error
+  --> input.xini:18:5
+   |
+18 | /// ```xini,fails=XINI1143
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: 3 warnings emitted
+for more information about this error, try `xini --explain XINI0125`

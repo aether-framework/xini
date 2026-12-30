@@ -31,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries, templates and lint names are stable API. Each constant is immutable
  * and thread-safe, and {@link #toString()} returns the wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace
@@ -48,7 +51,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a marker whose version spelling or trailing text is malformed.
      */
     MALFORMED_MARKER(CodeSpec.of("XINI0002", Severity.ERROR, "malformed `#xini` marker",
-            "malformed `#xini` marker; expected `#xini <major>[.<minor>]`")),
+            "{problem}")),
 
     /**
      * Reports a marker outside the only permitted marker positions.
@@ -128,7 +131,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports an entry that requires but lacks a delimiter.
      */
     MISSING_DELIMITER(CodeSpec.of("XINI0023", Severity.ERROR, "entry without `=` or `:`",
-            "expected `=` or `:` after key {key}")),
+            "`=` or `:` is missing after {key}")),
 
     /**
      * Reports an entry delimiter with no key before it.
@@ -152,7 +155,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a character outside the bare-name production.
      */
     INVALID_NAME_CHARACTER(CodeSpec.of("XINI0029", Severity.ERROR, "invalid character in a name",
-            "invalid character {char} in a name; quote the segment")),
+            "{char} cannot stand in a name without quotes")),
 
     /**
      * Reports a character that cannot start any token in the active mode.
@@ -188,7 +191,24 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a line that starts with the reserved attribute openers {@code #[} or {@code #![}.
      */
     RESERVED_ATTRIBUTE(CodeSpec.of("XINI0052", Severity.ERROR, "reserved attribute line",
-            "attributes `#[...]` are reserved for a later XINI version"));
+            "attributes `#[...]` are reserved for a later XINI version")),
+
+    /**
+     * Reports a name that only files of a later language version may use.
+     *
+     * @since 0.2.0
+     */
+    NEEDS_VERSION(CodeSpec.of("XINI0008", Severity.ERROR, "name that needs a later language version",
+            "{member} needs language version {n}; this file declares {m}")),
+
+    /**
+     * Warns about a deprecated feature that a file still uses.
+     *
+     * @since 0.2.0
+     */
+    DEPRECATED_FEATURE(CodeSpec.of("XINI0009", Severity.WARNING, "deprecated feature",
+            "{name} is deprecated since XINI {line}: {reason}"),
+            new LintInfo("deprecated-feature", LintLevel.WARN, null));
 
     /**
      * Immutable declaration metadata.

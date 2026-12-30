@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirPattern;
 import de.splatgames.aether.xini.script.hir.LocalId;
+import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -72,6 +73,7 @@ class MatchCheckerTest {
     private static final XiniSymbol.Item POINT = item("Point", ItemKind.STRUCT);
     private static final XiniSymbol.Item HOLDER = item("Holder", ItemKind.STRUCT);
     private static final XiniSymbol.Item MAX = item("MAX", ItemKind.CONST);
+    @SuppressWarnings("removal")
     private static final TypeTable TYPES = TypeTable.create(
             Map.of(POINT, new TypeTable.StructType(POINT, List.of(new TypeTable.Field("a", CheckType.BOOLEAN),
                             new TypeTable.Field("b", CheckType.BOOLEAN))),
@@ -352,6 +354,7 @@ class MatchCheckerTest {
 
     @Test
     @DisplayName("finding the declarations without a value costs time in proportion to their size")
+    @SuppressWarnings("removal")
     void findsEmptyDeclarationsInOnePass() {
         final int count = 4_000;
         final List<XiniSymbol.Item> items = new ArrayList<>();
@@ -425,6 +428,138 @@ class MatchCheckerTest {
                 MatchChecker.MAX_WORK)).isInstanceOf(CancelledException.class);
     }
 
+    @Test
+    @DisplayName("Value has a variant of later versions outside the library, which only a catch-all covers")
+    void valueGainsVariantsOutsideTheLibrary() {
+        final List<HirPattern> every = new ArrayList<>();
+        for (final ValueVariant variant : ValueVariant.values()) {
+            every.add(new HirPattern.DynamicValue(variant, any(variant.payload()), SPAN));
+        }
+        final List<HirPattern> wrapped = new ArrayList<>(every.stream().map(MatchCheckerTest::some).toList());
+        wrapped.add(none(CheckType.optionalOf(CheckType.VALUE)));
+        final List<HirPattern> caught = new ArrayList<>(every);
+        caught.add(any(CheckType.VALUE));
+
+        final MatchChecker.Result outside = later(CheckType.VALUE, every, false);
+        final MatchChecker.Result inside = later(CheckType.VALUE, every, true);
+        final MatchChecker.Result optional = later(CheckType.optionalOf(CheckType.VALUE), wrapped, false);
+        final MatchChecker.Result covered = later(CheckType.VALUE, caught, false);
+
+        assertThat(outside.witnesses()).isEmpty();
+        assertThat(outside.later()).containsExactly("_");
+        assertThat(inside.witnesses()).isEmpty();
+        assertThat(inside.later()).isEmpty();
+        assertThat(optional.witnesses()).isEmpty();
+        assertThat(optional.later()).containsExactly("Some(_)");
+        assertThat(covered.later()).isEmpty();
+        assertThat(covered.unreachable().isEmpty()).isTrue();
+        assertThat(later(CheckType.VALUE, caught, true).unreachable().get(every.size())).isTrue();
+        assertThat(codes(CheckType.VALUE, every)).containsExactly("XINI2409");
+        assertThat(codes(CheckType.VALUE, caught)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a pattern that takes every variant of Value apart warns outside the library only")
+    void bindingOverEveryValueVariant() {
+        final List<HirPattern> every = new ArrayList<>();
+        for (final ValueVariant variant : ValueVariant.values()) {
+            every.add(new HirPattern.DynamicValue(variant, any(variant.payload()), SPAN));
+        }
+        final HirPattern pattern = or(CheckType.VALUE, every.toArray(HirPattern[]::new));
+
+        assertThat(bindingCodes(pattern, false, false)).containsExactly("XINI2409");
+        assertThat(bindingCodes(pattern, true, false)).isEmpty();
+        assertThat(bindingCodes(pattern, false, true)).isEmpty();
+        assertThat(bindingCodes(or(CheckType.VALUE, every.subList(1, every.size()).toArray(HirPattern[]::new)),
+                true, false)).containsExactly("XINI2403");
+    }
+
+    @Test
+    @DisplayName("the variants of later versions do not count toward the work bound of a match")
+    void laterVariantsCostNoWork() {
+        final CheckType type = CheckType.tupleOf(Collections.nCopies(4, CheckType.VALUE));
+        final List<HirPattern> rows = staircase(4);
+        // with every variant known the search needs 174144 units, behind the later variants 51572 more
+        final MatchChecker.Result inside = MatchChecker.analyse(TYPES, budget(), type, rows, new BitSet(), 180_000L,
+                true);
+        final MatchChecker.Result outside = MatchChecker.analyse(TYPES, budget(), type, rows, new BitSet(), 180_000L,
+                false);
+
+        assertThat(inside.complete()).isTrue();
+        assertThat(outside.complete()).isTrue();
+        assertThat(outside.witnesses()).isEmpty();
+        assertThat(outside.later()).isNotEmpty();
+        assertThat(MatchChecker.analyse(TYPES, budget(), type, rows, new BitSet(), 170_000L, false).complete())
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("a spent room for the later variants leaves the match and the next columns decided")
+    void laterRoomSpentKeepsTheMatch() {
+        final int flags = 10;
+        final List<CheckType> columns = new ArrayList<>(List.of(CheckType.BOOLEAN, CheckType.VALUE));
+        columns.addAll(Collections.nCopies(flags, CheckType.BOOLEAN));
+        final CheckType type = CheckType.tupleOf(columns);
+        final List<HirPattern> rows = new ArrayList<>();
+        for (final ValueVariant variant : ValueVariant.values()) {
+            final HirPattern[] parts = new HirPattern[columns.size()];
+            for (int j = 0; j < parts.length; j++) {
+                parts[j] = j == 1 ? new HirPattern.DynamicValue(variant, any(variant.payload()), SPAN)
+                        : any(columns.get(j));
+            }
+            rows.add(tuple(type, parts));
+        }
+        // behind the later variants only these rows are left, and they need far more than the bound
+        for (int i = flags - 1; i >= 0; i--) {
+            final HirPattern[] parts = new HirPattern[columns.size()];
+            for (int j = 0; j < parts.length; j++) {
+                parts[j] = j == i + 2 ? bool(true) : any(columns.get(j));
+            }
+            rows.add(tuple(type, parts));
+        }
+        final HirPattern[] last = new HirPattern[columns.size()];
+        for (int j = 0; j < last.length; j++) {
+            last[j] = j < 2 ? any(columns.get(j)) : bool(false);
+        }
+        rows.add(tuple(type, last));
+
+        final MatchChecker.Result spent = MatchChecker.analyse(TYPES, budget(), type, rows, new BitSet(), 2_000L,
+                false);
+        final MatchChecker.Result roomy = MatchChecker.analyse(TYPES, budget(), type, rows, new BitSet(),
+                MatchChecker.MAX_WORK, false);
+
+        assertThat(spent.complete()).isTrue();
+        assertThat(spent.witnesses()).isEmpty();
+        assertThat(roomy.complete()).isTrue();
+        assertThat(roomy.witnesses()).isEmpty();
+        assertThat(roomy.later()).isEmpty();
+    }
+
+    @NotNull
+    private static List<HirPattern> staircase(final int k) {
+        final CheckType type = CheckType.tupleOf(Collections.nCopies(k, CheckType.VALUE));
+        final List<HirPattern> rows = new ArrayList<>();
+        for (int i = k - 1; i >= 0; i--) {
+            for (final ValueVariant variant : ValueVariant.values()) {
+                if (variant == ValueVariant.OTHER) {
+                    continue;
+                }
+                final HirPattern[] parts = new HirPattern[k];
+                for (int j = 0; j < k; j++) {
+                    parts[j] = j == i ? new HirPattern.DynamicValue(variant, any(variant.payload()), SPAN)
+                            : any(CheckType.VALUE);
+                }
+                rows.add(tuple(type, parts));
+            }
+        }
+        final HirPattern[] last = new HirPattern[k];
+        for (int j = 0; j < k; j++) {
+            last[j] = new HirPattern.DynamicValue(ValueVariant.OTHER, any(ValueVariant.OTHER.payload()), SPAN);
+        }
+        rows.add(tuple(type, last));
+        return rows;
+    }
+
     @NotNull
     private static XiniSymbol.Item item(@NotNull final String name, @NotNull final ItemKind kind) {
         return new XiniSymbol.Item(Name.of(name), kind, FILE);
@@ -448,9 +583,27 @@ class MatchCheckerTest {
     }
 
     @NotNull
+    private static List<String> bindingCodes(@NotNull final HirPattern pattern, final boolean library,
+                                             final boolean silenced) {
+        final Diagnostics sink = Diagnostics.create();
+        MatchChecker.create(TYPES, new CheckReports(sink), budget(), (_, _) -> null, library, _ -> silenced)
+                .binding(pattern);
+        return sink.snapshot().all().stream().map(item -> item.code() == null ? "none" : item.code().id()).toList();
+    }
+
+    @NotNull
     private static MatchChecker.Result analyse(@NotNull final CheckType type, @NotNull final HirPattern... arms) {
         final MatchChecker.Result result = MatchChecker.analyse(TYPES, budget(), type, List.of(arms), new BitSet(),
                 MatchChecker.MAX_WORK);
+        assertThat(result.complete()).isTrue();
+        return result;
+    }
+
+    @NotNull
+    private static MatchChecker.Result later(@NotNull final CheckType type, @NotNull final List<HirPattern> arms,
+                                             final boolean library) {
+        final MatchChecker.Result result = MatchChecker.analyse(TYPES, budget(), type, arms, new BitSet(),
+                MatchChecker.MAX_WORK, library);
         assertThat(result.complete()).isTrue();
         return result;
     }

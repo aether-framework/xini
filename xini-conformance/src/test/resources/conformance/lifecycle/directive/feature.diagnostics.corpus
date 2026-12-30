@@ -1,0 +1,327 @@
+===
+no-stage
+:error
+===
+#xini 1
+#feature
+---
+error XINI0220 2:1
+===
+stage-unknown
+:error
+===
+#xini 1
+#feature stable units.nautical for 0.2
+---
+error XINI0220 2:10
+===
+stage-upper-case
+:error
+===
+#xini 1
+#feature Preview units.nautical for 0.2
+---
+error XINI0220 2:10
+===
+no-name
+:error
+===
+#xini 1
+#feature preview
+---
+error XINI0220 2:1
+===
+name-without-area
+:error
+===
+#xini 1
+#feature preview nautical for 0.2
+---
+error XINI0220 2:18
+===
+name-upper-case
+:error
+===
+#xini 1
+#feature preview Units.Nautical for 0.2
+---
+error XINI0220 2:18
+===
+name-three-parts
+:error
+===
+#xini 1
+#feature preview units.nautical.miles for 0.2
+---
+error XINI0220 2:18
+===
+name-quoted
+:error
+===
+#xini 1
+#feature preview "units.nautical" for 0.2
+---
+error XINI0220 2:18
+===
+no-for
+:error
+===
+#xini 1
+#feature preview units.nautical
+---
+error XINI0220 2:1
+===
+other-word-for-for
+:error
+===
+#xini 1
+#feature preview units.nautical in 0.2
+---
+error XINI0220 2:33
+===
+no-release-line
+:error
+===
+#xini 1
+#feature preview units.nautical for
+---
+error XINI0220 2:1
+===
+release-instead-of-line
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2.1
+---
+error XINI0220 2:37
+===
+trailing-text
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2 now
+---
+error XINI0220 2:41
+===
+trailing-comment-is-fine
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2 ; why
+---
+error XINI0223 2:1
+===
+unknown-name
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2
+[s]
+k = 1
+---
+error XINI0223 2:1
+===
+older-line-unknown-name
+:error
+===
+#xini 1
+#feature experimental units.nautical for 0.1
+---
+error XINI0223 2:1
+===
+newer-line
+:error
+===
+#xini 1
+#feature experimental units.nautical for 0.3
+---
+error XINI0224 2:1
+===
+much-newer-line
+:error
+===
+#xini 1
+#feature preview units.nautical for 1.0
+---
+error XINI0224 2:1
+===
+after-body
+:error
+===
+#xini 1
+[s]
+#feature preview units.nautical for 0.3
+---
+error XINI0210 3:1
+===
+in-conditional-group
+:error
+===
+#xini 1
+#if defined(A)
+#feature preview units.nautical for 0.3
+#endif
+---
+error XINI0211 3:1
+===
+same-name-twice
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.3
+#feature experimental units.nautical for 0.3
+---
+error XINI0224 2:1
+error XINI0212 3:1
+===
+malformed-name-twice-is-not-repeated
+:error
+===
+#xini 1
+#feature preview units for 0.3
+#feature preview units for 0.3
+---
+error XINI0220 2:18
+error XINI0220 3:18
+===
+preview-stays-reserved
+:error
+===
+#xini 1
+#preview units.nautical
+---
+error XINI0221 2:1
+===
+experimental-near-miss-at-1-1
+:ok
+===
+#xini 1.1
+#experimental units.nautical
+---
+warning XINI0230 2:1
+===
+experimental-plain-comment-at-1-0
+:ok
+===
+#xini 1
+#experimental units.nautical
+---
+===
+experimental-guarded-at-1-1
+:ok
+===
+#xini 1.1
+#experimental: on
+---
+===
+experimental-longer-word-at-1-1
+:ok
+===
+#xini 1.1
+#experimentally on
+---
+===
+inactive-group
+:error
+===
+#xini 1
+#ifdef NEVER
+#feature preview units.nautical for 0.2
+#endif
+---
+error XINI0211 3:1
+===
+inactive-group-after-body
+:error
+===
+#xini 1
+[s]
+#ifdef NEVER
+#feature preview units.nautical for 0.2
+#endif
+---
+error XINI0210 4:1
+===
+trailing-comment-without-blank
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2;why
+---
+error XINI0220 2:37
+===
+limit-counts-malformed-and-repeated
+:error
+===
+#xini 1
+#feature
+#feature preview a.b for 0.3
+#feature preview a.b for 0.3
+#if defined(A)
+#feature preview a.c for 0.3
+#endif
+#feature preview a.fa for 0.3
+#feature preview a.fb for 0.3
+#feature preview a.fc for 0.3
+#feature preview a.fd for 0.3
+#feature preview a.fe for 0.3
+#feature preview a.ff for 0.3
+#feature preview a.fg for 0.3
+#feature preview a.fh for 0.3
+#feature preview a.fi for 0.3
+#feature preview a.fj for 0.3
+#feature preview a.fk for 0.3
+#feature preview a.fl for 0.3
+#feature preview a.fm for 0.3
+#feature preview a.fn for 0.3
+#feature preview a.fo for 0.3
+#feature preview a.fp for 0.3
+#feature preview a.fq for 0.3
+#feature preview a.fr for 0.3
+#feature preview a.fs for 0.3
+#feature preview a.ft for 0.3
+#feature preview a.fu for 0.3
+#feature preview a.fv for 0.3
+#feature preview a.fw for 0.3
+#feature preview a.fx for 0.3
+#feature preview a.fy for 0.3
+#feature preview a.fz for 0.3
+#feature preview a.fax for 0.3
+#feature preview a.fbx for 0.3
+#feature preview a.fcx for 0.3
+#feature preview a.last for 0.3
+---
+error XINI0220 2:1
+error XINI0224 3:1
+error XINI0212 4:1
+error XINI0211 6:1
+error XINI0224 8:1
+error XINI0224 9:1
+error XINI0224 10:1
+error XINI0224 11:1
+error XINI0224 12:1
+error XINI0224 13:1
+error XINI0224 14:1
+error XINI0224 15:1
+error XINI0224 16:1
+error XINI0224 17:1
+error XINI0224 18:1
+error XINI0224 19:1
+error XINI0224 20:1
+error XINI0224 21:1
+error XINI0224 22:1
+error XINI0224 23:1
+error XINI0224 24:1
+error XINI0224 25:1
+error XINI0224 26:1
+error XINI0224 27:1
+error XINI0224 28:1
+error XINI0224 29:1
+error XINI0224 30:1
+error XINI0224 31:1
+error XINI0224 32:1
+error XINI0224 33:1
+error XINI0224 34:1
+error XINI0224 35:1
+error XINI0224 36:1
+error XINI0229 37:1

@@ -1,0 +1,24 @@
+error[XINI1502]: two files are named shop
+ --> mem:/other/prices.xini:2:9
+  |
+2 | #module shop
+  |         ^^^^ not a file of this module
+ ::: mem:/shop/module.xini:2:9
+  |
+2 | #module shop
+  |         ---- the `module.xini` of the module
+  |
+  | = note: mem:/other/prices.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'other/prices.xini'
+  |          -------------------
+  | = note: mem:/shop/module.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'shop/module.xini'
+  |          ------------------
+  | = help: the files of a module lie in the folder of its `module.xini` or below; move this file there and include it, or give it another module name
+  | = note: in file included from mem:/input.xini:2:10
+
+error: aborting due to 1 previous error

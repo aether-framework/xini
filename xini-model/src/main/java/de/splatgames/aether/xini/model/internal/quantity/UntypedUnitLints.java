@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.model.internal.quantity;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
@@ -37,8 +38,10 @@ import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -57,10 +60,10 @@ import java.util.Objects;
  * <p>An untyped value is never a quantity: {@code delay = 40t} is the text {@code 40t} even when the file declares a
  * quantity type with a unit {@code t}. The lint changes no value; it points at the likely missing annotation. Only
  * the quantity types the file can name count: its own declarations and the {@code pub} declarations of the named
- * files it includes. A value that is quoted, secret, computed, or a symbol reference is never inspected, and a
- * secret path is skipped even when only another file marks it secret, because the warning alone would disclose that
- * the value is a unit literal. A {@code local} entry shares neither the secrecy nor the type of a public key of its
- * path.
+ * files it includes. A value that is quoted, computed, or a symbol reference is never inspected. A secret value is
+ * not inspected either where messages mask secrets, and there a secret path is skipped even when only another file
+ * marks it secret, because the warning alone would disclose that the value is a unit literal. A {@code local} entry
+ * shares neither the secrecy nor the type of a public key of its path.
  *
  * <p>The pass is linear in the entries of one file. Candidate types are found through an index by unit name, so a
  * value is evaluated only against types that declare its first unit.
@@ -113,11 +116,12 @@ public final class UntypedUnitLints {
         XiniResolvedSnapshot snapshot = null;
         int inspected = 0;
         int reports = 0;
+        final boolean masksSecrets = MessageMasking.masks(context, file.load());
         for (final Declaration declaration : entries.declarations()) {
             if ((inspected++ % CANCELLATION_INTERVAL) == 0) {
                 context.checkCancelled();
             }
-            final String text = bareUnitShapedText(declaration, entries);
+            final String text = bareUnitShapedText(declaration, entries, masksSecrets);
             if (text == null) {
                 continue;
             }
@@ -147,7 +151,7 @@ public final class UntypedUnitLints {
             }
             final boolean local = declaration.effectiveModifiers().contains(XiniModifier.LOCAL);
             final ResolvedEntry resolved = local ? null : snapshot.find(declaration.path());
-            if (resolved != null && resolved.isSecret()) {
+            if (masksSecrets && resolved != null && resolved.isSecret()) {
                 continue;
             }
             final DeclaredType declared = local
@@ -175,16 +179,20 @@ public final class UntypedUnitLints {
      *
      * @param declaration active declaration
      * @param entries entries of the declaring file
+     * @param masksSecrets whether messages mask secrets, which excludes a secret declaration
      * @return the bare text, or {@code null} when the declaration is excluded
      */
     @Nullable
     private static String bareUnitShapedText(@NotNull final Declaration declaration,
-                                             @NotNull final FileEntries entries) {
+                                             @NotNull final FileEntries entries,
+                                             final boolean masksSecrets) {
         if (declaration.hasTypeAnnotation() || !declaration.hasValue() || declaration.valueSpan() == null
-                || declaration.isSecret() || entries.symbolReference(declaration) != null) {
+                || masksSecrets && declaration.isSecret() || entries.symbolReference(declaration) != null) {
             return null;
         }
-        final XiniValue value = Objects.requireNonNull(declaration.value(), "value");
+        final XiniValue declared = Objects.requireNonNull(declaration.value(), "value");
+        final XiniValue value = declared instanceof final XiniValue.Secret secret
+                ? SecretValues.reveal(secret) : declared;
         if (!LiteralClassifier.isBareText(value)) {
             return null;
         }
@@ -235,8 +243,8 @@ public final class UntypedUnitLints {
                                 Arg.type("type", ModelReports.bounded(written)),
                                 Arg.code("key", key)))
                 .primary(span, null)
-                .help("declare `" + ModelReports.bounded(declaration.path().last()) + ": "
-                        + ModelReports.bounded(written) + "`");
+                .child(ModelReports.note(NoteKind.HELP, "declare {entry}", Arg.code("entry",
+                        ModelReports.bounded(declaration.path().last()) + ": " + ModelReports.bounded(written))));
         if (matches.size() > 1) {
             builder.note("also a unit literal of `" + ModelReports.bounded(matches.get(1)) + "`");
         }

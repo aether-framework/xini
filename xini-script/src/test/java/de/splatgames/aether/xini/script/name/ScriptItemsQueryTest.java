@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.script.support.ScriptLoads;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,9 +165,10 @@ class ScriptItemsQueryTest {
                 () -> assertThat(items.declarations()).hasSize(2)
                         .allMatch(declaration -> !declaration.isAccepted()),
                 () -> assertThat(diagnostics).filteredOn(diagnostic -> diagnostic.code().id().equals("XINI2203"))
-                        .hasSize(2).allSatisfy(diagnostic -> assertThat(diagnostic.notes()).singleElement()
-                                .satisfies(note -> assertThat(note.message().toPlainString())
-                                        .endsWith("is a built-in type"))));
+                        .extracting(diagnostic -> diagnostic.notes().stream()
+                                .map(note -> note.message().toPlainString()).toList())
+                        .containsExactly(List.of("`int` is a built-in type"), List.of("`Result` is a built-in type",
+                                "raise the header to `#xini 1.1`, where a file may use this name")));
     }
 
     @Test

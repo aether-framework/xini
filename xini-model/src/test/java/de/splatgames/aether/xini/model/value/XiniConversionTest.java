@@ -218,7 +218,7 @@ class XiniConversionTest {
     }
 
     @Test
-    @DisplayName("decimal conversion preserves adaptable spelling and fixed binary value")
+    @DisplayName("decimal conversion keeps the written digits, also for a suffixed or declared width")
     void decimals() {
         final XiniValue adaptable = classified("0.10");
         final XiniValue fixedDouble = classified("0.1D");
@@ -228,10 +228,19 @@ class XiniConversionTest {
 
         assertAll(
                 () -> assertConverted(adaptable, XiniType.DECIMAL, new BigDecimal("0.10")),
-                () -> assertConverted(fixedDouble, XiniType.DECIMAL,
-                        new BigDecimal("0.1000000000000000055511151231257827021181583404541015625")),
-                () -> assertConverted(fixedFloat, XiniType.DECIMAL,
-                        new BigDecimal("0.100000001490116119384765625")),
+                () -> assertConverted(fixedDouble, XiniType.DECIMAL, new BigDecimal("0.1")),
+                () -> assertConverted(fixedFloat, XiniType.DECIMAL, new BigDecimal("0.1")),
+                () -> assertConverted(classified("0.1F"), XiniType.DECIMAL, new BigDecimal("0.1")),
+                () -> assertConverted(classified("-1_000.50d"), XiniType.DECIMAL, new BigDecimal("-1000.50")),
+                () -> assertConverted(XiniValue.of(0.1D), XiniType.DECIMAL, new BigDecimal("0.1")),
+                () -> assertConverted(new XiniValue.Real((double) 0.1f, XiniType.FLOAT, false, "0.1"),
+                        XiniType.DECIMAL, new BigDecimal("0.1")),
+                () -> assertConverted(new XiniValue.Real(0.1, XiniType.DOUBLE, false, "0.10"), XiniType.DECIMAL,
+                        new BigDecimal("0.10")),
+                () -> assertConverted(new XiniValue.Real(5.0, XiniType.DOUBLE, false, "5"), XiniType.DECIMAL,
+                        new BigDecimal("5")),
+                () -> assertConverted(new XiniValue.Real(16.0, XiniType.DOUBLE, false, "0x10"), XiniType.DECIMAL,
+                        new BigDecimal("16")),
                 () -> assertConverted(adaptableFloat, XiniType.DECIMAL, new BigDecimal("0.1")),
                 () -> assertConverted(decimal, XiniType.DOUBLE, 19.9),
                 () -> assertConverted(new XiniValue.Decimal(new BigDecimal("0.00"), null), XiniType.DOUBLE, 0.0),
@@ -392,7 +401,7 @@ class XiniConversionTest {
                 XiniType.listOf(XiniType.INT), null);
         final XiniConversion.OutOfRange direct = (XiniConversion.OutOfRange) XiniConversion.convert(tooLarge,
                 byteType.optional());
-        final XiniConversion.OutOfRange remasked = (XiniConversion.OutOfRange) SecretPayloads.convert(secret,
+        final XiniConversion.OutOfRange remasked = (XiniConversion.OutOfRange) SecretValues.convert(secret,
                 byteType.optional());
         final XiniConversion.OutOfRange element = (XiniConversion.OutOfRange) XiniConversion.convert(list,
                 XiniType.listOf(byteType.optional()));
@@ -471,16 +480,16 @@ class XiniConversionTest {
         final XiniValue.Secret text = XiniValue.secret(XiniValue.of(marker));
         final XiniValue.Secret number = XiniValue.secret(integer("300"));
         final XiniConversion.Outcome scriptString = XiniConversion.convert(script, XiniType.STRING);
-        final XiniConversion.Outcome success = SecretPayloads.convert(text, XiniType.STRING);
-        final XiniConversion.Outcome lenientSuccess = SecretPayloads.convertLenient(text, XiniType.STRING);
-        final XiniConversion.Unparsable lenientFailure = (XiniConversion.Unparsable) SecretPayloads.convertLenient(text,
+        final XiniConversion.Outcome success = SecretValues.convert(text, XiniType.STRING);
+        final XiniConversion.Outcome lenientSuccess = SecretValues.convertLenient(text, XiniType.STRING);
+        final XiniConversion.Unparsable lenientFailure = (XiniConversion.Unparsable) SecretValues.convertLenient(text,
                 XiniType.BOOLEAN);
-        final XiniConversion.OutOfRange failed = (XiniConversion.OutOfRange) SecretPayloads.convert(number,
+        final XiniConversion.OutOfRange failed = (XiniConversion.OutOfRange) SecretValues.convert(number,
                 XiniType.sized(8, false));
         final XiniValue.MapValue nestedMap = new XiniValue.MapValue(Map.of(marker, classified("300")),
                 XiniType.mapOf(XiniType.INT), null);
         final XiniValue.Secret nested = XiniValue.secret(nestedMap);
-        final XiniConversion.OutOfRange nestedFailure = (XiniConversion.OutOfRange) SecretPayloads.convert(nested,
+        final XiniConversion.OutOfRange nestedFailure = (XiniConversion.OutOfRange) SecretValues.convert(nested,
                 XiniType.mapOf(XiniType.sized(8, false)));
 
         assertAll(
@@ -613,18 +622,23 @@ class XiniConversionTest {
     }
 
     @Test
-    @DisplayName("built-in unit names are unique under ASCII case folding")
+    @DisplayName("built-in unit names that agree under ASCII case folding name the same amount")
     void builtInUnitNamesAreUniqueWithoutCase() {
+        int sharedSpellings = 0;
         for (final UnitLiterals literals : List.of(UnitLiterals.DURATION, UnitLiterals.SIZE)) {
             for (int first = 0; first < literals.units().size(); first++) {
                 for (int second = first + 1; second < literals.units().size(); second++) {
                     final String firstName = literals.units().get(first);
                     final String secondName = literals.units().get(second);
-                    assertThat(asciiFold(firstName)).as("%s and %s", firstName, secondName)
-                            .isNotEqualTo(asciiFold(secondName));
+                    if (asciiFold(firstName).equals(asciiFold(secondName))) {
+                        sharedSpellings++;
+                        assertThat(literals.factor(firstName)).as("%s and %s", firstName, secondName)
+                                .isEqualTo(literals.factor(secondName));
+                    }
                 }
             }
         }
+        assertThat(sharedSpellings).as("only kB and KB share a folded spelling").isEqualTo(1);
     }
 
     @Test

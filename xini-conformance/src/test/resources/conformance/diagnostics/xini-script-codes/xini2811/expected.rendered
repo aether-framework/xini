@@ -4,7 +4,7 @@ warning[XINI2811]: `Low` binds a new variable; a variant is written `Mode::Low`
 3 | script { enum Mode { Low, High } fn f(m: Mode) -> int = match m { Low => 1 }; }
   |                                                                   ^^^
 
-warning[XINI2801]: unused variable `Low`
+warning[XINI2801]: variable `Low` is never used
  --> mem:/input.xini:3:67
   |
 3 | script { enum Mode { Low, High } fn f(m: Mode) -> int = match m { Low => 1 }; }

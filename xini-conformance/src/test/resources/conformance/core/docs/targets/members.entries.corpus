@@ -1,0 +1,25 @@
+===
+unit-and-its-names
+:ok
+===
+#xini 1.1
+/// Time.
+unit Ticks: long {
+  /// One.
+  t = 1,
+  /// Many.
+  many = 20t
+}
+k: Ticks = 2many
+---
+k : Ticks = Ticks 2many
+===
+names-share-a-line-below-one-doc
+:ok
+===
+#xini 1.1
+/// Time.
+unit Ticks: long { t = 1, many = 20t }
+k: Ticks = 2many
+---
+k : Ticks = Ticks 2many

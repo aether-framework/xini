@@ -1,1 +1,1 @@
-warning[XINI2015]: this file contains 1 script forms that will not run: the host grants `deny`
+warning[XINI2015]: 1 script in this file will not run: the host grants `deny`

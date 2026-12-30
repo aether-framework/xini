@@ -16,7 +16,7 @@ x = ${ 1 }
 ---
 scripts none deny HEADER_SILENT
 x = script 2:7 0
-warning XINI2015 2:1
+warning XINI2015 2:5
 ===
 request-deny
 :ok
@@ -27,7 +27,7 @@ x = ${ 1 }
 ---
 scripts deny deny HEADER_REQUESTS_DENY
 x = script 3:7 0
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 request-text
 :ok
@@ -39,7 +39,7 @@ x = ${ 1 }
 scripts text deny HOST_GRANTS_DENY
 x = script 3:7 0
 info XINI0241 2:10
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 request-allow
 :ok
@@ -51,7 +51,7 @@ x = ${ 1 }
 scripts allow deny HOST_GRANTS_DENY
 x = script 3:7 0
 info XINI0241 2:10
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 unknown-mode
 :error
@@ -77,4 +77,4 @@ script { }
 ---
 scripts deny deny HEADER_REQUESTS_DENY
 s.a = script 4:7 0
-warning XINI2015 4:1
+warning XINI2015 4:5

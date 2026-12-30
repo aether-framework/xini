@@ -48,7 +48,7 @@ final class MaxParserFuelLimitTest {
                     .containsExactly("XINI1712@0..3", "XINI1720@" + end + ".." + end)
                     .noneMatch(code -> code.startsWith("XINI0040@"));
             assertThat(bounded.diagnostics().get(1).message().toPlainString())
-                    .isEqualTo("invalid condition: expected `)`");
+                    .isEqualTo("this condition is not valid: expected `)`");
             assertThat(bounded.tree().text()).isEqualTo(input);
         }
     }

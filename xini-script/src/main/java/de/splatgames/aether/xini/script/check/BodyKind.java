@@ -24,6 +24,9 @@ import org.jetbrains.annotations.ApiStatus;
  * <p>The kind decides what {@code ?} does at the top level of the body when its operand has no value, and how the
  * result and the effects of the body are checked.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see TypeChecker

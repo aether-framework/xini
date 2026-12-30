@@ -100,7 +100,7 @@ larger-expression-deny
 #define REGION "eu-west"
 tls_port: int = ${ PORT + 363 }
 ---
-warning XINI2015 5:1
+warning XINI2015 5:17
 ===
 template-deny
 :ok
@@ -111,7 +111,7 @@ template-deny
 #define REGION "eu-west"
 tag = ${ "\{REGION}/\{PORT}" }
 ---
-warning XINI2015 5:1
+warning XINI2015 5:7
 ===
 dotted-built-in-deny
 :ok
@@ -132,7 +132,7 @@ undefined-name-deny
 #define REGION "eu-west"
 x = ${UNDEFINED}
 ---
-warning XINI2015 5:1
+warning XINI2015 5:5
 warning XINI1727 5:7
 ===
 text-behind-close-deny

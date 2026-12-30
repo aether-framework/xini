@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#include 'mid.xini'
+[server]
+override <|gate>port = 3
+url = ${ self.port + root.server.port }

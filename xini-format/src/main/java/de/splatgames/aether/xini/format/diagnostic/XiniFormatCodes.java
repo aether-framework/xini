@@ -34,6 +34,9 @@ import java.util.Objects;
  * token, comment or value text in their messages. Framework formatter conditions are translated to these declarations,
  * and the framework identifier appears only in a note.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
  *
@@ -97,7 +100,16 @@ public enum XiniFormatCodes implements CodeDeclaration {
      */
     DIAGNOSTICS_CHANGED(CodeSpec.of("XINI7007", Severity.BUG,
             "the formatter would change what the parser reports",
-            "the formatter would change what the parser reports; the file was left unchanged"));
+            "the formatter would change what the parser reports; the file was left unchanged")),
+
+    /**
+     * Reports a declaration that stays as it is because no layout of it is safe.
+     *
+     * @since 0.2.0
+     */
+    DECLARATION_KEPT(CodeSpec.of("XINI7008", Severity.INFO,
+            "formatting kept a declaration without a safe layout unchanged",
+            "formatting kept a declaration without a safe layout unchanged"));
 
     /**
      * Immutable declaration metadata.

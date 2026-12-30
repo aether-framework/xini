@@ -20,18 +20,18 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Objects;
-
 /**
  * Classifies module qualifiers that script code must reserve for host authorities.
  *
  * <p>Only exact single-part qualifiers are reserved. A dotted module name containing one of the reserved spellings
- * remains a named XINI module.
+ * remains a named XINI module. Answers as {@link ReservedModules}, which has taken the place of this type.
  *
  * @author Erik Pförtner
  * @since 0.1.0
+ * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
  */
 @ApiStatus.Internal
+@Deprecated(since = "0.2.0", forRemoval = true)
 public final class ScriptModuleNames {
     /**
      * Prevents construction of the static helper.
@@ -49,8 +49,6 @@ public final class ScriptModuleNames {
      */
     @Contract(pure = true)
     public static boolean isReserved(@NotNull final CharSequence text) {
-        Objects.requireNonNull(text, "text");
-        return "host".contentEquals(text) || "clock".contentEquals(text) || "random".contentEquals(text)
-                || "env".contentEquals(text);
+        return ReservedModules.isReserved(text);
     }
 }

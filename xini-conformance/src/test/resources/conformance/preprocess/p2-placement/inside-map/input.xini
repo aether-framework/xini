@@ -1,6 +1,7 @@
 #xini 1
 m = {
-#if true
+# if true
   a = 1,
-#endif
-  b = 2 }
+# endif
+  b = 2
+}

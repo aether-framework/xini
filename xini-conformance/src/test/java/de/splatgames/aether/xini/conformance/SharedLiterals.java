@@ -27,11 +27,13 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
@@ -179,7 +181,20 @@ final class SharedLiterals {
                 new KeyDefinition(new FileKey(load.key(), facts.file()), KEY));
         final HirExpr tail = checked.body().body().tail();
         final String value = tail instanceof final HirExpr.Literal folded ? carrier(folded.value()) : "-";
-        return new Side(tokens(text), facts.type().name(), value, codes(diagnostics), hasError(diagnostics));
+        return new Side(tokens(text), typeName(facts.type()), value, codes(diagnostics), hasError(diagnostics));
+    }
+
+    /**
+     * Names a checked type by the key type it stands for, so that both layers are compared by type identity. A script
+     * writes the truth type {@code bool} where the key type is {@code boolean}.
+     *
+     * @param type checked type of the script
+     * @return name of the equal key type, or the script spelling for a type that no key type expresses
+     */
+    @NotNull
+    private static String typeName(@NotNull final CheckType type) {
+        final XiniType key = type.toKeyType();
+        return key == null ? type.name() : key.name();
     }
 
     /**

@@ -48,11 +48,15 @@ class UnitTableTest {
     @DisplayName("size factors contain binary and decimal units in descending order")
     void sizeFactors() {
         assertAll(
-                () -> assertThat(UnitTable.SIZE.size()).isEqualTo(11),
+                () -> assertThat(UnitTable.SIZE.size()).isEqualTo(12),
                 () -> assertThat(UnitTable.SIZE.factor(0)).isEqualTo(new BigInteger("1125899906842624")),
                 () -> assertThat(UnitTable.SIZE.name(1)).isEqualTo("PB"),
                 () -> assertThat(UnitTable.SIZE.name(8)).isEqualTo("KiB"),
-                () -> assertThat(UnitTable.SIZE.name(10)).isEqualTo("B"));
+                () -> assertThat(UnitTable.SIZE.name(9)).isEqualTo("kB"),
+                () -> assertThat(UnitTable.SIZE.name(10)).isEqualTo("KB"),
+                () -> assertThat(UnitTable.SIZE.factor(9)).isEqualTo(BigInteger.valueOf(1_000L)),
+                () -> assertThat(UnitTable.SIZE.factor(10)).isEqualTo(BigInteger.valueOf(1_000L)),
+                () -> assertThat(UnitTable.SIZE.name(11)).isEqualTo("B"));
     }
 
     @Test
@@ -75,6 +79,6 @@ class UnitTableTest {
                 () -> assertThat(UnitTable.DURATION.print(BigInteger.valueOf(60_000_000_000L))).isEqualTo("1min"),
                 () -> assertThat(UnitTable.SIZE.print(BigInteger.valueOf(1536))).isEqualTo("1536B"),
                 () -> assertThat(UnitTable.SIZE.print(BigInteger.valueOf(1024))).isEqualTo("1KiB"),
-                () -> assertThat(UnitTable.SIZE.print(BigInteger.valueOf(1000))).isEqualTo("1KB"));
+                () -> assertThat(UnitTable.SIZE.print(BigInteger.valueOf(1000))).isEqualTo("1kB"));
     }
 }

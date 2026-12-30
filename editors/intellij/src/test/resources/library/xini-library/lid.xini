@@ -1,0 +1,5 @@
+#xini 1.1
+#module xini.fixture
+
+/// Covers a [Box].
+type Lid

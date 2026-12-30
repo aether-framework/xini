@@ -27,7 +27,9 @@ import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.runtime.ScriptLimits;
 import de.splatgames.aether.xini.runtime.ScriptOutcome;
 import de.splatgames.aether.xini.runtime.ScriptStats;
+import de.splatgames.aether.xini.runtime.backend.CompiledScript;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
+import de.splatgames.aether.xini.runtime.eval.ScriptProgram;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,6 +55,25 @@ public final class OutcomeMapping {
      * Not instantiable.
      */
     private OutcomeMapping() {
+    }
+
+    /**
+     * Tells whether the host's program calls the script of one target secret.
+     *
+     * @param program the program
+     * @param kind what the target names
+     * @param target the target
+     * @return whether outcomes of the target are secret
+     * @since 0.2.0
+     */
+    public static boolean isSecret(@NotNull final ScriptProgram program, @NotNull final ExecutionRequest.Kind kind,
+                                   @NotNull final XiniPath target) {
+        if (kind == ExecutionRequest.Kind.CALL) {
+            return program.isSecretFunction(target);
+        }
+        final CompiledScript script = kind == ExecutionRequest.Kind.CHECK
+                ? program.check(target) : program.computed(target);
+        return script != null && script.isSecret();
     }
 
     /**

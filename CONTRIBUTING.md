@@ -28,12 +28,14 @@ The enforcer checks the JDK and Maven and stops the build on an older version. I
 ```bash
 git clone https://github.com/aether-framework/xini.git
 cd xini
-mvn -B clean verify
+mvn -B clean verify -Papi-compatibility
 ```
 
 That is **the gate**. It runs the enforcer, Checkstyle, the compiler with Error Prone and Aether Style Guard (main and
-test sources), every module's tests, the architecture tests and the JavaDoc build that resolves every `{@link}`. It
-takes about ten minutes, longer on a small machine; there is no time limit to meet.
+test sources), every module's tests, the architecture tests and the JavaDoc build that resolves every `{@link}`. The
+profile `api-compatibility` compares the API of every published module with the last release and fails on a binary or
+source incompatible change of API that is neither experimental nor internal. It takes about ten minutes, longer on a
+small machine; there is no time limit to meet.
 
 ---
 
@@ -45,7 +47,7 @@ Run less than the gate after every change:
 | --- | --- |
 | Code in one module | `mvn -B -pl <module> -am verify` |
 | Imports or formatting | `mvn -B validate` |
-| Anything, before you push | `mvn -B clean verify` |
+| Anything, before you push | `mvn -B clean verify -Papi-compatibility` |
 
 ---
 
@@ -61,7 +63,9 @@ one is never the right fix.
    tests included.
 3. **Banned dependencies:** jqwik, LSP4J, Truffle and the GraalVM SDK, Gson, Jackson, Guava, Lombok, Mockito and other
    mocking libraries, logging frameworks, picocli and other reflective command-line frameworks. A new dependency of any
-   kind needs a stated reason and the maintainer's approval.
+   kind needs a stated reason and the maintainer's approval. One exception: a single class of the IntelliJ plugin,
+   `XiniOverridesServer`, may use the LSP4J types that the IntelliJ Platform brings along, because the platform's
+   interface for requests of our own is made of them. Nothing is added as a dependency and nothing is shipped.
 4. **No preview or incubator features.** A class file compiled with `--enable-preview` does not load for consumers who
    do not pass the same flag.
 5. **Code style is checked by the compiler.** Aether Style Guard requires `this.` on every instance field access,
@@ -121,7 +125,7 @@ While the version starts with `0.`, a minor release may change the API and a pat
 1. **Open an issue first** for anything larger than a fix.
 2. **Write the change and the test that fails without it.** Revert the fix, watch the test fail, put it back.
 3. **Document it.**
-4. **Run the gate:** `mvn -B clean verify`.
+4. **Run the gate:** `mvn -B clean verify -Papi-compatibility`.
 5. **Sign off your commits** (`git commit -s`), certifying the [DCO](DCO).
 6. **Open the pull request** and fill in the template.
 

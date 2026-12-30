@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
+import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -29,7 +30,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -176,6 +179,32 @@ class ExportComputedTest {
         assertThat(export(snapshot, ExportFixtures.SELF_CONTAINED, XiniExport.flatXini()
                 .withComputed(XiniExport.Computed.SOURCE)).text())
                 .isEqualTo("#xini 1\n#scripts allow\n\nc: int = ${ 1 + 2 }\n");
+    }
+
+    @Test
+    @DisplayName("source text of a 1.1 file is written under #xini 1.1, its evaluated value under #xini 1")
+    void sourceKeepsTheVersion() {
+        final XiniResolvedSnapshot snapshot = ExportFixtures.load(
+                "#xini 1.1\n#scripts allow\nc: int = ${ 1 + 2 }\n", ScriptMode.ALLOW);
+        assertAll(
+                () -> assertThat(export(snapshot, ExportFixtures.SELF_CONTAINED, XiniExport.flatXini()
+                        .withComputed(XiniExport.Computed.SOURCE)).text())
+                        .isEqualTo("#xini 1.1\n#scripts allow\n\nc: int = ${ 1 + 2 }\n"),
+                () -> assertThat(export(snapshot, new Stub(XiniValue.of(3), null), XiniExport.flatXini()).text())
+                        .isEqualTo("#xini 1\n\nc: int = 3\n"));
+    }
+
+    @Test
+    @DisplayName("the newest version among the files of the scripts decides, not the version of the root")
+    void sourceTakesTheNewestVersion() {
+        final Map<String, String> files = new LinkedHashMap<>();
+        files.put("app.xini", "#xini 1\n#scripts allow\n#include \"part.xini\"\na: int = ${ 1 }\n");
+        files.put("part.xini", "#xini 1.1\n#scripts allow\nb: int = ${ 2 }\n");
+        final XiniResolvedSnapshot snapshot = ExportFixtures.load(files, "app.xini",
+                ScriptCeiling.of(ScriptMode.ALLOW));
+        assertThat(export(snapshot, ExportFixtures.SELF_CONTAINED, XiniExport.flatXini()
+                .withOrder(XiniExport.Order.SORTED).withComputed(XiniExport.Computed.SOURCE)).text())
+                .isEqualTo("#xini 1.1\n#scripts allow\n\na: int = ${ 1 }\nb: int = ${ 2 }\n");
     }
 
     @Test

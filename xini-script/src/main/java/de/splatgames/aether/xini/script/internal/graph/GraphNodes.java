@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.internal.effect.EffectNodes;
+import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyFactsBuilder;
 import de.splatgames.aether.xini.script.internal.key.KeyQueries;
@@ -39,7 +40,6 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -123,15 +123,14 @@ public record GraphNodes(@NotNull List<Node> nodes) {
             }
             for (final ScriptItems.ImplBlock block : found.impls()) {
                 final String owner = block.typeName().text();
-                final ScriptItems.Declaration type = found.find(owner, XiniNamespace.TYPE);
-                if (type == null || (type.symbol().kind() != ItemKind.STRUCT
-                        && type.symbol().kind() != ItemKind.ENUM)) {
+                final FileKey home = ItemChecks.methodHome(context, key, owner);
+                if (home == null) {
                     continue;
                 }
                 for (final ScriptItems.Method method : block.methods()) {
                     budget.step();
                     final String name = method.name().text();
-                    final ItemRef item = new ItemRef(key, owner, name);
+                    final ItemRef item = new ItemRef(home, owner, name);
                     if (items.add(item)) {
                         result.add(new Node(null, item, Role.CODE, rank, method.span().start(),
                                 owner + "::" + name + "()"));

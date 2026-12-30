@@ -454,7 +454,7 @@ final class Composites {
      */
     void requireField(@NotNull final CheckType type, @Nullable final String variant, final int index) {
         final XiniType declared = this.declaredType(type);
-        final VariantTypes.Layout layout = this.source.variants().layout(declared,
+        final VariantTypes.Layout layout = this.source.variants(type).layout(declared,
                 variant == null ? declared.name() : variant);
         if (index < 0 || layout != null && index >= layout.fieldTypes().size()) {
             throw unfit(type);

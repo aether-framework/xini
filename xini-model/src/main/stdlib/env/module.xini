@@ -1,0 +1,15 @@
+#xini 1.1
+#module xini.env
+#![stable(version = "1.0")]
+//! Environment variables of the process that loads the file.
+//!
+//! Begin with [get], the only function here.
+//!
+//! The environment is a capability: a script sees a variable only when the file asks for it and the host agrees. The
+//! file lists each name in a `script` block, as in `extern env("DB_HOST", "DB_PORT");`. The host grants names with
+//! `ScriptPolicy.allow().environment(Set.of("DB_HOST", "DB_PORT"))`, or passes a map with names and values. When the
+//! scripts of a file may run but a listed name is not granted, the file does not load and reports `XINI2613`.
+//!
+//! The values are read once, when the host creates the grant. A later change of the environment is not seen.
+//!
+//! @author Erik Pförtner

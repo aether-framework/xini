@@ -63,9 +63,11 @@ interface Manifest {
         readonly configuration: {
             readonly properties: Readonly<Record<string, {
                 readonly scope?: string;
+                readonly type?: string;
                 readonly enum?: readonly string[];
                 readonly default?: unknown;
                 readonly description?: string;
+                readonly markdownDescription?: string;
             }>>;
         };
     };
@@ -139,7 +141,7 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(manifest.name, 'xini');
     equal(manifest.displayName, 'XINI');
     equal(manifest.publisher, 'splatgames');
-    equal(manifest.version, '0.1.1');
+    equal(manifest.version, '0.2.0');
     equal(manifest.private, true);
     equal(manifest.main, './out/extension.js');
     equal(manifest.contributes.languages.length, 1);
@@ -154,8 +156,12 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(grammarContribution.path, `./syntaxes/${LANGUAGE_ID}.tmLanguage.json`);
     equal(grammar.scopeName, grammarContribution.scopeName);
     deepStrictEqual(settingEntries.map(([key]) => key).sort(), [
+        'xini.inlayHints.parameterNames',
+        'xini.inlayHints.types',
+        'xini.inlayHints.units',
         'xini.server.jar',
         'xini.server.javaHome',
+        'xini.symbols',
         'xini.trace.server'
     ]);
     settingEntries.forEach(([key]) => {
@@ -165,17 +171,26 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(properties['xini.server.jar'].scope, 'machine');
     equal(properties['xini.server.javaHome'].scope, 'machine');
     equal(properties['xini.trace.server'].scope, 'window');
+    deepStrictEqual(properties['xini.inlayHints.parameterNames'].enum, ['literals', 'all', 'off']);
+    equal(properties['xini.inlayHints.parameterNames'].default, 'literals');
+    equal(properties['xini.inlayHints.types'].default, true);
+    equal(properties['xini.inlayHints.units'].default, false);
+    equal(properties['xini.symbols'].type, 'object');
+    deepStrictEqual(properties['xini.symbols'].default, {});
+    match(properties['xini.symbols'].markdownDescription ?? '', /in the editor only\. A `#define` in the file wins/);
     deepStrictEqual(properties['xini.trace.server'].enum, ['off', 'messages', 'verbose']);
     equal(properties['xini.trace.server'].default, 'off');
     match(properties['xini.trace.server'].description ?? '', /verbose trace contains the text of open files/);
     equal(manifest.activationEvents?.includes('*') ?? false, false);
+    ok(manifest.activationEvents?.includes('onFileSystem:xini') ?? false, 'a restored library tab activates it');
 });
 
-test('manifest contributes the unit token type with its enum member fallback', () => {
+test('manifest contributes the unit and field token types with their fallbacks', () => {
     const manifest = readJson<Manifest>('package.json');
 
     deepStrictEqual(manifest.contributes.semanticTokenTypes, [
-        { id: 'unit', superType: 'enumMember', description: 'A unit of a quantity type.' }
+        { id: 'unit', superType: 'enumMember', description: 'A unit of a quantity type.' },
+        { id: 'field', superType: 'variable', description: 'A field of a struct or enum variant.' }
     ]);
 });
 
@@ -210,7 +225,7 @@ test('manifest declares only approved direct packages at exact versions and no d
     equal(manifest.devDependencies['@types/vscode'], engine.slice(1));
     equal(
         manifest.scripts.package,
-        'vsce package --skip-license --out out/xini-0.1.1.vsix'
+        'vsce package --skip-license --out out/xini-0.2.0.vsix'
     );
     equal(manifest.scripts.test, 'npm run compile && node --test "out/test/**/*.test.js"');
     equal(manifest.scripts.bundle, 'npm run compile && node out/tools/bundle.js');

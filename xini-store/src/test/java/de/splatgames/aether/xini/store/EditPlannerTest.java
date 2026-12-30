@@ -551,6 +551,32 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("a type of a part of a module is qualified from outside and bare in another part")
+        void namesTypesOfModuleParts() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("shop/money.xini", "#xini 1\n#module shop\npub unit Money { cent = 1, eur = 100cent }\n");
+            files.put("shop/stock.xini", "#xini 1\n#module shop\n[stock]\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'money.xini'\n#include 'stock.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final State state = load(files, "app.xini");
+            final de.splatgames.aether.xini.model.source.XiniFileImage money = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("money.xini")).findFirst().orElseThrow();
+            final de.splatgames.aether.xini.model.source.XiniFileImage stock = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("stock.xini")).findFirst().orElseThrow();
+            final XiniType type = state.evaluator().get(XiniModelQueries.QUANTITY_TYPES,
+                    new FileKey(state.load(), money.resource())).find("Money").type();
+            final XiniValue price = XiniValue.of(XiniQuantity.of(type, 3, "eur"));
+            final PlanResult outside = state.planner().planSet(XiniPath.of("price"), price, ChangeLog.empty(),
+                    state.planner().files().getFirst(), de.splatgames.aether.nodes.control.Cancellation.NONE);
+            final PlanResult inside = state.planner().planSet(XiniPath.of("stock", "price"), price,
+                    ChangeLog.empty(), stock, de.splatgames.aether.nodes.control.Cancellation.NONE);
+
+            assertAll(
+                    () -> assertThat(outside.change().spelling()).isEqualTo("price: shop::Money = 3eur"),
+                    () -> assertThat(inside.change().spelling()).isEqualTo("price: Money = 3eur"));
+        }
+
+        @Test
         @DisplayName("a section-header fallback uses the containing section anchor")
         void anchorsHeaderFallbackAtContainingSection() {
             final String text = "#xini 1\n[s]\n; note\n\n[t]\n";
@@ -1028,6 +1054,42 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("open for a module permits its listed files, and nobody while a stranger has its name")
+        void openForAModulePermitsItsFiles() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("base.xini", "#xini 1\nopen(shop) expression = ${ 1 + 2 }\n");
+            files.put("shop/prices.xini", "#xini 1\n#module shop\n#include '../base.xini'\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'prices.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final PlanResult listed = replaceInPrices(files);
+            files.put("shop/stranger.xini", "#xini 1\n#module shop\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shop/stranger.xini'\n");
+            final PlanResult withStranger = replaceInPrices(files);
+
+            assertAll(
+                    () -> assertThat(listed.outcome()).isEqualTo(PlanResult.Outcome.PLANNED),
+                    () -> assertThat(listed.change().spelling()).isEqualTo("override expression = 5"),
+                    () -> assertThat(withStranger.outcome()).isEqualTo(PlanResult.Outcome.REFUSED),
+                    () -> assertThat(code(withStranger)).isEqualTo("XINI4004"));
+        }
+
+        /**
+         * Replaces the script of {@code expression} by a value that the host wants in {@code prices.xini}.
+         *
+         * @param files resource texts
+         * @return planned or refused change
+         */
+        @NotNull
+        private PlanResult replaceInPrices(@NotNull final Map<String, String> files) {
+            final State state = load(files, "app.xini");
+            return EditPlanner.builder(state.evaluator(), state.load())
+                    .policy(request -> XiniWriteDecision.writeTo(request.files().stream()
+                            .filter(file -> file.resource().displayName().equals("prices.xini"))
+                            .findFirst().orElseThrow()))
+                    .build().planReplaceScript(XiniPath.of("expression"), XiniValue.of(5), ChangeLog.empty());
+        }
+
+        @Test
         @DisplayName("a higher-ranked target cannot add a key below a final section")
         void refusesInsertionAboveFinalSection() {
             final Map<String, String> files = new LinkedHashMap<>();
@@ -1162,7 +1224,7 @@ class EditPlannerTest {
                     () -> assertThat(saved(state, set(state, "a", XiniValue.of(5)), 0))
                             .isEqualTo(source.replace("a = 1", "a = 5")),
                     () -> assertThat(saved(state, set(state, "m", map), 0))
-                            .isEqualTo(source.replace("{x = 20t}", "{x = 1minute}")),
+                            .isEqualTo(source.replace("{x = 20t}", "{ x = 1200t }")),
                     () -> assertThat(saved(state, set(state, "b", XiniValue.of(3)), 0))
                             .isEqualTo(source.replace("b = 2", "b = 3")));
         }
@@ -1203,6 +1265,27 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("a new key names the list of the language by its path where the file has its own List")
+        void annotatesByPathBesideAnOwnList() {
+            final String units = "unit List: long { li = 1 }\n" + TICKS;
+            final String source = "#xini 1.1\n" + units + "a = 1\n";
+            final String struct = "#xini 1.1\n" + TICKS + "script { struct Map { a: int } }\na = 1\n";
+            final SaveCorpus.State own = saveState(Map.of("app.xini", source));
+            final SaveCorpus.State script = saveState(Map.of("app.xini", struct));
+            final XiniValue list = XiniValue.of(List.of(quantity(type(own, 0, "Ticks"), 20)));
+            final XiniValue lists = XiniValue.of(List.of(quantity(type(own, 0, "List"), 3)));
+            final XiniValue map = XiniValue.of(Map.of("x", quantity(type(script, 0, "Ticks"), 20)));
+
+            assertAll(
+                    () -> assertThat(saved(own, set(own, "k", list), 0))
+                            .isEqualTo(source + "k: xini.prelude::List<Ticks> = [1sec]\n"),
+                    () -> assertThat(saved(own, set(own, "k", lists), 0))
+                            .isEqualTo(source + "k: xini.prelude::List<List> = [3li]\n"),
+                    () -> assertThat(saved(script, set(script, "k", map), 0))
+                            .isEqualTo(struct + "k: xini.prelude::Map<string, Ticks> = { x = 1sec }\n"));
+        }
+
+        @Test
         @DisplayName("a new key with a list or map of quantities is annotated with the name its file can use")
         void annotatesQuantityComposites() {
             final String source = "#xini 1\n" + TICKS + "a = 1\n";
@@ -1224,9 +1307,9 @@ class EditPlannerTest {
                     () -> assertThat(saved(own, set(own, "k", list), 0))
                             .isEqualTo(source + "k: List<Ticks> = [1sec, 45t]\n"),
                     () -> assertThat(saved(own, set(own, "k", map), 0))
-                            .isEqualTo(source + "k: Map<string, Ticks> = {x = 1minute}\n"),
+                            .isEqualTo(source + "k: Map<string, Ticks> = { x = 1minute }\n"),
                     () -> assertThat(saved(own, set(own, "k", lists), 0))
-                            .isEqualTo(source + "k: Map<string, List<Ticks>> = {x = [1sec, 45t]}\n"),
+                            .isEqualTo(source + "k: Map<string, List<Ticks>> = { x = [1sec, 45t] }\n"),
                     () -> assertThat(saved(own, set(own, "k", XiniValue.of(List.of())), 0))
                             .isEqualTo(source + "k = []\n"),
                     () -> assertThat(saved(included, set(included, "k", list), 0))
@@ -1331,7 +1414,7 @@ class EditPlannerTest {
                 final XiniValue value = line.contains("Map") ? XiniValue.of(Map.of("a", element))
                         : line.contains(": Ticks") ? element : XiniValue.of(List.of(element));
                 final String literal = line.contains("Ticks") ? "1sec" : "20";
-                final String spelled = line.contains("Map") ? "{a = " + literal + "}"
+                final String spelled = line.contains("Map") ? "{ a = " + literal + " }"
                         : line.contains(": Ticks") ? literal : "[" + literal + "]";
                 final PlanResult result = set(state, "p", value);
 

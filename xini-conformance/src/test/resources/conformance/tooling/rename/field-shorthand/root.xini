@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    struct P { <|y>x: int }
+    fn f(p: P) -> P { let x = p.x + 1; P { x } }
+}
+k = ${ f(P { x: 1 }).x }

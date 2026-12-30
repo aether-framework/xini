@@ -21,7 +21,7 @@ import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.ApiStatus;
@@ -81,6 +81,58 @@ public final class TypedReads {
      */
     private TypedReads() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Applies the strict string rule to the outcome of a string read: a key declared with another type than
+     * {@code string} or {@code string?} is a type mismatch, whatever text its value has.
+     *
+     * <p>A key without a declared type, an absent value and a computed value are left as they are.
+     *
+     * @param <T> result type of the read
+     * @param located resolved entry
+     * @param outcome outcome of the ordinary read
+     * @return the outcome, or a type mismatch that names the strict option and another accessor
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static <T> ReadOutcome<T> declaredStringOnly(@NotNull final EntryRead located,
+                                                        @NotNull final ReadOutcome<T> outcome) {
+        final XiniType declared = located.declaredType();
+        if (declared == null || XiniType.STRING.equals(declared.nonOptional())
+                || outcome instanceof ReadOutcome.Absent<T> || outcome instanceof ReadOutcome.Computed<T>) {
+            return outcome;
+        }
+        final String accessor = accessorOf(declared.nonOptional());
+        return new ReadOutcome.Fault<>(XiniAccessCodes.TYPE_MISMATCH, "string", declared.name(), "", false,
+                accessor == null
+                        ? "`strictStrings()` is set; `getString` reads only strings"
+                        : "`strictStrings()` is set; read it with `" + accessor + "` or `lenient().getString`");
+    }
+
+    /**
+     * Names the getter that reads a value of a declared scalar type.
+     *
+     * @param type declared type without the optional marker
+     * @return the getter name, or {@code null} when the type has no getter of its own
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String accessorOf(@NotNull final XiniType type) {
+        return switch (type.kind()) {
+            case BOOLEAN -> "getBoolean";
+            case INTEGER -> XiniType.BIGINT.equals(type) ? "getBigInt" : XiniType.LONG.equals(type)
+                    ? "getLong" : "getInt";
+            case FLOAT -> XiniType.FLOAT.equals(type) ? "getFloat" : "getDouble";
+            case DECIMAL -> "getDecimal";
+            case DURATION -> "getDuration";
+            case SIZE -> "getSize";
+            case QUANTITY -> "getQuantity";
+            case TEMPORAL -> XiniType.DATE.equals(type) ? "getDate" : XiniType.TIME.equals(type) ? "getTime"
+                    : XiniType.OFFSET_DATETIME.equals(type) ? "getOffsetDateTime" : "getDateTime";
+            case TEXT, PERIOD, LIST, MAP, STRUCT, TYPED, SCRIPT, SECRET -> null;
+        };
     }
 
     /**
@@ -339,7 +391,7 @@ public final class TypedReads {
     private static XiniConversion.Outcome conversion(@NotNull final XiniValue value,
                                                       @NotNull final XiniType requested,
                                                       final boolean lenient) {
-        return lenient ? SecretPayloads.convertLenient(value, requested) : SecretPayloads.convert(value, requested);
+        return lenient ? SecretValues.convertLenient(value, requested) : SecretValues.convert(value, requested);
     }
 
     /**
@@ -361,7 +413,7 @@ public final class TypedReads {
             return stored;
         }
         if (stored instanceof final XiniValue.Secret secret) {
-            return XiniValue.secret(LiteralClassifier.accessValue(SecretPayloads.reveal(secret)));
+            return XiniValue.secret(LiteralClassifier.accessValue(SecretValues.reveal(secret)));
         }
         return LiteralClassifier.accessValue(stored);
     }
@@ -523,7 +575,7 @@ public final class TypedReads {
                     || revealed instanceof XiniValue.Struct) {
                 return mismatch(target, target.expected(), value.type().name(), "", false, null);
             }
-            final XiniConversion.Outcome converted = SecretPayloads.convert(value, XiniType.STRING);
+            final XiniConversion.Outcome converted = SecretValues.convert(value, XiniType.STRING);
             if (!(converted instanceof final XiniConversion.Converted success)) {
                 return mismatch(target, target.expected(), value.type().name(), "", false, null);
             }
@@ -626,7 +678,7 @@ public final class TypedReads {
      */
     @NotNull
     private static XiniValue reveal(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**

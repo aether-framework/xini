@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+script {
+    struct Pt { width: int }
+    impl Pt { fn square(a: int) -> Pt = Pt { width: a }; }
+    enum Mode { Fast, Slow, Custom(int) }
+}
+a = ${ Pt::square(7).width }
+b = ${ 5.to_string() }
+c = ${ Mode::Fast == Mode::Fast }
+d = ${ Mode::Custom(1) == Mode::Slow }
+e = ${ int::MAX }

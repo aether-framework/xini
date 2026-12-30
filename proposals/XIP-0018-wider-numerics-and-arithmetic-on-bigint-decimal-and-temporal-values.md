@@ -130,7 +130,8 @@ to `plus_days`.
 Two new script integer types with every rule of the eight integer types: adaptable literals, `to` and `try_to`
 families, the `+%` and `+|` operators, `checked_*`, `T::MIN`, `T::MAX`, `T::BITS`. They are script-only types: they
 are not key types and not host-passable, because no Java primitive holds them; `to<bigint>()` converts for storage.
-`i128` is written as the type name, never as a literal suffix.
+`i128` is written as the type name, never as a literal suffix. Both names are ordinary names of the prelude with the
+lowest rank (XIP-0001): a file that declares its own `struct i128` keeps it, and the built-in is `xini.prelude::i128`.
 
 ### Charges
 
@@ -170,7 +171,8 @@ free codes of the type block `XINI2300`-`XINI2399`.
 Each feature enters at **preview** with the lowest language version 1.1 in the release line that builds it. The
 examples write `for 0.4` for that line. In a file without the feature, every form stays the error it is in 0.1.0
 (`XINI2307`, `XINI2302`, `XINI2202`), reported as `XINI0228` where recognition applies: the operator node with an
-operand of type `bigint`, `decimal` or a temporal type, and the type name `i128` or `u128`.
+operand of type `bigint`, `decimal` or a temporal type, and the type name `i128` or `u128` where the file has no type of
+that name.
 
 ## Compatibility
 

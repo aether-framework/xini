@@ -1,0 +1,12 @@
+[conf/base.xini]
+x 2:1-2:2
+  overridden by other/top.xini 3:1-3:2
+[near.xini]
+x 3:1-3:2
+  overrides other/base.xini 2:1-2:2
+[other/base.xini]
+x 2:1-2:2
+  overridden by near.xini 3:1-3:2
+[other/top.xini]
+x 3:1-3:2
+  overrides conf/base.xini 2:1-2:2

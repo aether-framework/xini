@@ -197,5 +197,5 @@ script {
     fn f() -> string { "abc }
 }
 ---
-error XINI2001 3:1
 error XINI2009 4:24
+error XINI2100 4:29

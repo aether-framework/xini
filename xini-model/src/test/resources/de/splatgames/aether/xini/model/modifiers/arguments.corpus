@@ -7,4 +7,4 @@ deprecated("") fn f() = 1
 ---
 file complete=true
 error XINI1305 2:12
-warning XINI2015 2:1
+warning XINI2015 2:16

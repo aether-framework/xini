@@ -1,0 +1,548 @@
+===
+var-is-let-mut
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        var price = 4;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+var-changed-later
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        var price = 4;
+        price += 1;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+var-with-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        var price: int = 4;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+var-in-a-loop
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        var sum = 0;
+        for i in 0..count { sum += i; }
+        sum
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+val-is-let
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        val price = 4;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+var-in-an-expression
+:error
+===
+#xini 1
+#scripts allow
+a = ${ var n = 1; n }
+---
+error XINI2106 3:8
+===
+var-as-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let var = 4;
+        var + count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:13
+error XINI2106 6:9
+===
+null-as-a-value
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let price: int? = null;
+        price.unwrap_or(4) * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:27
+===
+nil-compared
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        if count == nil { 1 } else { 2 }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:21
+===
+void-as-a-value
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let price = void;
+        price
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:21
+===
+void-as-a-result
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn log() -> void { }
+}
+a: int = ${ 1 }
+---
+error XINI2106 4:17
+===
+new-before-a-call
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct Port { number: int }
+    impl Port {
+        fn of(number: int) -> Port { Port { number: number } }
+    }
+    fn cost(count: int) -> int {
+        let port = new Port::of(80);
+        port.number * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 9:20
+===
+new-before-a-struct
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct Port { number: int }
+    impl Port {
+        fn of(number: int) -> Port { Port { number: number } }
+    }
+    fn cost(count: int) -> int {
+        let port = new Port { number: 80 };
+        port.number * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 9:20
+===
+ref-before-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let price = ref count;
+        price
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:21
+===
+move-before-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let price = move count;
+        price
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:21
+===
+unsafe-before-a-block
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        let price = unsafe { 4 };
+        price
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:21
+===
+class-with-a-body
+:error
+===
+#xini 1
+#scripts allow
+script {
+    class Port {
+        number: int;
+        fn next(self) -> int { self.number + 1 }
+    }
+    fn one() -> int { 1 }
+}
+a: int = ${ one() }
+---
+error XINI2106 4:5
+===
+interface-with-a-body
+:error
+===
+#xini 1
+#scripts allow
+script {
+    interface Port { number: int }
+    fn one() -> int { 1 }
+}
+a: int = ${ one() }
+---
+error XINI2106 4:5
+===
+byte-as-a-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn next(n: byte) -> int { 1 }
+}
+a: int = ${ 1 }
+---
+error XINI2106 4:16
+===
+short-as-a-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn next(n: short) -> int { n + 1 }
+}
+a: int = ${ 1 }
+---
+error XINI2106 4:16
+===
+short-before-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        short price = 4;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+ref-before-a-parameter
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn next(ref n: int) -> int { n + 1 }
+}
+a: int = ${ next(1) }
+---
+error XINI2106 4:13
+===
+unsafe-before-a-function
+:error
+===
+#xini 1
+#scripts allow
+script {
+    unsafe fn next() -> int { 1 }
+    fn one() -> int { 1 }
+}
+a: int = ${ one() }
+---
+error XINI2106 4:5
+===
+function-is-fn
+:error
+===
+#xini 1
+#scripts allow
+script {
+    function next(n: int) -> int { n + 1 }
+}
+a: int = ${ next(1) }
+---
+error XINI2106 4:5
+===
+def-is-fn
+:error
+===
+#xini 1
+#scripts allow
+script {
+    def next(n: int) -> int { n + 1 }
+}
+a: int = ${ next(1) }
+---
+error XINI2106 4:5
+===
+func-is-fn
+:error
+===
+#xini 1
+#scripts allow
+script {
+    func next(n: int) -> int { n + 1 }
+}
+a: int = ${ next(1) }
+---
+error XINI2106 4:5
+===
+function-in-an-impl
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct Port { number: int }
+    impl Port {
+        def next(self) -> int { self.number + 1 }
+    }
+}
+a: int = ${ Port { number: 1 }.next() }
+---
+error XINI2106 6:9
+===
+elif-is-else-if
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        if count > 2 { 1 } elif count > 1 { 2 } else { 3 }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:28
+===
+elseif-is-else-if
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        if count > 2 { 1 } elseif count > 1 { 2 } else { 3 }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:28
+===
+switch-is-match
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        switch count { 1 => 2, _ => 3 }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+switch-in-parentheses
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        switch (count) { 1 => 2, _ => 3 }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+switch-with-cases
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        switch (count) {
+            case 1: 2
+            default: 3
+        }
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2106 5:9
+===
+type-before-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn cost(count: int) -> int {
+        int price = 4;
+        price * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2100 5:9
+===
+struct-before-a-name
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct Port { number: int }
+    impl Port {
+        fn of(number: int) -> Port { Port { number: number } }
+    }
+    fn cost(count: int) -> int {
+        Port port = Port { number: 80 };
+        port.number * count
+    }
+}
+cost: int = ${ cost(2) }
+---
+error XINI2100 9:9
+===
+var-with-a-tuple
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        var (x, b) = (1, 2);
+        x + b
+    }
+}
+---
+error XINI2106 5:9
+===
+var-mut
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        var mut n = 1;
+        n += 1;
+        n
+    }
+}
+---
+error XINI2106 5:9
+===
+val-that-changes
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        val n = 1;
+        n += 1;
+        n
+    }
+}
+---
+error XINI2106 5:9
+===
+words-that-stay-names
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn switch(n: int) -> int { n }
+    fn def(function: int, elif: int) -> int { function + elif }
+}
+a = ${ let func = switch(1); let elseif = def(func, 2); elseif }
+---

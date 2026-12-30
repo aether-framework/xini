@@ -1,0 +1,9 @@
+#xini 1.1
+#module shop
+#scripts allow
+script {
+  pub struct Price { cents: int }
+  pub enum Size { Small, Large }
+  pub fn doubled() -> int { Price { cents: 4 }.twice() }
+  pub fn base() -> int { Size::base() }
+}

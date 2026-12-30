@@ -98,6 +98,18 @@ public final class ConditionReports {
     }
 
     /**
+     * Reports an invalid symbol in an expression.
+     *
+     * @param expression symbol expression
+     * @param name reconstructed symbol name
+     * @since 0.2.0
+     */
+    void invalidName(@NotNull final ConditionExpressionView expression, @NotNull final String name) {
+        this.report(XiniPreprocessCodes.INVALID_SYMBOL_NAME, expression.syntax().span(),
+                Arg.code("text", ModelReports.bounded(name)));
+    }
+
+    /**
      * Reports a file definition in a reserved namespace.
      *
      * @param token symbol-name token
@@ -322,6 +334,7 @@ public final class ConditionReports {
         for (final Suggestion suggestion : original.suggestions()) {
             builder.suggest(suggestion);
         }
+        builder.payload(original.payload());
         this.diagnostics.emit(builder.build());
     }
 

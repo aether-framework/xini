@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="read-your-first-configuration" title="Read your first configuration file">
-    <link-summary>Load a five-line configuration file in Java, print two values, then see how XINI reports a typo.</link-summary>
+    <link-summary id="summary">Load a five-line configuration file in Java, print two values, then see how XINI reports a typo.</link-summary>
+    <web-summary rel="summary"/>
     <p>Write a Java program that reads where the game server harbor listens, and see the report for a value of the
         wrong type. You need a JDK of version %java% or later and a Maven or Gradle project.</p>
     <procedure title="Load the file and read two values" id="load-and-read">

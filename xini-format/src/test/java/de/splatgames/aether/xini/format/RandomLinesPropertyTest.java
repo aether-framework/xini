@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -67,6 +68,7 @@ final class RandomLinesPropertyTest {
     @Timeout(value = 60, unit = TimeUnit.SECONDS)
     @DisplayName("six thousand deterministic random files never expose unverified output")
     void randomFilesRemainSafeAndStable() {
+        final List<String> keptWhole = new ArrayList<>();
         for (long seed = 1; seed <= 3; seed++) {
             final Random random = new Random(seed);
             for (int sample = 0; sample < 2_000; sample++) {
@@ -93,6 +95,10 @@ final class RandomLinesPropertyTest {
                 final XiniFormatResult result = formatter.format(unit(name, input));
                 final String label = "seed=" + seed + ", sample=" + sample + ", profile=" + profile;
 
+                if (result.diagnostics().stream().flatMap(diagnostic -> diagnostic.notes().stream()).anyMatch(
+                        note -> note.message().toPlainString().startsWith("another layout of this file"))) {
+                    keptWhole.add(label);
+                }
                 assertThat(result.diagnostics()).as(label).allSatisfy(diagnostic ->
                         assertThat(diagnostic.severity()).isNotEqualTo(Severity.BUG));
                 final XiniFormatOptions structuralOptions =
@@ -108,6 +114,8 @@ final class RandomLinesPropertyTest {
                 }
             }
         }
+        // a layout changes the end of a list without its bracket in this one only, so another one is a mistake
+        assertThat(keptWhole).containsExactly("seed=3, sample=1844, profile=0");
     }
 
     @NotNull

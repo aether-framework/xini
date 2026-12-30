@@ -23,8 +23,12 @@ import org.jetbrains.annotations.Contract;
  * Identifies the resolver kind that supplied a loaded file.
  *
  * <p>The kind describes the answering resolver, not the resource identity's scheme. File-system, class-path and memory
- * members retain exact raw bytes. A host resolver supplies decoded text only. Writability is decided by the store
+ * members retain exact raw bytes, and so does a module of the standard library, which XINI reads from its own jar. A
+ * host resolver supplies decoded text only. Writability is decided by the store
  * rather than by this classification.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Thread safety</h2>
  * Enum constants are immutable and thread-safe.
@@ -54,12 +58,19 @@ public enum OriginKind {
     /**
      * Indicates decoded text supplied by a host resolver, which is never a write target.
      */
-    HOST;
+    HOST,
+
+    /**
+     * Indicates a module of the standard library, read from XINI's own jar and never a write target.
+     *
+     * @since 0.2.0
+     */
+    LIBRARY;
 
     /**
      * Reports whether XINI observed the exact source bytes.
      *
-     * @return {@code true} for file-system, class-path and XINI memory origins
+     * @return {@code true} for file-system, class-path, XINI memory and standard library origins
      */
     @Contract(pure = true)
     public boolean hasRawBytes() {

@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal")
 class XiniLoadResultTest {
 
     /**

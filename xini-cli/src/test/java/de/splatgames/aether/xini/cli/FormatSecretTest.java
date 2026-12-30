@@ -66,10 +66,10 @@ class FormatSecretTest {
         final CliRun check = CliRun.run(directory, "format", "--check", ".");
         final CliRun format = CliRun.run(directory, "format", ".");
         assertAll(
-                () -> assertThat(check.status()).isEqualTo(1),
+                () -> assertThat(check.status()).isEqualTo(5),
                 () -> assertThat(check.err()).contains("XINI7105").contains("XINI0010"),
                 () -> assertThat(check.out() + check.err()).doesNotContain(MARKER),
-                () -> assertThat(format.status()).isEqualTo(1),
+                () -> assertThat(format.status()).isEqualTo(5),
                 () -> assertThat(format.out() + format.err()).doesNotContain(MARKER),
                 () -> assertThat(Files.readString(directory.resolve("plain.xini")))
                         .isEqualTo("#xini 1\nsecret s: int = " + MARKER + "\n"));

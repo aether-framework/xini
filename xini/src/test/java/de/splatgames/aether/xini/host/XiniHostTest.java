@@ -147,6 +147,17 @@ class XiniHostTest {
                 () -> assertThat(rendered).isNotEmpty().doesNotContain("hunter2"));
     }
 
+    @Test
+    @DisplayName("a rendering with shortened messages says so once")
+    void hostRendererShowsTheNoteAboutShortenedMessagesOnce() {
+        final XiniLoadResult result = Xini.tryLoad(XiniSource.text(
+                "note.xini", "#xini 1\nsecret s: int = \"hunter2\"\nn: bool = maybe\n[broken\n"));
+
+        final String rendered = XiniHost.render(result.diagnostics(), HumanRenderer.forTesting());
+
+        assertThat(rendered.split("some messages are shortened", -1)).hasSize(2);
+    }
+
     /**
      * Loads a file whose typed key holds a value of the wrong kind.
      *

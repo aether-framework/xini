@@ -1,0 +1,7 @@
+#xini 1
+#if false
+x = 1
+#elifdef S
+x = 2
+#endif
+y = 3

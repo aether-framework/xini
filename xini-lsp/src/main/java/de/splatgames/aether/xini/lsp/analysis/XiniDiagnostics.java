@@ -18,13 +18,10 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
-import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
-import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
@@ -33,21 +30,28 @@ import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
+import de.splatgames.aether.xini.model.doc.DocumentationCheck;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Publishes the diagnostics of the XINI model for an open editor document.
@@ -58,32 +62,35 @@ import java.util.Set;
  * include, condition, modifier, type and value findings and, for files that request scripts, the script checks, with
  * findings in inactive conditional branches demoted the way the model demotes them. A diagnostic that both checks
  * reach is published once. The host's own parse reports nothing, so no finding is published twice. No script runs.
+ * When neither check reports an error, the documentation check follows, as {@code xini check} runs it: links, tags,
+ * limits and secret values of doc comments, at the default lint levels and under the limits of the check. The editor
+ * loads no example of a doc comment, so {@code XINI0125} reports only an example without a {@code #xini} marker.
+ * The load is kept for the requests that follow at the same document, such as the first one for quick fixes.
  *
  * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
  * open document that includes it and removes equal ones. A document that does not resolve yields no diagnostics.
  *
- * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
+ * <p>A text of the XINI library, opened under its {@code xini:} address, is not checked: it declares functions without
+ * bodies, which no configuration may do, and the user cannot change it.
+ *
+ * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
- * the editor settings (see {@link EditorSymbols}) are seen. When one of the diagnostics of the check fails it, hidden
- * ones included, and a file of the load holds the word {@code secret} or one close to it, or a modifier is unknown or
- * reserved, every shown diagnostic of the check is published in the summary form of {@link SecretSummaries}, the rule
- * the library applies when it renders such a load, because a message can quote secret text that no mask of the source
- * covers. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
- * {@link DiagnosticTag#UNNECESSARY}, which clients grey. And one check publishes at most {@link #MAX_DIAGNOSTICS}
- * diagnostics, the most severe first, followed by one {@code XINI7201} at the start of the root that counts the rest,
- * over every file of the check.
- *
- * <p>Each open file is checked as its own root: a {@code secret} written by a root summarises the diagnostics of that
- * root's check, but not the check of an included file that is open too, which publishes what a load of that file alone
- * would report. The client already holds the text of every open file.
+ * the editor settings (see {@link EditorSymbols}) are seen. Every message is published in full, also in a file that
+ * holds a secret: the file is open in the editor, so there is nothing to hide from it. No diagnostic is written to a
+ * log. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
+ * {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document that nothing uses is greyed by one
+ * {@code XINI7202} hint with the same tag, unless the document has an error. A local variable whose value only goes
+ * back in the next statement has one {@code XINI7206} hint. And one check publishes at most
+ * {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at the start of the
+ * root that counts the rest, over every file of the check.
  *
  * <p>Nothing is caught: a cancellation of a superseded revision travels to the host, which publishes nothing for it,
  * and any other exception is reported by the host as a provider failure. The collection, translation and emission poll
  * the context's cancellation every 1,024 diagnostics.
  *
  * <h2>Thread safety</h2>
- * Stateless and thread-safe; all state of a call lives in its load.
+ * Thread-safe, and without a state of its own; all state of a call lives in its load.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -92,10 +99,10 @@ import java.util.Set;
 public final class XiniDiagnostics implements DiagnosticsProvider {
 
     /**
-     * The shared stateless provider.
+     * The shared stateless provider, whose messages hold nothing but what they say.
      */
     @NotNull
-    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics();
+    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics(() -> false);
 
     /**
      * Largest number of diagnostics one check publishes, inactive hints included, before the {@code XINI7201} that
@@ -107,20 +114,52 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     public static final int MAX_DIAGNOSTICS = 1_000;
 
     /**
-     * Message of an uncoded diagnostic in a check whose diagnostics are shown as summaries.
-     */
-    @NotNull
-    private static final String UNCODED_SUMMARY = "internal error";
-
-    /**
      * Number of diagnostics between cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Prevents construction outside the shared instance.
+     * Tells whether the client asks for a mark behind a backquote inside a name or a value.
+     *
+     * @since 0.2.0
      */
-    private XiniDiagnostics() {
+    @NotNull
+    private final BooleanSupplier marks;
+
+    /**
+     * Creates a provider.
+     *
+     * @param marks tells whether the client asks for the marks
+     */
+    private XiniDiagnostics(@NotNull final BooleanSupplier marks) {
+        this.marks = marks;
+    }
+
+    /**
+     * Creates the provider of a server whose client may ask for marks in the messages.
+     *
+     * <p>A name or a value stands between backquotes in a message. A marked message has the invisible character
+     * U+2060 behind each backquote that is part of the name or the value.
+     *
+     * @param marks tells whether the client asks for them; the answer must not change after the first check
+     * @return the provider
+     * @throws NullPointerException if {@code marks} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract("_ -> new")
+    public static XiniDiagnostics marking(@NotNull final BooleanSupplier marks) {
+        return new XiniDiagnostics(Objects.requireNonNull(marks, "marks"));
+    }
+
+    /**
+     * Reports whether the messages of this provider have the marks.
+     *
+     * @return whether the client asks for them
+     * @since 0.2.0
+     */
+    boolean isMarking() {
+        return this.marks.getAsBoolean();
     }
 
     /**
@@ -137,50 +176,179 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         Objects.requireNonNull(diagnostics, "diagnostics");
         final Cancellation cancellation = context.cancellation();
         cancellation.checkCancelled();
-        final XiniEditorLoad load = XiniEditorLoad.open(context);
-        if (!load.isLoaded()) {
+        final List<Diagnostic> library = LibraryDocument.diagnostics(context);
+        if (library != null) {
+            final List<Diagnostic> kept = bound(library, cancellation);
+            kept.forEach(diagnostics::emit);
+            if (kept.size() < library.size()) {
+                diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
+                        XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", library.size() - kept.size())))
+                        .build());
+            }
             return;
         }
-        final Set<Diagnostic> collected = new LinkedHashSet<>(load.evaluator().accumulated(
-                XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
-        collected.addAll(load.evaluator().accumulated(
-                XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
-        final List<Diagnostic> filtered = new ArrayList<>(collected.size());
-        int count = 0;
-        for (final Diagnostic diagnostic : collected) {
-            if (count++ % POLL_INTERVAL == 0) {
-                cancellation.checkCancelled();
+        final List<Diagnostic> shown = new ArrayList<>();
+        final Set<String> greyed = new HashSet<>();
+        final boolean isMarked = this.isMarking();
+        final boolean isUnread;
+        // the requests at the document go on with this load
+        try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+            if (!load.isLoaded()) {
+                return;
             }
-            if (!isHidden(diagnostic.code())) {
-                filtered.add(diagnostic);
-            }
-        }
-        final List<Diagnostic> shown;
-        if (SecretSummaries.summarise(load.graph(), DiagnosticList.of(new ArrayList<>(collected)), cancellation)) {
-            shown = new ArrayList<>(filtered.size());
-            count = 0;
-            for (final Diagnostic diagnostic : filtered) {
-                if (count++ % POLL_INTERVAL == 0) {
-                    cancellation.checkCancelled();
+            isUnread = load.leavesScriptsUnread();
+            for (final Diagnostic diagnostic : shown(load, cancellation)) {
+                if (isUnread && diagnostic.code() == XiniLspCodes.UNUSED_NAME) {
+                    // a script that is not read may hold the use, or an error that leaves the use open
+                    continue;
                 }
-                shown.add(summary(diagnostic));
+                final Diagnostic translated = HostDiagnostics.translate(diagnostic, load, isMarked);
+                if (load.isThroughDoor() && !isOwn(translated, context)) {
+                    // the door and the other parts of the module have messages of their own
+                    continue;
+                }
+                shown.add(translated);
+                greyed.add(place(translated));
             }
-        } else {
-            shown = filtered;
         }
-        shown.addAll(inactiveHints(load));
+        // text that does nothing is grey as a help, so it is greyed also where the library checks no script
+        if (isUnread) {
+            try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
+                for (final Diagnostic diagnostic : shown(help, cancellation)) {
+                    if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH
+                            && (isUnused(diagnostic) || diagnostic.code() == XiniLspCodes.REDUNDANT_VARIABLE
+                            || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
+                        final Diagnostic translated = HostDiagnostics.translate(diagnostic, help, isMarked);
+                        if ((!help.isThroughDoor() || isOwn(translated, context)) && greyed.add(place(translated))) {
+                            shown.add(translated);
+                        }
+                    }
+                }
+            }
+        }
         final List<Diagnostic> kept = bound(shown, cancellation);
-        count = 0;
+        int count = 0;
         for (final Diagnostic diagnostic : kept) {
             if (count++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            diagnostics.emit(HostDiagnostics.translate(diagnostic, load));
+            diagnostics.emit(diagnostic);
         }
         if (kept.size() < shown.size()) {
             diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
                     XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
         }
+    }
+
+    /**
+     * Collects what a load has to say about its files.
+     *
+     * @param load the load
+     * @param cancellation cancellation of the request
+     * @return the diagnostics, on the load's own source map
+     * @since 0.2.0
+     */
+    @NotNull
+    private static List<Diagnostic> shown(@NotNull final XiniEditorLoad load,
+                                          @NotNull final Cancellation cancellation) {
+        final Set<Diagnostic> collected = new LinkedHashSet<>(load.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+        collected.addAll(load.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+        if (collected.stream().noneMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
+            // the check resolves links against the model, which a load with errors does not have
+            collected.addAll(DocumentationCheck.check(load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key()),
+                    load.evaluator().get(XiniModelQueries.SNAPSHOT, load.key()), Map.of(), null, cancellation));
+        }
+        final List<Diagnostic> filtered = new ArrayList<>(collected.size());
+        final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
+        int count = 0;
+        for (final Diagnostic diagnostic : collected.stream().map(MissingPieces::atLineEnd).toList()) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            if (!isHidden(diagnostic.code()) && !isAllowed(diagnostic, allowed)) {
+                filtered.add(diagnostic);
+            }
+        }
+        filtered.addAll(inactiveHints(load));
+        final List<Diagnostic> shown = new ArrayList<>(UnusedNames.complete(load, filtered));
+        shown.addAll(PreludeHints.hints(load));
+        shown.addAll(RedundantVariables.hints(load, filtered));
+        return shown;
+    }
+
+    /**
+     * Names what a diagnostic is about, so that two readings of a file report it once.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @return its code and place
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String place(@NotNull final Diagnostic diagnostic) {
+        return diagnostic.code() + " " + diagnostic.anchorSpan();
+    }
+
+    /**
+     * Reports whether a diagnostic stands in the context's own document.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @param context the context of the request
+     * @return whether its anchor is in the document's unit
+     * @since 0.2.0
+     */
+    private static boolean isOwn(@NotNull final Diagnostic diagnostic, @NotNull final FeatureContext context) {
+        final Span anchor = diagnostic.anchorSpan();
+        return anchor != null && anchor.unit().equals(context.unit().id());
+    }
+
+    /**
+     * Reports whether a diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostic the diagnostic
+     * @return whether it is the warning about an unused value or variable
+     * @since 0.2.0
+     */
+    private static boolean isUnused(@NotNull final Diagnostic diagnostic) {
+        return "XINI2801".equals(String.valueOf(diagnostic.code()));
+    }
+
+    /**
+     * Reports whether any diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostics the diagnostics
+     * @return whether one is
+     * @since 0.2.0
+     */
+    private static boolean hasUnused(@NotNull final Collection<Diagnostic> diagnostics) {
+        for (final Diagnostic diagnostic : diagnostics) {
+            if (isUnused(diagnostic)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether {@code @allow("unused")} silences a diagnostic.
+     *
+     * @param diagnostic the diagnostic
+     * @param allowed the items that carry the attribute
+     * @return whether it is {@code XINI2801} inside one of the items
+     * @since 0.2.0
+     */
+    private static boolean isAllowed(@NotNull final Diagnostic diagnostic, @NotNull final List<Span> allowed) {
+        if (allowed.isEmpty() || !isUnused(diagnostic) || diagnostic.labels().isEmpty()) {
+            return false;
+        }
+        final Span span = diagnostic.labels().getFirst().span();
+        for (final Span item : allowed) {
+            if (item.contains(span)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -195,7 +363,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      */
     @NotNull
     private static List<Diagnostic> inactiveHints(@NotNull final XiniEditorLoad load) {
-        final XiniDocument root = load.graph().root();
+        final XiniDocument root = load.own();
         if (root == null) {
             return List.of();
         }
@@ -274,28 +442,5 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 || code == XiniScriptCodes.HOST_FUNCTION_NOT_REGISTERED
                 || code == XiniScriptCodes.HOST_SIGNATURE_DIFFERS
                 || code == XiniScriptCodes.CAPABILITY_NOT_GRANTED;
-    }
-
-    /**
-     * Returns one diagnostic of a failed check that may hold a secret, in summary form.
-     *
-     * <p>A coded diagnostic gets the form the library gives it when it renders such a load. An uncoded one, a defect
-     * report of the framework, keeps only its severity, its label spans and a fixed message.
-     *
-     * @param diagnostic filtered diagnostic of the check
-     * @return the summary diagnostic
-     */
-    @NotNull
-    private static Diagnostic summary(@NotNull final Diagnostic diagnostic) {
-        final DiagnosticCode code = diagnostic.code();
-        if (code != null) {
-            return SecretSummaries.summary(diagnostic, code);
-        }
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), Message.text(UNCODED_SUMMARY));
-        for (final Label label : diagnostic.labels()) {
-            Objects.requireNonNull(builder.label(new Label(
-                    label.span(), null, label.style())), "summary builder");
-        }
-        return builder.build();
     }
 }

@@ -4,7 +4,7 @@ error[XINI2007]: `${` inside a script; this is already script context
 3 | script { const A: int = ${ 1 }; }
   |                         ^^
 
-error[XINI2100]: expected `;`, found integer
+error[XINI2100]: missing `;` before the integer
  --> mem:/input.xini:3:28
   |
 3 | script { const A: int = ${ 1 }; }

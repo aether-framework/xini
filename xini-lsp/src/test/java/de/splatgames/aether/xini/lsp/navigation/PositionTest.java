@@ -66,7 +66,8 @@ final class PositionTest {
             final Hover hover = fixture.analysis().hover(new FilePosition(fixture.file(), 24), Cancellation.none());
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(24, 25));
-            assertThat(hover.contents().value()).startsWith("key ké𝓁: int\nvalue: 2\n");
+            assertThat(hover.contents().value()).startsWith("```xini\nké𝓁\n```\n\n---\n\n**Value:** `2`\n\n"
+                    + "**Type:** `int`\n");
             final Hover key = fixture.analysis().hover(new FilePosition(fixture.file(), 20), Cancellation.none());
             assertThat(key).isNotNull();
             assertThat(key.range()).isEqualTo(TextRange.of(17, 21));

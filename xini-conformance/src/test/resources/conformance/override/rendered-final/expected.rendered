@@ -1,0 +1,18 @@
+error[XINI1600]: port is not open for overriding
+ --> mem:/input.xini:3:10
+  |
+3 | override port = 90
+  |          ^^^^ override refused here
+ ::: mem:/lib.xini:2:1
+  |
+2 | final port = 80
+  | ----- closed definition here
+  |
+  | = help: `port` is `final` in mem:/lib.xini
+  | = note: mem:/lib.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'lib.xini'
+  |          ----------
+
+error: aborting due to 1 previous error

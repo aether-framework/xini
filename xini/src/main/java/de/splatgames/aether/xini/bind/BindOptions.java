@@ -30,10 +30,17 @@ import java.util.Objects;
 /**
  * Configures record binding without changing the configuration state.
  *
- * <p>Defaults use {@link MethodHandles#publicLookup()}, relaxed component names, warnings for unknown keys, and no
- * custom codecs. Withers create immutable copies, and the later of {@link #strict()} and
- * {@link #ignoreUnknownKeys()} determines
- * unknown-key handling. Codec lookup boxes primitive classes and matches an exact class without subtype search.
+ * <p>Defaults use {@link MethodHandles#publicLookup()}, relaxed component names, errors for unknown keys, and no
+ * custom codecs. A key or child section that no record component binds is the error {@code XINI5053}, so a misspelt
+ * key fails binding instead of being passed over; {@link #ignoreUnknownKeys()} and {@link #warnUnknownKeys()} relax
+ * this where a section holds keys for someone else. Withers create immutable copies, and the last of
+ * {@link #strict()}, {@link #warnUnknownKeys()} and {@link #ignoreUnknownKeys()} determines unknown-key handling.
+ * Codec lookup boxes primitive classes and matches an exact class without subtype search. A record codec from
+ * {@link XiniCodecs#recordOf(Class)} that binds a component uses the unknown-key handling of these options.
+ *
+ * <p>Binding and the loader's schema have separate defaults on purpose: a schema allows keys it does not declare
+ * ({@code UnknownKeys.ALLOW}), because it checks a whole file shared by many readers, while binding treats an unbound
+ * key as an error, because a record states everything its section should hold.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=bindLookup :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nport = 8080\n");
@@ -62,7 +69,7 @@ public final class BindOptions {
      */
     @NotNull
     private static final BindOptions DEFAULTS = new BindOptions(
-            MethodHandles.publicLookup(), true, Unknown.WARN, Map.of());
+            MethodHandles.publicLookup(), true, false, Unknown.ERROR, Map.of());
 
     /**
      * Constructor and accessor lookup for record classes.
@@ -74,6 +81,13 @@ public final class BindOptions {
      * Whether snake-case and kebab-case candidates are considered.
      */
     private final boolean relaxedNames;
+
+    /**
+     * Whether enum constants match ignoring case and with {@code -} equal to {@code _}.
+     *
+     * @since 0.2.0
+     */
+    private final boolean relaxedEnums;
 
     /**
      * Unknown-key policy.
@@ -92,13 +106,16 @@ public final class BindOptions {
      *
      * @param lookup record access lookup
      * @param relaxedNames relaxed-name flag
+     * @param relaxedEnums relaxed enum matching flag
      * @param unknown unknown-key policy
      * @param codecs exact codec registrations
      */
     private BindOptions(@NotNull final MethodHandles.Lookup lookup, final boolean relaxedNames,
-                        @NotNull final Unknown unknown, @NotNull final Map<Class<?>, XiniCodec<?>> codecs) {
+                        final boolean relaxedEnums, @NotNull final Unknown unknown,
+                        @NotNull final Map<Class<?>, XiniCodec<?>> codecs) {
         this.lookup = lookup;
         this.relaxedNames = relaxedNames;
+        this.relaxedEnums = relaxedEnums;
         this.unknown = unknown;
         this.codecs = Collections.unmodifiableMap(new LinkedHashMap<>(codecs));
     }
@@ -106,7 +123,7 @@ public final class BindOptions {
     /**
      * Returns the shared default option set.
      *
-     * @return public lookup, relaxed names, unknown-key warnings, and no codecs
+     * @return public lookup, relaxed names, unknown-key errors, and no codecs
      */
     @NotNull
     @Contract(pure = true)
@@ -117,12 +134,31 @@ public final class BindOptions {
     /**
      * Returns a copy that treats unknown direct keys and child sections as errors.
      *
+     * <p>Since 0.2.0 this is the default, so the call only undoes an earlier {@link #warnUnknownKeys()} or
+     * {@link #ignoreUnknownKeys()}.
+     *
      * @return a new strict option set
      */
     @NotNull
     @Contract(value = "-> new", pure = true)
     public BindOptions strict() {
-        return new BindOptions(this.lookup, this.relaxedNames, Unknown.ERROR, this.codecs);
+        return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, Unknown.ERROR, this.codecs);
+    }
+
+    /**
+     * Returns a copy that reports unknown direct keys and child sections as warnings instead of errors.
+     *
+     * <p>A warning does not stop binding: {@code tryBind} returns the record together with the {@code XINI5053}
+     * warnings, and the throwing {@code bind} returns the record and drops them. Use it where extra keys are expected
+     * and should stay visible to a caller that reads the result.
+     *
+     * @return a new warning option set
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public BindOptions warnUnknownKeys() {
+        return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, Unknown.WARN, this.codecs);
     }
 
     /**
@@ -133,7 +169,7 @@ public final class BindOptions {
     @NotNull
     @Contract(value = "-> new", pure = true)
     public BindOptions ignoreUnknownKeys() {
-        return new BindOptions(this.lookup, this.relaxedNames, Unknown.IGNORE, this.codecs);
+        return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, Unknown.IGNORE, this.codecs);
     }
 
     /**
@@ -146,7 +182,8 @@ public final class BindOptions {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public BindOptions withLookup(@NotNull final MethodHandles.Lookup lookup) {
-        return new BindOptions(Objects.requireNonNull(lookup, "lookup"), this.relaxedNames, this.unknown, this.codecs);
+        return new BindOptions(Objects.requireNonNull(lookup, "lookup"), this.relaxedNames, this.relaxedEnums,
+                this.unknown, this.codecs);
     }
 
     /**
@@ -157,7 +194,34 @@ public final class BindOptions {
     @NotNull
     @Contract(value = "-> new", pure = true)
     public BindOptions exactNames() {
-        return new BindOptions(this.lookup, false, this.unknown, this.codecs);
+        return new BindOptions(this.lookup, false, this.relaxedEnums, this.unknown, this.codecs);
+    }
+
+    /**
+     * Returns a copy that matches enum constants as {@code lenient().getEnum} does: ignoring the case of ASCII letters,
+     * treating {@code -} and {@code _} as equal, and ignoring spaces and tabs at the ends.
+     *
+     * <p>{@code very-fast}, {@code Very_Fast} and {@code VERY_FAST} all bind the constant {@code VERY_FAST};
+     * {@code veryfast} does not. The rule applies to enum components, to enums inside {@code Optional}, and to enum
+     * list elements and map values, nested ones included. A text that matches two constants is {@code XINI5007}
+     * naming both. Without this option the exact constant name is required, and the help of {@code XINI5007} names
+     * {@code relaxedEnums()}. An explicit codec for the enum class is not affected.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=bindRelaxedEnums :
+     * final XiniConfig config = Xini.parse("#xini 1\n[game]\nmode = very-fast\n");
+     * final Game game = config.section("game")
+     *         .bind(Game.class, BindOptions.defaults().relaxedEnums());
+     * return game.mode();
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @return a new option set with relaxed enum matching
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public BindOptions relaxedEnums() {
+        return new BindOptions(this.lookup, this.relaxedNames, true, this.unknown, this.codecs);
     }
 
     /**
@@ -195,7 +259,7 @@ public final class BindOptions {
         }
         final LinkedHashMap<Class<?>, XiniCodec<?>> copy = new LinkedHashMap<>(this.codecs);
         copy.put(boxed, codec);
-        return new BindOptions(this.lookup, this.relaxedNames, this.unknown, copy);
+        return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, this.unknown, copy);
     }
 
     /**
@@ -246,13 +310,35 @@ public final class BindOptions {
     }
 
     /**
+     * Reports whether enum constants match with the relaxed rule of {@link #relaxedEnums()}.
+     *
+     * @return {@code true} after {@link #relaxedEnums()}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean relaxesEnums() {
+        return this.relaxedEnums;
+    }
+
+    /**
      * Reports whether unknown keys are binding errors.
      *
-     * @return {@code true} after the effective last {@link #strict()} call
+     * @return {@code true} for the defaults and after the effective last {@link #strict()} call
      */
     @Contract(pure = true)
     public boolean isStrict() {
         return this.unknown == Unknown.ERROR;
+    }
+
+    /**
+     * Reports whether unknown keys are binding warnings.
+     *
+     * @return {@code true} after the effective last {@link #warnUnknownKeys()} call
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean warnsUnknownKeys() {
+        return this.unknown == Unknown.WARN;
     }
 
     /**
@@ -294,7 +380,8 @@ public final class BindOptions {
             return true;
         }
         if (!(other instanceof final BindOptions that) || this.lookup != that.lookup
-                || this.relaxedNames != that.relaxedNames || this.unknown != that.unknown
+                || this.relaxedNames != that.relaxedNames || this.relaxedEnums != that.relaxedEnums
+                || this.unknown != that.unknown
                 || this.codecs.size() != that.codecs.size()) {
             return false;
         }
@@ -314,6 +401,7 @@ public final class BindOptions {
     @Override
     public int hashCode() {
         int hash = 31 * System.identityHashCode(this.lookup) + Boolean.hashCode(this.relaxedNames);
+        hash = 31 * hash + Boolean.hashCode(this.relaxedEnums);
         hash = 31 * hash + this.unknown.text.hashCode();
         int codecHash = 0;
         for (final Map.Entry<Class<?>, XiniCodec<?>> entry : this.codecs.entrySet()) {
@@ -325,7 +413,7 @@ public final class BindOptions {
     /**
      * Returns a bounded value-free option summary.
      *
-     * @return lookup, name policy, unknown-key policy and registered class names
+     * @return lookup, name policy, enum policy, unknown-key policy and registered class names
      */
     @NotNull
     @Override
@@ -341,6 +429,7 @@ public final class BindOptions {
         }
         classes.append(']');
         return "BindOptions[lookup=" + lookupName + ", names=" + (this.relaxedNames ? "relaxed" : "exact")
+                + ", enums=" + (this.relaxedEnums ? "relaxed" : "exact")
                 + ", unknownKeys=" + this.unknown.text + ", codecs=" + classes + ']';
     }
 

@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="change-and-save-a-configuration" title="Change and save a configuration">
-    <link-summary>Change values while your application runs and write them back without losing comments or layout.</link-summary>
+    <link-summary id="summary">Change values while your application runs and write them back without losing comments or layout.</link-summary>
+    <web-summary rel="summary"/>
     <p>Change a value while your application runs and write it back into its file, with every comment and blank line
         kept.</p>
     <chapter title="Before you start" id="before-you-start">
@@ -74,9 +75,22 @@
     </chapter>
     <chapter title="Choose the unit of a written quantity" id="unit-of-a-written-quantity">
         <p>The save writes a <tooltip term="quantity">quantity</tooltip> that you set as a literal in a
-            <tooltip term="unit">unit</tooltip> of its type. A literal keeps its unit when the changed count is whole
-            in it, as <code>sec</code> for 80 ticks. Otherwise the save uses the largest unit that holds the count
-            exactly, and the base unit for zero.
+            <tooltip term="unit">unit</tooltip> of its type. A quantity that names a unit of its own, such as
+            <code>3lb</code>, is written in that unit. A count without a unit takes the units of the old literal: as
+            whole amounts when they hold it, so <code>1minute30sec</code> set to two minutes is written as
+            <code>2minute</code>, and otherwise as one amount with a short fraction in the largest old unit, so
+            <code>1.5kg</code> set to 2500 g is written as <code>2.5kg</code>. The amount must be at least 1 and have
+            at most three digits after the point, or as many as the old literal had. An amount below 1 is written
+            only where the old literal had one, so <code>0.5kg</code> set to 250 g is written as
+            <code>0.25kg</code>. When no old unit qualifies, the save uses the largest unit that holds the count
+            exactly, the base unit for zero. Digit groups of the old literal, as in <code>1_000kg</code>, are kept
+            only in a literal in the old units. A quantity equal to the old one changes nothing, whatever unit it
+            names. The rule holds for each element of a list and each value of a map, of quantities and of sizes:
+            an element follows the old element at its position, a map value the old value of its key. A list or map
+            on one line is written again with one space after each comma. An element of a nested list or map and a
+            map value under a new key are written in the largest unit that holds them exactly. The built-in
+            <code>duration</code> is the exception: it keeps its unit only when the unit divides the new value, so
+            <code>90s</code> never becomes <code>1.5min</code>.
             <a href="read-quantities-as-records.topic#write-a-quantity-back">Read quantities as records</a> shows
             the call.</p>
     </chapter>

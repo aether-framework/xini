@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -32,6 +33,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
@@ -53,6 +55,14 @@ import java.util.Objects;
  * XINI grammar; a file at INI level uses the grammar of the selected loader profile. The profile retained in the
  * options of a XINI-level document has no effect on its syntax. The tree and text stay in the document layer;
  * resolved snapshots contain neither. Instances are immutable and thread-safe.
+ *
+ * <h2>An advanced API built on Aether Nodes</h2>
+ * A document is the syntax layer of XINI, and it speaks the types of the framework it is built on: its source unit,
+ * syntax tree and diagnostic list are framework types, an operation takes a framework cancellation token, and a
+ * cancelled operation throws the framework's cancellation exception. It is meant for tools such as formatters, editors
+ * and analysers that work with the framework anyway. It is experimental and may change in a minor release. An
+ * application that loads and reads configuration uses the facade {@code de.splatgames.aether.xini.Xini} instead, which
+ * states no framework type.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->
@@ -158,6 +168,27 @@ public final class XiniDocument {
     }
 
     /**
+     * Copies a document into another source map.
+     *
+     * @param source document to copy
+     * @param unit unit with the id and text of the document's unit
+     * @since 0.2.0
+     */
+    private XiniDocument(@NotNull final XiniDocument source, @NotNull final SourceUnit unit) {
+        this.image = source.image;
+        this.detection = source.detection;
+        this.unit = unit;
+        this.options = source.options;
+        this.retainedProfile = source.retainedProfile;
+        this.iniSectionSeparator = source.iniSectionSeparator;
+        this.markerRequired = source.markerRequired;
+        this.edited = source.edited;
+        this.syntax = source.syntax;
+        this.diagnostics = source.diagnostics;
+        this.hash = source.hash;
+    }
+
+    /**
      * Parses standalone text without cancellation.
      *
      * @param name source display name used for level detection
@@ -189,7 +220,7 @@ public final class XiniDocument {
         final SourceText source = SourceText.of(name, text);
         final SourceUnit unit = SourceUnit.standalone(source);
         final LevelDetection detection = XiniLanguage.detectLevel(source, null, name);
-        final XiniParseOptions options = languageOptions(detection.level(), XiniProfile.INI_1, SyntaxLimits.defaults());
+        final XiniParseOptions options = languageOptions(detection, XiniProfile.INI_1, SyntaxLimits.defaults());
         final XiniParse parse = languageFor(detection.level(), options).parse(unit, cancellation);
         return new XiniDocument(null, detection, unit, options, XiniProfile.INI_1,
                 XiniLoadOptions.NO_INI_SECTION_SEPARATOR, false, false, parse);
@@ -221,16 +252,99 @@ public final class XiniDocument {
         final LevelDetection detection = XiniLanguage.detectLevel(
                 image.text(), options.forcedLevel(), image.text().name());
         final XiniParseOptions parseOptions = languageOptions(
-                detection.level(), options.profile(), options.syntaxLimits());
+                detection, options.profile(), options.syntaxLimits());
         final XiniParse parse = languageFor(detection.level(), parseOptions).parse(unit, cancellation);
         return new XiniDocument(image, detection, unit, parseOptions, options.profile(),
                 options.iniSectionSeparator(), options.isMarkerRequired(), false, parse);
     }
 
     /**
+     * Builds the document of a loaded image from a parse of its text.
+     *
+     * @param image image to load
+     * @param unit source unit whose text equals the image text
+     * @param options options of the load
+     * @param parse parse of the same text, of any unit
+     * @return the document that {@link #parse(XiniFileImage, SourceUnit, XiniLoadOptions, Cancellation)} gives, or
+     *         {@code null} when the parse is one of another text, level or grammar
+     * @since 0.2.0
+     */
+    @Nullable
+    static XiniDocument ofParse(@NotNull final XiniFileImage image, @NotNull final SourceUnit unit,
+                                @NotNull final XiniLoadOptions options, @NotNull final XiniParse parse) {
+        if (!unit.text().equals(image.text()) || !parse.isParseOf(image.text())) {
+            return null;
+        }
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                image.text(), options.forcedLevel(), image.text().name());
+        final XiniParseOptions parseOptions = languageOptions(
+                detection, options.profile(), options.syntaxLimits());
+        // one language object stands for one grammar, which the options of a library file do not tell
+        return parse.language() != languageFor(detection.level(), parseOptions) ? null
+                : new XiniDocument(image, detection, unit, parseOptions, options.profile(),
+                        options.iniSectionSeparator(), options.isMarkerRequired(), false, parse.withUnit(unit));
+    }
+
+    /**
+     * Reports whether parsing a loaded image would give this document again.
+     *
+     * @param candidate image to parse
+     * @param target source unit of the image
+     * @param choices options of the load
+     * @return whether content, unit id and every parsing choice are the same
+     * @since 0.2.0
+     */
+    boolean isParseOf(@NotNull final XiniFileImage candidate, @NotNull final SourceUnit target,
+                      @NotNull final XiniLoadOptions choices) {
+        final XiniLevel forced = this.detection.reason() == LevelDetection.Reason.FORCED ? this.level() : null;
+        return !this.edited && candidate.equals(this.image) && target.id().equals(this.unit.id())
+                && target.text().equals(candidate.text()) && forced == choices.forcedLevel()
+                && this.retainedProfile == choices.profile() && this.options.limits().equals(choices.syntaxLimits())
+                && this.iniSectionSeparator == choices.iniSectionSeparator()
+                && this.markerRequired == choices.isMarkerRequired();
+    }
+
+    /**
+     * Returns this document with the same unit of another source map.
+     *
+     * <p>Spans name a unit by its id, so tree and diagnostics stay valid without a copy.
+     *
+     * @param target unit with the id and text of this document's unit
+     * @return the document of that unit
+     * @throws IllegalArgumentException if the id or the text differs
+     * @since 0.2.0
+     */
+    @NotNull
+    XiniDocument rebased(@NotNull final SourceUnit target) {
+        if (!target.id().equals(this.unit.id()) || !target.text().equals(this.unit.text())) {
+            throw new IllegalArgumentException("the unit must have the id and the text of the document");
+        }
+        return new XiniDocument(this, target);
+    }
+
+    /**
+     * Returns an edited copy reparsed with the retained source and language choices, without cancellation.
+     *
+     * <p>Behaves like {@link #withText(String, Cancellation)} with {@link Cancellation#NONE}, for a caller that never
+     * cancels an edit.
+     *
+     * @param text complete edited decoded text
+     * @return a new immutable edited document
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws de.splatgames.aether.nodes.source.SourceLimitException if {@code text} exceeds the framework source limit
+     * @since 0.2.0
+     */
+    @NotNull
+    @CheckReturnValue
+    public XiniDocument withText(@NotNull final String text) {
+        return this.withText(text, Cancellation.NONE);
+    }
+
+    /**
      * Returns an edited copy reparsed with the retained source and language choices.
      *
-     * <p>Level detection runs again so adding or removing a marker can change an automatically selected level. A
+     * <p>Level detection runs again so adding or removing a marker can change an automatically selected level, and
+     * a changed version decides anew about the forms that depend on it. A
      * host-forced level stays forced. The loaded image, removed byte-order-mark length, source name, INI profile,
      * syntax limits, marker requirement and INI section separator are retained. Malformed edited text is represented
      * by the returned document and its diagnostics rather than by an exception.
@@ -252,8 +366,8 @@ public final class XiniDocument {
         final XiniLevel forced = this.detection.reason() == LevelDetection.Reason.FORCED ? this.level() : null;
         final LevelDetection editedDetection = XiniLanguage.detectLevel(source, forced, this.unit.name());
         final XiniParseOptions editedOptions = editedDetection.level() == this.level()
-                ? this.options : languageOptions(editedDetection.level(), this.retainedProfile,
-                this.options.limits());
+                ? this.options.forVersion(editedDetection)
+                : languageOptions(editedDetection, this.retainedProfile, this.options.limits());
         final XiniParse parse = languageFor(editedDetection.level(), editedOptions).parse(editedUnit, cancellation);
         return new XiniDocument(this.image, editedDetection, editedUnit, editedOptions, this.retainedProfile,
                 this.iniSectionSeparator, this.markerRequired, true, parse);
@@ -262,17 +376,17 @@ public final class XiniDocument {
     /**
      * Selects actual grammar options after level detection.
      *
-     * @param level detected level
+     * @param detection detected level and version
      * @param profile requested INI profile
      * @param limits syntax limits
      * @return immutable parse options
      */
     @NotNull
-    private static XiniParseOptions languageOptions(@NotNull final XiniLevel level,
+    private static XiniParseOptions languageOptions(@NotNull final LevelDetection detection,
                                                     @NotNull final XiniProfile profile,
                                                     @NotNull final SyntaxLimits limits) {
-        final XiniProfile selected = level == XiniLevel.INI ? profile : XiniProfile.INI_1;
-        return XiniParseOptions.defaults().withProfile(selected).withLimits(limits);
+        final XiniProfile selected = detection.level() == XiniLevel.INI ? profile : XiniProfile.INI_1;
+        return XiniParseOptions.defaults().withProfile(selected).withLimits(limits).forVersion(detection);
     }
 
     /**
@@ -319,11 +433,15 @@ public final class XiniDocument {
         }
         final Span insertion = Span.of(unit.id(), 0, 0);
         final XiniSyntaxCodes code = markerRequired ? XiniSyntaxCodes.MARKER_REQUIRED : XiniSyntaxCodes.MISSING_MARKER;
-        final Diagnostic missing = Diagnostic.builder(code, code.message(Arg.code("file", bounded(unit.name()))))
+        final Diagnostic.Builder missing = Diagnostic.builder(code,
+                        code.message(Arg.code("file", bounded(unit.name()))))
                 .label(Label.primary(insertion))
-                .help("add `#xini 1` as the first line")
-                .build();
-        return parsed.concat(DiagnosticList.of(List.of(missing)));
+                .help("add `#xini 1` as the first line");
+        final Suggestion marker = TextFixes.marker(unit.id(), unit.text().asString());
+        if (marker != null) {
+            final Diagnostic.Builder _ = missing.suggest(marker);
+        }
+        return parsed.concat(DiagnosticList.of(List.of(missing.build())));
     }
 
     /**

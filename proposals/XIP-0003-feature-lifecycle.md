@@ -6,7 +6,7 @@
 | Title | Feature lifecycle |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1` |
 | Created | 2026-12-17 |
@@ -14,7 +14,7 @@
 
 ## Summary
 
-XINI 0.2.0 gives every language form, library member, Java API element and command-line option one of the stages
+XINI 0.2.0 gives every language form, Java API element and command-line option one of the stages
 experimental, preview, stable or deprecated, with the end states withdrawn and removed. A file uses an experimental or
 preview feature only through a `#feature` line that names the feature and the one release line it was written for, and
 only when the host also enables that feature; silence on either side means off, and a form of a feature that is off is
@@ -25,7 +25,7 @@ diagnostics in `XINI8000`-`XINI8999`, so they spend neither language version num
 
 XINI has one way to ship a new form today: put it into a language version. Once there, it is permanent. The language
 promises that a file that declares a version keeps its meaning for ever, and XIP-0001 adds that a library member is
-never removed and an enum never gains a variant within a major version. A design that turns out to be wrong
+not removed, and an enum gains no variant, within a major version. A design that turns out to be wrong
 can then only be fixed by a second member with a new name beside the first one.
 
 The version marker is the only switch, and it moves in whole steps. Probed against the current build:
@@ -133,9 +133,9 @@ same one.
 | experimental | It may change incompatibly or disappear in the next release line, without replacement: try it, do not depend on it. |
 | preview | It is complete and expected to become stable, but it may still change incompatibly in the next release line, and each change is listed in the release notes. |
 | stable | It is part of a language version and keeps its meaning for every file that declares that version. |
-| deprecated | It still works and warns. It is removed only in a new major version, and only for files that declare that major version. |
+| deprecated | It still works and warns, from the language version of the deprecation on. It is removed only in a new major version, and only for files that declare that major version. |
 | withdrawn (end) | It was dropped before it became stable; naming it is an error that says when and why. |
-| removed (end) | It was deprecated and is gone from the files that declare a new major version; naming it there is an error that says when and why. A file that declares an older major version still sees it deprecated, for as long as the release supports that major version. |
+| removed (end) | It was deprecated and is gone from the files that declare a new major version; naming it there is an error that says when and why. A file that declares an older major version keeps it, for as long as the release supports that major version. |
 
 The allowed moves are:
 
@@ -187,18 +187,21 @@ API can add, change or remove an entry. Each entry holds:
 | reason | for withdrawn, removed and deprecated: one sentence, and the successor feature if there is one |
 | history | the stage and release line of each earlier step |
 
-The **running release line** is a constant that the build writes into `xini-syntax` as compiled code, not a
-resource; the loader, the checker, the command line and the language server read it from there. Each other XINI
+The **running release line** is committed code in `xini-syntax` (`ReleaseLine.current()`), compiled code, not a
+resource. It is a method and not a `static final` constant, which the compiler would copy into every class that reads
+it; the release lines of the other modules follow the same rule. A build test pins it to the first two numbers of the
+project version; the loader, the checker, the command line and the language server read it from there. Each other XINI
 module carries its own compiled release line. `XiniLoader.Builder.build()` compares them and throws
-`IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for
-example after Maven version mediation) fails before any file is read.
+`IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for example
+after Maven version mediation) fails before any file is read.
 
 The table of 0.2.0 holds the features that accepted XIPs bring in at a stage other than stable: `syntax.unsafe` of
-XIP-0002 at preview. XIP-0001 adds stable members only (see "Features of other proposals"). Stable language forms of
-version 1.0 have no entries: the table starts with this proposal and grows with every feature that passes through it.
-The examples below assume a later release line `0.3` whose table holds `syntax.tables` at preview (language version 1.1)
-and `scripts.async` at experimental (language version 1.1). These two names illustrate the mechanism; they are not
-proposed here.
+XIP-0002 and `syntax.attributes` of XIP-0004, both at preview. When those are not ready, 0.2.0 ships the lifecycle with
+an empty table: the directive, the API and `xini features` are there, and there is nothing to enable. XIP-0001 adds
+stable members only (see "Features of other proposals"). Stable language forms of version 1.0 have no entries: the
+table starts with this proposal and grows with every feature that passes through it. The examples below assume a later
+release line `0.3` whose table holds `syntax.tables` at preview (language version 1.1) and `scripts.async` at
+experimental (language version 1.1). These two names illustrate the mechanism; they are not proposed here.
 
 ### The `#feature` directive
 
@@ -225,7 +228,10 @@ port = 8080
 - **Placement.** Header only and unconditional, like `#scripts`: in the leading run of blank, comment and directive
   lines, so before the first section header, entry or `unit` declaration (`XINI0210`), and never inside a
   conditional group (`XINI0211`). A feature named twice in one file is `XINI0212`. A file has at most 32 `#feature`
-  lines; each further line is `XINI0229` and requests nothing.
+  lines; each further line is `XINI0229` and requests nothing. Every `#feature` line of the header outside a
+  conditional group counts, also a malformed line and a repeated name.
+- **Comment.** A comment needs a blank before its `;` or `#`, as on every directive line. In `for 0.3;why` the sign is
+  part of the fourth word, and the line is `XINI0220` for unexpected text after the release line.
 - **Scope.** The set of features a file enables is fixed when its header ends, before the body is parsed. The header
   holds only directives and comments, so the set covers the whole body. A feature that adds a directive form may use
   it on any header line, also above its `#feature` line: the parser collects the `#feature` lines of the header
@@ -249,9 +255,9 @@ not support it" to "write `#feature preview <name> for <release line>`". **`#uns
 proposal gives it no function.
 
 **`#experimental`** is the most natural wrong spelling and is not reserved. In 0.2.0 it joins the aliases of the
-near-miss lint `XINI0230` (`directive-near-miss`), which then says "this line is a comment; did you mean the
-directive `#feature`?". The line stays a comment: a warning, not an error, because 0.1.0 loads such a file without a
-diagnostic.
+near-miss lint `XINI0230` (`directive-near-miss`), for files at version 1.1 or later (see Versioning). It then
+says "this line is a comment; did you mean the directive `#feature`?". The line stays a comment: a warning, not an
+error. In a file at 1.0 the lint suggests what it suggests in 0.1.0, so `#experimental` has no diagnostic there.
 
 ### Checking a `#feature` line
 
@@ -272,7 +278,8 @@ The loader checks each `#feature` line in this order and reports the first failu
    | a newer line | known or unknown | "this file was written for XINI 0.5; load it with a release of line 0.5" |
 
 2. **Withdrawn or removed.** `XINI0226`, with the release line and the reason, and the successor when there is one.
-3. **Stable or deprecated.** `XINI0227`: the line is not needed, and a stable feature has no opt-in.
+3. **Stable or deprecated.** `XINI0227`: the line is not needed, and a stable feature has no opt-in. The message names
+   the release line in which the feature became stable, which the history holds for a deprecated or removed one.
 4. **Unknown.** `XINI0223`, with "did you mean `{name}`?" when a name of the table is close.
 5. **Stage.** When the written stage differs from the table's, `XINI0225`, with the corrected line as help.
 6. **Language version.** `XINI0008` as above.
@@ -285,7 +292,7 @@ load. Failure 7 is a warning, and the file loads with the feature off: a form of
 lowers the mode and the load goes on.
 
 ```
-error[XINI0224]: this `#feature` line is for XINI 0.3; this is XINI 0.4.0
+error[XINI0224]: this `#feature` line is for XINI 0.3; this is XINI 0.4
  --> app.xini:2:1
   |
 2 | #feature preview syntax.tables for 0.3
@@ -376,9 +383,6 @@ final XiniLoader loader = Xini.loader()
   It only replaces the code, message and help of the stable error; the feature's parser, checker and runtime paths
   never run. A feature whose forms cannot be recognised under these rules keeps the stable error and the help of the
   feature's documentation.
-- **Version gate first.** For a library member, the checks of XIP-0001 that do not depend on the member come
-  first: an include with the `xini:` prefix in a 1.0 file is still `XINI1417`, and a module or member above the file's
-  version is still `XINI0008`. Only text that passes them meets the feature gate `XINI0228`.
 - **The file that writes the form decides.** As for library members in XIP-0001: naming a member, writing a unit or
   writing a form of the feature needs the `#feature` line in the file that contains the text, and the host's grant. A
   file in which the feature is off may include a file in which it is on; it reads and overrides the included keys as
@@ -390,7 +394,7 @@ final XiniLoader loader = Xini.loader()
   the `#feature` line. A feature never uses the exception to give meaning to text of a file in which it is off; the
   exception only turns a use into an error. The modules of the standard library (`xini:`) are part of XINI, not files of
   a user: they declare unfinished members without a `#feature` line, and including a stable module needs nothing (see
-  "Stages of library members").
+  "Later: stages of library members and preset editions").
 - **Inactive branches.** In an inactive branch every diagnostic of a feature's form, `XINI0228` included, is the
   warning `XINI1716`, as for every other line there.
 - **Diagnostics of the feature.** Every condition that only a feature's forms can raise has a code in
@@ -399,7 +403,28 @@ final XiniLoader loader = Xini.loader()
 - **No test in conditions.** A file cannot ask whether a feature is enabled: there is no symbol, no `#if` function and
   no script built-in for it. A file means one thing or fails.
 
-### Stages of library members
+### Features of other proposals
+
+A XIP that adds a feature states, in its Versioning section, the feature name and the stage at which it enters. A XIP
+that states nothing adds stable forms at the language version it names. For the two proposals older than this one:
+
+- **XIP-0001.** Every member is stable at language version 1.1, as XIP-0001 specifies: `enum` and restricted `type`
+  declarations, prefixed includes, the modules `xini:units`, `xini:temperature`, `xini:types` and `xini:checks`, and
+  the presets `xini:http_server` and `xini:logging`, with their editions `@1.1`. None of them has a `#feature` line,
+  and the rule of XIP-0001 that a member is not removed within a major version applies to all of them. A later edition
+  of a preset may enter as preview under its own feature, by the rules of "Later: stages of library members and preset
+  editions"; the name `stdlib.presets` in this document is an example of such a feature, not a proposal.
+- **XIP-0002.** All its forms, Java API elements and command-line options form one feature, `syntax.unsafe`, which
+  enters at **preview** in release line `0.2`, with the lowest language version 1.1. A file uses them only with
+  `#feature preview syntax.unsafe for 0.2` and the host's grant `preview("syntax.unsafe")` or `previewAll()`. Its
+  diagnostics are `XINI8000`-`XINI8008` while it is preview; XIP-0002 names the permanent codes they are meant to
+  take at stabilization.
+
+### Later: stages of library members and preset editions
+
+This part is not in 0.2.0: that release has no preview or experimental member and no preview edition of a preset, and
+it builds no gate for them. Of this design, 0.2.0 has only the code `XINI0009` for a deprecated element. The rest is
+built with the first unfinished member, and its conformance cases come with it.
 
 The member table of XIP-0001 gains two columns, `stage` and `feature`.
 
@@ -434,22 +459,17 @@ The member table of XIP-0001 gains two columns, `stage` and `feature`.
 range: xini.units::Length = 120nmi
 ```
 
-### Features of other proposals
+- **Version gate first.** For a library member, the checks of XIP-0001 that do not depend on the member come
+  first: an include with the `xini:` prefix in a 1.0 file is still `XINI1417`, and a module or member above the file's
+  version is still `XINI0008`. Only text that passes them meets the feature gate `XINI0228`.
 
-A XIP that adds a feature states, in its Versioning section, the feature name and the stage at which it enters. A XIP
-that states nothing adds stable forms at the language version it names. For the two proposals older than this one:
-
-- **XIP-0001.** Every member is stable at language version 1.1, as XIP-0001 specifies: `enum` and restricted `type`
-  declarations, prefixed includes, the modules `xini:units`, `xini:temperature`, `xini:types` and `xini:checks`, and
-  the presets `xini:http_server` and `xini:logging`, with their editions `@1.1`. None of them has a `#feature` line,
-  and the rule of XIP-0001 that a member is never removed applies to all of them. A later edition of a preset may
-  enter as preview under its own feature, by the rules above; the name `stdlib.presets` in this document is an
-  example of such a feature, not a proposal.
-- **XIP-0002.** All its forms, Java API elements and command-line options form one feature, `syntax.unsafe`, which
-  enters at **preview** in release line `0.2`, with the lowest language version 1.1. A file uses them only with
-  `#feature preview syntax.unsafe for 0.2` and the host's grant `preview("syntax.unsafe")` or `previewAll()`. Its
-  diagnostics are `XINI8000`-`XINI8008` while it is preview; XIP-0002 names the permanent codes they are meant to
-  take at stabilization.
+| Group / case | Expectation |
+|---|---|
+| `lifecycle/members/preview-member` | with a test member table, a preview member named without the line is `XINI0228`; with line and grant it resolves |
+| `lifecycle/members/stable-module` | a file includes a stable test module that declares a preview member and uses only its stable members: loads with no line and no grant |
+| `lifecycle/members/preview-unit` | a preview unit of a stable type written without the line is `XINI0228`, also when the file includes the module |
+| `lifecycle/members/version-first` | a `#xini 1` file naming a preview member of a 1.1 module is `XINI0008`, not `XINI0228` |
+| `lifecycle/members/preview-edition` | a file with the line gets the preview edition; a file without it gets the stable one; with no stable edition, the include is `XINI0228` |
 
 ### Java API
 
@@ -513,6 +533,8 @@ public @interface FeatureStage {
     /**
      * The stages that carry a mark. Stable needs none.
      *
+     * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -554,9 +576,9 @@ public @interface FeatureStage {
 - Deprecated Java API is removed only in a new major release of XINI; 1.0.0 counts as one.
 - **Members of the XINI language.** `@FeatureStage` marks Java elements only. A member of a `.xini` module of the
   standard library states its feature and stage in its own text with the stage attributes of XIP-0004
-  (`#![stable(version = "1.1")]`, `#[preview(feature = "...", since = "...")]` and `#[experimental(...)]`), which
-  only modules of the standard library may write. The member table of "Stages of library members" is generated from
-  those attributes when XINI is built, and the rules there hold unchanged.
+  (`#![stable(version = "1.1")]`, `#[preview(feature = "...", since = "...")]` and `#[experimental(...)]`), which only
+  modules of the standard library may write. The member table of "Later: stages of library members and preset editions"
+  is generated from those attributes when XINI is built, and the rules there hold unchanged.
 
 **New API.**
 
@@ -632,13 +654,17 @@ Builder previewAll();
 Builder experimental(@NotNull final String feature, @NotNull final String releaseLine);
 ```
 
-2. Two types in the package `de.splatgames.aether.xini`, and one method on `Xini`:
+2. Two types in the package `de.splatgames.aether.xini`, and one method on `Xini`. The lifecycle may still change in
+0.2.0: `XiniFeature` and the feature table and release line behind it are `@ApiStatus.Experimental`.
+`XiniFeatureStage` and the annotation `@FeatureStage` are stable. Their enums, `XiniFeatureStage` and
+`FeatureStage.Stage`, are open: a later release may add a stage, and a `switch` over either keeps a `default`
+branch.
 
 ```java
 /**
  * The stage of a feature in its lifecycle.
  *
- * <p>The set of constants is closed; no constant is ever added.
+ * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -805,11 +831,13 @@ record FeatureRequest(@NotNull XiniFile file,
 
 ### Language server
 
-- **Grants come from the project.** The language server never enables a preview or experimental feature by itself,
-  and it has no default that does. It takes the grants from the project configuration, the workspace settings it
-  already reads for `xini.symbols.*`: `xini.features.preview` (a list of names; default empty) and
-  `xini.features.experimental` (a list of `name@line`; default empty). They stand in for the host's grants, and they
-  map onto `preview` and `experimental` as the command-line options do; there is no setting for `previewAll`. A
+- **Grants come from the settings.** The language server is strict: without settings it enables no preview or
+  experimental feature, and no setting is on by default. It takes the grants from the workspace settings it already
+  reads for `xini.symbols.*`: `xini.features.preview` (a list of names; default empty), `xini.features.experimental`
+  (a list of `name@line`; default empty) and `xini.features.allowPreview` (a boolean; default off). They stand in for
+  the host's grants: the two lists map onto `preview` and `experimental` as the command-line options do, and
+  `allowPreview` maps onto `previewAll`, so it enables no experimental feature. The settings of the IntelliJ plugin
+  have the switch "Allow preview features" for it, and VS Code has the same setting. A
   project whose settings state the grants its host gives sees the diagnostics its host reports; a project that
   states none sees `XINI0231` at every `#feature` line and `XINI0228` at each form, as a host without grants would.
 - **Wrong entries.** An entry that the builder would refuse (an unknown, withdrawn or removed name, an experimental
@@ -904,6 +932,12 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
 
 ## Versioning
 
+- **Lints have a version.** Every lint, and every widening of one, has a language version. It applies only to files that
+  declare this version or a later one. So a new release adds no warning to an unchanged file, and a build with
+  `--werror` that passes keeps passing. A deprecation widens the lint `deprecated-feature`, so it has a version too. In
+  an older file the editor may show a hint.
+  The one exception is a lint that reports a secret that stands open, such as `XINI1306`: it applies to every version.
+  The value leaks in an old file as well, and an author who takes it for masked learns it from nothing else.
 - **The directive needs no new version.** `#feature` works at every language version from 1.0 on. Its name is an error
   at 1.0 in 0.1.0 (`XINI0221`), so giving it a function changes no file that 0.1.0 loads. This is the purpose of the
   reservation: the lifecycle arrives without spending a language version number.
@@ -923,8 +957,10 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   lowest version for files that enable it. A stable feature belongs to the language version of the release that
   stabilized it; a file uses it by declaring that version, with no `#feature` line.
 - **Removal and major versions.** A removed feature is gone only for files that declare the major version that
-  removed it. A `#xini 1` file sees it deprecated, with `XINI0009`, in every release that supports major version 1.
-- **Members added later.** A library member enters at preview or experimental with a feature name, or at stable with
+  removed it. A file of an older major version keeps it in every release that supports that version, with `XINI0009`
+  from the version of the deprecation on.
+- **Members added later.** Once members have stages (see "Later: stages of library members and preset editions"), a
+  library member enters at preview or experimental with a feature name, or at stable with
   a language version (XIP-0001). Its gate is the feature or the version accordingly; the version gate is checked
   first.
 
@@ -939,13 +975,13 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   cases; 0.1.0 must not ship without it.
 - **`INI-1`.** Untouched. An INI-level file has no directives and no feature forms, so `#feature` is a comment there
   as every `#` line is (probed). No `INI-1` case and no frozen expectation changes.
-- **Outputs in 0.2.0.** The help of `XINI0221` for `#preview` changes, and `#experimental` gains the near-miss
-  warning `XINI0230`. `xini explain` lists the new codes. Nothing else that 0.1.0 prints changes.
+- **Outputs in 0.2.0.** The help of `XINI0221` for `#preview` changes, and at version 1.1 `#experimental` gets
+  the near-miss warning `XINI0230`. `xini explain` lists the new codes. Nothing else that 0.1.0 prints changes.
 - **Outputs as policy, in every later release.** Two kinds of change follow from this design and are not breaking.
   A new unfinished feature turns the error of its forms into `XINI0228`: the text was an error and stays one, only
-  its code, message and help change (for `[[servers]]` from `XINI1211` to `XINI0228`). A deprecation adds the warning
-  `XINI0009` to unchanged files that use the feature; it is a lint and can be lowered. Neither ever turns an error
-  into success or a success into an error.
+  its code, message and help change (for `[[servers]]` from `XINI1211` to `XINI0228`). A deprecation brings the warning
+  `XINI0009` to files that declare its version and use the feature; it is a lint and can be lowered. Neither ever turns
+  an error into success or a success into an error.
 - **Java API.** Four methods on a builder callers cannot implement; one method on `XiniFile`, which is
   `@ApiStatus.NonExtendable`; one method and one record on the experimental `XiniAudit`; two new types, one
   annotation and one static method. No signature changes. One method changes behaviour: `XiniLoader.Builder.build()`
@@ -982,20 +1018,20 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   touch a `secret` key is not accepted for preview until its conformance group proves the masking.
 - **Supply chain.** The feature table and the running release line are compiled constants, not resources, so no
   file, resource or jar placed before XINI on the class path can add a feature, change a stage or pretend another
-  release line; a class path that mixes release lines fails at `build()`. The conformance suite installs its test
-  table through an entry point in an internal package of `xini-syntax`. It is not API, takes no input from a file or
-  a resource, and the public API cannot reach it; host code that calls an internal package already runs with full
-  authority in its own process, so it gains nothing a file could use.
+  release line; a class path that mixes release lines fails at `build()`. The conformance suite selects its test
+  table, `FeatureTable.conformance()`, a fixed constant marked `@ApiStatus.Internal`. It takes no input from a file
+  or a resource, cannot be changed, and no public loading API installs it; host code that calls internal API
+  already runs with full authority in its own process, so it gains nothing a file could use.
 - **Includes.** A grant applies per load, to the whole load graph. An included file can use an enabled feature if
   it requests it. A host that includes files from untrusted places should enable no feature for that load; there is
   no grant per directory or per include.
 
 ## Conformance
 
-The lifecycle cases run against a test feature table, installed by the conformance runner through the internal entry
-point of Security. It holds `test.preview`, `test.experimental`, `test.stable` (version 1.1), `test.deprecated`,
+The lifecycle cases run against a test feature table, the fixed internal constant `FeatureTable.conformance()` of
+Security. It holds `test.preview`, `test.experimental`, `test.stable` (version 1.1), `test.deprecated`,
 `test.withdrawn` (successor `test.preview`) and `test.removed` (removed from major version 2), a running release line
-`9.9`, one 8xxx test code per unfinished feature, and a recognisable test form for `test.preview` that the stable
+`9.9`, the 8xxx test code `XINI8999`, and a recognisable test form for `test.preview` that the stable
 grammar rejects. The area `test` never appears in a shipped table.
 
 | Group / case | Expectation |
@@ -1006,7 +1042,7 @@ grammar rejects. The area `test` never appears in a shipped table.
 | `lifecycle/directive/ini-level` | a `.ini` file with `#feature preview test.preview for 9.9` and the test form loads; the line is a comment and the form keeps its `INI-1` meaning |
 | `lifecycle/directive/version` | `#xini 1` with a feature whose lowest version is 1.1 is `XINI0008` at the line |
 | `lifecycle/directive/preview-reserved` | `#preview x` is `XINI0221` with the help "write `#feature preview <name> for <release line>`" |
-| `lifecycle/directive/experimental-near-miss` | `#experimental x` is the warning `XINI0230` suggesting `#feature`, and the file loads |
+| `lifecycle/directive/experimental-near-miss` | at 1.1, `#experimental x` is the warning `XINI0230` suggesting `#feature`, and the file loads; at 1.0 it has no diagnostic |
 | `lifecycle/binding/other-line` | `for 9.8` is `XINI0224`; the help differs for same stage, other stage, stable, withdrawn |
 | `lifecycle/binding/newer-line` | `for 9.10` is `XINI0224` with "written for XINI 9.10", for a known and for an unknown name |
 | `lifecycle/binding/old-line-typo` | `test.previwe for 9.8` is `XINI0223`, not `XINI0224` |
@@ -1024,15 +1060,12 @@ grammar rejects. The area `test` never appears in a shipped table.
 | `lifecycle/forms/feature-codes` | an error of `test.preview`'s form is its 8xxx test code |
 | `lifecycle/forms/inactive-branch` | the form in an inactive branch is the warning `XINI1716` |
 | `lifecycle/forms/mixed-include` | a file without the line includes one with it and overrides its key; naming the form in the includer is `XINI0228` |
-| `lifecycle/members/preview-member` | with a test member table, a preview member named without the line is `XINI0228`; with line and grant it resolves |
-| `lifecycle/members/stable-module` | a file includes a stable test module that declares a preview member and uses only its stable members: loads with no line and no grant |
-| `lifecycle/members/preview-unit` | a preview unit of a stable type written without the line is `XINI0228`, also when the file includes the module |
-| `lifecycle/members/version-first` | a `#xini 1` file naming a preview member of a 1.1 module is `XINI0008`, not `XINI0228` |
-| `lifecycle/members/preview-edition` | a file with the line gets the preview edition; a file without it gets the stable one; with no stable edition, the include is `XINI0228` |
-| `lifecycle/deprecated/warning` | a deprecated test member is `XINI0009` with its successor |
-| `lifecycle/deprecated/major` | `test.removed` in a `#xini 1` file is `XINI0009`, not an error |
+| `lifecycle/deprecated/warning` | a test member deprecated at 1.1 is `XINI0009` with its successor in a 1.1 file, and has no diagnostic in a 1.0 file |
+| `lifecycle/deprecated/major` | `test.removed`, deprecated at 1.1 and removed at 2.0, is `XINI0009` in a `#xini 1.1` file, not an error |
 | `lifecycle/audit/requests` | the audit lists every `#feature` line with stage, release line and outcome, including a malformed line with null components and a line beyond the limit as `REJECTED`; `XiniFile.features()` lists the enabled names |
 | `lifecycle/migrate/graduated` | with `test.stable` requested `for 9.8`, `xini migrate --to 1.1` removes the line and its proof passes |
+
+The `lifecycle/deprecated/*` cases come with the `deprecated` attribute of XIP-0004, which raises `XINI0009`.
 
 Each real experimental or preview feature has its own group `preview/<feature>/`, with a `provisional.tsv` that marks
 the cases whose expectation may change before the feature is stable. At stabilization the cases move to their topic
@@ -1043,7 +1076,8 @@ names in `preview`; a wrong release line in `experimental`) and for the mixed-re
 record tests for the validation of `FeatureRequest`; command-line tests for the options, `xini features`, `xini explain`
 of a retired code and `XINI7120`; formatter tests that a file with a `#feature` line of another release line formats
 byte for byte; an isolation test that a worker refuses a request of another release line; language-server tests that no
-feature is enabled without a setting and for a wrong `xini.features.experimental` entry; an architecture test for
+feature is enabled without a setting and for a wrong `xini.features.experimental` entry, and that
+`xini.features.allowPreview` enables every preview feature and no experimental one; an architecture test for
 `@FeatureStage`; a build test that the table's names are unique, that every listed 8xxx code is declared, and that no
 retired number is declared again; fuzz targets with every feature off and with each feature on.
 
@@ -1149,11 +1183,12 @@ retired number is declared again; fuzz targets with every feature off and with e
 
 ## Open questions
 
-1. **Marking inside the XINI language.** Answered by XIP-0004: stage attributes in the module texts, from which the
-   member table is generated; `@FeatureStage` covers the Java side.
-2. **Recognition budget.** Default: at most the first 8 tokens of a node the stable grammar rejected. A feature that
-   needs more keeps the stable error until it is enabled.
-3. **Code numbers.** XIP-0001 and XIP-0002 add codes to the same blocks. While `syntax.unsafe` is preview, XIP-0002
-   takes `XINI8000`-`XINI8008`; `XINI0222` is only the permanent number it intends at stabilization, and `XINI0230`,
-   `XINI0240` and `XINI0241` are taken today. Default: the numbers above; a number taken when this is built moves to the
-   next free number of the same block, with the messages above.
+None. The questions of the draft are settled:
+
+- **Marking inside the XINI language.** Answered by XIP-0004: stage attributes in the module texts, from which the
+  member table is generated; `@FeatureStage` covers the Java side.
+- **Recognition budget.** At most the first 8 tokens of a node the stable grammar rejected. A feature that needs more
+  keeps the stable error until it is enabled.
+- **Code numbers.** While `syntax.unsafe` is preview, XIP-0002 takes `XINI8000`-`XINI8008`; `XINI0222` is only the
+  permanent number it intends at stabilization, and `XINI0230`, `XINI0240` and `XINI0241` are taken today. The numbers
+  above are final, and `XINI8999` is the test code of the lifecycle cases.

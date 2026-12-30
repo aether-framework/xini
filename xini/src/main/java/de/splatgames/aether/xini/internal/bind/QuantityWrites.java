@@ -38,7 +38,7 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes;
@@ -98,9 +98,30 @@ public final class QuantityWrites {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(value, "value");
-        if (!containsRecord(value)) {
-            return JavaValueConversion.convert(value, maxNodes);
+        try {
+            return containsRecord(value) ? convertRecords(state, path, value, into, maxNodes)
+                    : JavaValueConversion.convert(value, maxNodes);
+        } catch (final JavaValueConversion.UnpairedText refused) {
+            // The value model refuses such text for every file; report it like other values no charset can hold.
+            throw unencodable(state, path, into);
         }
+    }
+
+    /**
+     * Converts a carrier that holds a registered quantity record.
+     *
+     * @param state state whose types, registrations and current values decide
+     * @param path absolute key path
+     * @param value Java carrier
+     * @param into explicit insertion file, or {@code null}
+     * @param maxNodes node budget of the conversion
+     * @return immutable model value
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniValue convertRecords(@NotNull final PublishedState state, @NotNull final XiniPath path,
+                                            @NotNull final Object value, @Nullable final XiniFileImage into,
+                                            final int maxNodes) {
         final EntryRead read = state.read(path);
         final XiniType live = read.kind() == EntryRead.Kind.VALUE ? revealed(read.value()).type() : null;
         return JavaValueConversion.convert(value, maxNodes, read.declaredType(), live,
@@ -252,7 +273,7 @@ public final class QuantityWrites {
      */
     @NotNull
     private static XiniValue revealed(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**
@@ -277,6 +298,30 @@ public final class QuantityWrites {
                 .build();
         final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
         return Exceptions.type(failure, path, expectedName, name);
+    }
+
+    /**
+     * Builds {@code XINI4006} for text that no charset can encode.
+     *
+     * @param state captured state
+     * @param path absolute key path
+     * @param into explicit insertion file, or {@code null}
+     * @return write exception without the value
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniWriteException unencodable(@NotNull final PublishedState state, @NotNull final XiniPath path,
+                                                  @Nullable final XiniFileImage into) {
+        final XiniSourceGraph graph = state.evaluator().get(XiniModelQueries.SOURCE_GRAPH, state.snapshot().load());
+        final XiniFileImage image = into != null ? into : graph.root().image();
+        final Diagnostic diagnostic = Diagnostic.builder(XiniWriteCodes.UNENCODABLE,
+                        XiniWriteCodes.UNENCODABLE.message(
+                                Arg.code("path", Bounded.head(path.toString())),
+                                Arg.code("charset", image == null ? "UTF-8" : image.charset().name())))
+                .help("the text holds half of a surrogate pair")
+                .build();
+        final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+        return Exceptions.write(failure, path, null);
     }
 
     /**

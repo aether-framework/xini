@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[limits]
+abce: int = 1
+abcf: int = 2
+a = ${ let abce = 3; let abcf = 4; abcd + abce * 10 + abcf * 100 }
+b = ${ self.abcd }

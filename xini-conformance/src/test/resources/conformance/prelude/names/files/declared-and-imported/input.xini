@@ -1,0 +1,16 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+#define level 1
+script {
+    use m::x;
+    use m::x as other;
+    use m::opt as level;
+    use xini.prelude::clamp;
+    use m::noop as twice;
+    use m::opt as twice;
+    use m::opt as Box;
+    struct Box { a: int }
+    fn x() -> string = "own";
+    fn clamp(a: int) -> int = a;
+}

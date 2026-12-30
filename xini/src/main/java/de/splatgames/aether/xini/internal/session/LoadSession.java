@@ -284,9 +284,12 @@ public final class LoadSession {
             rootMember = root.resourceMember().resolver(configured);
         } else if (root.isResolved()) {
             rootMember = root.resolver();
+        } else if (root.isRootOnly()) {
+            // text has no place of its own: the one include member the host configured answers its includes
+            final byte[] text = Objects.requireNonNull(root.bytes().apply(root.name()), "root text");
+            rootMember = XiniResolvers.standalone(root.name(), text, rootDecoder);
         } else {
-            final ResourceResolver memory = XiniResolvers.memory(root.bytes(), rootDecoder);
-            rootMember = memory;
+            rootMember = XiniResolvers.memory(root.bytes(), rootDecoder);
         }
         final List<ResourceResolver> members = new ArrayList<>();
         if (!root.isFile()) {
@@ -315,7 +318,9 @@ public final class LoadSession {
         if (root.isFile()) {
             final Path checkedRoot = Objects.requireNonNull(realRoot, "realRoot");
             request = checkedRoot.toUri().toString();
-            display = shownFile(checkedRoot, roots);
+            // a link that leaves the roots is named by its own path: the name of its target is not the caller's
+            display = roots.stream().anyMatch(checkedRoot::startsWith) ? shownFile(checkedRoot, roots)
+                    : shownFile(root.file().toAbsolutePath().normalize(), roots);
         } else if (root.isResource()) {
             request = root.name();
             final String prefix = root.resourceMember().prefix();
@@ -429,7 +434,8 @@ public final class LoadSession {
         final PublishedState loaded = new PublishedState(snapshot, diagnostics, graph.sources(), plan, evaluator,
                 settings.quantityRecords(), revision, Objects.requireNonNullElseGet(checks.state(),
                         () -> LoadRuntime.scriptState(evaluator, key, snapshot, live, settings,
-                                () -> runsScripts(evaluator, key, snapshot, Cancellation.NONE))));
+                                () -> runsScripts(evaluator, key, snapshot, Cancellation.NONE))))
+                .withStrictStrings(settings.strictStrings());
         return LoadOutcome.loaded(live.isEmpty() ? loaded : loaded.continuing(revision, live));
     }
 
@@ -475,7 +481,7 @@ public final class LoadSession {
         final ScriptState scripts = LoadRuntime.carried(previous, evaluator, key, snapshot, settings, firstError);
         return new PublishedState(snapshot, diagnostics, graph.sources(),
                 RenderPlan.of(graph, evaluator, key, diagnostics, Cancellation.NONE), evaluator,
-                settings.quantityRecords(), revision, scripts);
+                settings.quantityRecords(), revision, scripts).withStrictStrings(settings.strictStrings());
     }
 
     /**
@@ -565,7 +571,7 @@ public final class LoadSession {
             final RenderPlan provisionalPlan = RenderPlan.of(graph, evaluator, key, language, cancellation);
             final PublishedState provisional = new PublishedState(
                     snapshot, language, graph.sources(), provisionalPlan, evaluator, settings.quantityRecords(),
-                    revision);
+                    revision).withStrictStrings(settings.strictStrings());
             merged.addAll(Objects.requireNonNull(
                     validator.validate(provisional, cancellation), "validator diagnostics"));
         }

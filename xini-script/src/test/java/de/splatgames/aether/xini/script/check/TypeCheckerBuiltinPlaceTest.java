@@ -89,7 +89,11 @@ final class TypeCheckerBuiltinPlaceTest {
             "let mut xs = [1]; let f = || xs.push(2); f(); ~ XINI2312",
             "let mut xs = [1]; xs.push(\"a\"); ~ XINI2301",
             "let mut xs = [1]; xs.push(); ~ XINI2305",
-            "let mut n = 1; n.push(1); ~ XINI2209"
+            "let mut n = 1; n.push(1); ~ XINI2209",
+            "let xs = [1]; xs.push(\"a\"); ~ XINI2311",
+            "let xs = [1]; xs.push(); ~ XINI2311",
+            "let xs = [1]; xs.push(2, 3); ~ XINI2311",
+            "let xs = [1]; xs.insert(\"a\", 2); ~ XINI2311"
     })
     void rejectsOthers(@NotNull final String body, @NotNull final String code) {
         final CheckSupport.Outcome outcome = check(body);

@@ -1,4 +1,4 @@
-error[XINI1107]: empty value for `x` of type `int?`
+error[XINI1107]: `x` has no value, but needs `int?`
  --> mem:/input.xini:2:1
   |
 2 | x: int? =

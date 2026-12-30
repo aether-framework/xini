@@ -124,7 +124,7 @@ post-size-receiver
 unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Health: int { hp = 1, heart = 2hp }
 [a]
-r = ${ let z: size = 1KB; z.B }
+r = ${ let z: size = 1kB; z.B }
 ---
 error XINI2323 6:27
 ===

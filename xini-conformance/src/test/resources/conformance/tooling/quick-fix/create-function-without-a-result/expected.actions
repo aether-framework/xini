@@ -1,0 +1,2 @@
+Create function 'check'	quickfix.xini.select.96.6
+  4:40-4:40 "\n\n    fn check(n: int) { todo(); }"

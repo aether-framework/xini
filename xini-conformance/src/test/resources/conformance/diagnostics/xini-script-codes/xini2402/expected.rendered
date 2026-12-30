@@ -1,4 +1,4 @@
-warning[XINI2402]: unreachable `match` arm
+warning[XINI2402]: this arm never runs: the arms above cover it
  --> mem:/input.xini:3:26
   |
 3 | v = ${ match 1 { _ => 1, 2 => 2 } }

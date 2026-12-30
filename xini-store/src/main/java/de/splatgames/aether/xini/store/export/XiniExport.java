@@ -44,14 +44,21 @@ import java.util.Objects;
  *       {@link Order#SOURCE}, origins off and {@link #DEFAULT_MAX_LENGTH} as the output limit. The indentation
  *       is 2 for JSON and 0 for flattened XINI.</li>
  *   <li>The value of a {@code secret} key reaches an export through {@link Secrets#REVEAL} only. There is no other
- *       option, system property or default that has this effect. Under {@link Secrets#REDACT} the key is written with
- *       the mask {@code ***}; under {@link Secrets#OMIT} it is not written. An export made with {@code REVEAL}
- *       holds secret values and has to be treated as a secret by the caller.</li>
+ *       option, system property or default that has this effect. Under {@link Secrets#REDACT} the key is written
+ *       without its value: JSON writes the mask {@code ***}, flattened XINI the declared type and the bare placeholder
+ *       {@code <redacted>}, which the loader refuses with {@code XINI1033}, so that the export never loads as a
+ *       configuration with a value nobody wrote. Under {@link Secrets#OMIT} it is not written. An export made
+ *       with {@code REVEAL} holds secret values and has to be treated as a secret by the caller.</li>
  *   <li>{@link Computed#SOURCE} exists for flattened XINI only: JSON has no way to carry a script. A key whose
  *       script takes something from files that the flattened file does not supply again, such as a {@code fn},
  *       {@code const}, {@code struct}, {@code enum}, a {@code local} key or an alias, cannot be written as source and
- *       is refused with {@code XINI4106}. JSON has no comments either, so origin comments exist for flattened XINI
- *       only.</li>
+ *       is refused with {@code XINI4106}. So is a script that reads {@code xini.minor}, when the written header names
+ *       another minor version, and a script whose {@code type_name()} names a type of a module, because the export
+ *       writes no module name and the call would give another text. A script whose {@code type_name()} is about
+ *       built-in types or about types of files without a module stays exportable. A script that names a built-in type
+ *       without its path, as {@code List<int>}, is refused as well when the written file declares a unit type of that
+ *       name. JSON has no comments either, so
+ *       origin comments exist for flattened XINI only.</li>
  *   <li>JSON is laid out by the Aether Nodes JSON writer, which offers compact output and two-space indentation and
  *       nothing in between; {@link #withIndent(int)} accepts 0 and 2 for JSON and is not available for flattened
  *       XINI.</li>
@@ -77,13 +84,17 @@ public final class XiniExport {
     /**
      * The format of the exported text.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
     public enum Format {
 
         /**
-         * A JSON document: sections are objects, keys are members, quantities are counts in base units.
+         * A JSON document: sections are objects, keys are members, a quantity is the object of its amount and its
+         * unit, as {@link ExportSink#json()} describes.
          */
         JSON,
 
@@ -95,6 +106,9 @@ public final class XiniExport {
 
     /**
      * Which value a {@code volatile} key contributes.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -115,13 +129,18 @@ public final class XiniExport {
     /**
      * What happens to the value of a {@code secret} key.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch. The default stays {@link #REDACT}, and a new constant never reveals more than
+     * {@link #REDACT} unless its name says so.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
     public enum Secrets {
 
         /**
-         * The key is written with the mask {@code ***} instead of its value. This is the default.
+         * The key is written without its value: JSON writes the mask {@code ***}, flattened XINI the placeholder
+         * {@code <redacted>}, which no XINI file loads. This is the default.
          */
         REDACT,
 
@@ -139,6 +158,9 @@ public final class XiniExport {
 
     /**
      * What happens to a computed key, a key whose value is a script.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -164,12 +186,13 @@ public final class XiniExport {
          * script: a function, constant, structure or enumeration, a function of a section, a {@code local} key, a key
          * whose definition lost to another, an alias made by {@code use}, a name qualified with a module, a
          * preprocessor symbol, a unit type written under another name, a unit that a script writes without its type
-         * while the written file holds a second unit type with it, and a host function or a capability that a file
-         * declares with {@code extern}. The flattened file holds no {@code script { extern ... }} block yet, so a
-         * project whose scripts call such functions cannot be exported as source; export the values instead. A
-         * script that a file shows as text is written under {@code #scripts text} when no script runs; next to
-         * scripts that run it is refused, so that no text starts to run. The script of a {@code secret} key is
-         * refused without naming what it uses.
+         * while the written file holds a second unit type with it, a built-in type such as {@code List} that a
+         * script writes without its path while the written file declares a unit with that name, and a host
+         * function or a capability that a file declares with {@code extern}. The flattened file holds no
+         * {@code script { extern ... }} block yet, so a project whose scripts call such functions cannot be exported
+         * as source; export the values instead. A script that a file shows as text is written under
+         * {@code #scripts text} when no script runs; next to scripts that run it is refused, so that no text starts to
+         * run. The script of a {@code secret} key is refused without naming what it uses.
          */
         SOURCE,
 
@@ -181,6 +204,9 @@ public final class XiniExport {
 
     /**
      * The order of keys and sections.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

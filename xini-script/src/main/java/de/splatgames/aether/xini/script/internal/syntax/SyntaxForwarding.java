@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,7 +52,7 @@ import java.util.Set;
 @ApiStatus.Internal
 public final class SyntaxForwarding {
     /**
-     * Maximum diagnostics emitted by one reparse forwarding operation.
+     * Maximum diagnostics that are no errors, or no longer, emitted by one reparse forwarding operation.
      */
     private static final int MAX_FORWARDED_DIAGNOSTICS = 4_096;
     /**
@@ -69,7 +70,8 @@ public final class SyntaxForwarding {
     }
 
     /**
-     * Emits only diagnostics introduced by the structured reparse.
+     * Emits only diagnostics introduced by the structured reparse. Every one that stays an error is emitted; the
+     * number of the others is bounded.
      *
      * @param context active query context
      * @param document original loaded document
@@ -101,14 +103,20 @@ public final class SyntaxForwarding {
                 }
                 continue;
             }
-            if (emitted >= MAX_FORWARDED_DIAGNOSTICS) {
-                break;
-            }
-            final Span anchor = diagnostic.anchorSpan();
-            if (anchor == null || active.isActive(anchor.start()) || !isDemotable(diagnostic)) {
+            final boolean demoted = isDemotable(diagnostic)
+                    && !MissingPieces.counts(diagnostic, active::isActive);
+            if (diagnostic.severity() == Severity.ERROR && !demoted) {
+                // an error decides whether the file loads, so no number of other reports holds it back
                 context.diagnostics().emit(diagnostic);
-            } else {
+                continue;
+            }
+            if (emitted >= MAX_FORWARDED_DIAGNOSTICS) {
+                continue;
+            }
+            if (demoted) {
                 emitDemoted(context, diagnostic);
+            } else {
+                context.diagnostics().emit(diagnostic);
             }
             emitted++;
         }

@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, default severities, summaries and templates are stable API. None of the declarations is a
  * configurable lint. Each constant is immutable and thread-safe, and {@link #toString()} returns the wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainSaveCode :
@@ -120,7 +123,15 @@ public enum XiniSaveCodes implements CodeDeclaration {
      */
     STILL_DEFINED_IN_INACTIVE_BRANCH(CodeSpec.of("XINI4043", Severity.INFO,
             "a removed key is still defined in an inactive branch",
-            "the removed key {path} is still defined in an inactive branch"));
+            "the removed key {path} is still defined in an inactive branch")),
+
+    /**
+     * Reports a destination from which the includes of the loaded files would not work as they did.
+     *
+     * @since 0.2.0
+     */
+    INCLUDES_NOT_MOVABLE(CodeSpec.of("XINI4044", Severity.ERROR, "includes do not work from the destination",
+            "{file} was not written: {reason}"));
 
     /**
      * Immutable declaration metadata.

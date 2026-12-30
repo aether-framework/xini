@@ -1,0 +1,7 @@
+error[XINI0100]: this doc comment documents nothing
+ --> mem:/input.xini:2:1
+  |
+2 | /// The port.
+  | ^^^^^^^^^^^^^
+  |
+  | = help: remove the blank line between the doc comment and its declaration

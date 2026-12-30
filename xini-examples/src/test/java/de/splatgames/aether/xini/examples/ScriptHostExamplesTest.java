@@ -39,4 +39,24 @@ class ScriptHostExamplesTest {
     void writingFunctionChangesTheConfigurationWithinItsCheck() {
         assertEquals(List.of(8, 32, "XINI3022"), ScriptHostExamples.scriptHostWrite());
     }
+
+    @Test
+    void writingFunctionJoinsTheEdit() {
+        assertEquals(List.of(8, 90), ScriptHostExamples.scriptHostEdit());
+    }
+
+    @Test
+    void changedSignatureNeedsARenewedHandle() {
+        assertEquals(List.of("XINI5013", 150L), ScriptHostExamples.scriptHostRenew());
+    }
+
+    @Test
+    void functionOfTheFileIsCalledFromJava() {
+        assertEquals(List.of(300L, "XINI5006"), ScriptHostExamples.functionCall());
+    }
+
+    @Test
+    void writingFunctionJoinsTheEditInShortLines() {
+        assertEquals(List.of(8, 90), ScriptHostExamples.functionInEdit());
+    }
 }

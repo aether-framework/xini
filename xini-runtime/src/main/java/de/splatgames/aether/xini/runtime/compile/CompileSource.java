@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.runtime.compile;
 
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -24,6 +25,7 @@ import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -118,6 +120,23 @@ public interface CompileSource {
     VariantTypes variants();
 
     /**
+     * Returns the field layouts for the values of one type.
+     *
+     * <p>The backend asks this for every value that crosses the border between compiled code and configuration values.
+     * A configuration value carries the name of its declared type only. The type knows the declaration, so a source
+     * whose files declare different types of one name answers by it. The answer covers the struct or enum that the type
+     * is or contains, and the types of its fields through {@link VariantTypes#field}.
+     *
+     * @param type type of a key, a parameter, a result or a literal, which may be a list, a map or optional
+     * @return immutable layout lookup, which compiled code keeps; by default {@link #variants()}
+     * @since 0.2.0
+     */
+    @NotNull
+    default VariantTypes variants(@NotNull final CheckType type) {
+        return this.variants();
+    }
+
+    /**
      * Returns the declared signature of one host function, the {@code extern fn} a {@code host::name(..)} call names.
      *
      * <p>The compiled call converts its arguments and its result by this signature, and finds the implementation by
@@ -150,5 +169,20 @@ public interface CompileSource {
     @Nullable
     default CheckedScript keyFunction(@NotNull final ConfigurationTarget.Key key) {
         return null;
+    }
+
+    /**
+     * Returns the fields and modules of the declared types, which a value does not carry itself.
+     *
+     * <p>The backend asks while it compiles {@code to_string} or {@code type_name}, and keeps what it has read for all
+     * of its compilations. A source that does not answer cannot compile these two methods.
+     *
+     * @return declarations of the load, the same for the whole life of a backend
+     * @throws IllegalArgumentException if this source knows no declarations, which is the default
+     * @since 0.2.0
+     */
+    @NotNull
+    default ValueShapes shapes() {
+        throw new IllegalArgumentException("the source does not describe the types of values");
     }
 }

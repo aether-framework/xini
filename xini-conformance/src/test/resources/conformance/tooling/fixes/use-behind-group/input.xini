@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+#if 1 == 1
+#define Z 4
+k = ${ Z }
+q = 1
+#endif
+
+a = ${ helper(1) }

@@ -64,7 +64,7 @@ final class FileTypeResolver implements TypeResolver {
      */
     @NotNull private final Map<XiniSymbol.Item, List<String>> unitVariants;
     /**
-     * Lowered aliases.
+     * Lowered aliases that the file declares.
      */
     @NotNull private final Map<XiniSymbol.Item, CheckType> aliases;
     /**
@@ -99,7 +99,15 @@ final class FileTypeResolver implements TypeResolver {
         }
         this.declarations = Map.copyOf(declarationsByName);
         this.unitVariants = Map.copyOf(variantsByEnumeration);
-        this.aliases = Objects.requireNonNull(aliases, "aliases");
+        Objects.requireNonNull(aliases, "aliases");
+        final Map<XiniSymbol.Item, CheckType> ownAliases = new LinkedHashMap<>();
+        for (final XiniSymbol.Item declaration : this.declarations.values()) {
+            final CheckType target = aliases.get(declaration);
+            if (target != null) {
+                ownAliases.put(declaration, target);
+            }
+        }
+        this.aliases = Map.copyOf(ownAliases);
     }
 
     /**
@@ -157,6 +165,31 @@ final class FileTypeResolver implements TypeResolver {
     private XiniSymbol.Item find(@NotNull final String name) {
         final String normalized = ScriptIdentifiers.normalize(Objects.requireNonNull(name, "name"));
         return this.declarations.get(normalized);
+    }
+
+    /**
+     * Reports whether another resolver answers every request like this one.
+     *
+     * <p>An editor keeps what it derived from the types of a file as long as an edit leaves them equal.
+     *
+     * @param other the object to compare with, or {@code null}
+     * @return whether it resolves the same declarations of the same file
+     */
+    @Override
+    public boolean equals(@Nullable final Object other) {
+        return other instanceof final FileTypeResolver resolver && this.file.equals(resolver.file)
+                && this.declarations.equals(resolver.declarations)
+                && this.unitVariants.equals(resolver.unitVariants) && this.aliases.equals(resolver.aliases);
+    }
+
+    /**
+     * Returns the hash of the file and of its declarations.
+     *
+     * @return the hash
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.file, this.declarations);
     }
 
     /**

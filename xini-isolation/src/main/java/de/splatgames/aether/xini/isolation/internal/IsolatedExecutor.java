@@ -69,7 +69,10 @@ import java.util.concurrent.TimeoutException;
  * answers of requests without an overlay of their own. An evaluation whose targets are all kept answers without a
  * round trip; a new image replaces what was kept. Nothing is carried from one image to the next: the executor does not
  * {@linkplain #reportsReads() report its reads}, so the configuration evaluates again and runs every check after a
- * change.
+ * change. A kept answer is given to a later request whatever limits that request carries, as a computed value kept in
+ * process is. A request for a key that is not kept costs one worker task, which loads and compiles the files again, so
+ * reading many computed keys one by one grows faster than their number. A round that also evaluates the other keys
+ * runs inside the first request, which therefore returns up to one wall time later than its own answer.
  *
  * <h2>Thread safety</h2>
  * Thread-safe. Requests run side by side; the kept answers are guarded by the executor's lock, which is never held
@@ -198,7 +201,8 @@ public final class IsolatedExecutor implements ScriptExecutor {
         Objects.requireNonNull(request, "request");
         final StateImage image = this.program.image();
         if (image == null) {
-            return ExecutionResponse.of(OutcomeMapping.worker(request, XiniIsolationCodes.STATE_NOT_SHIPPABLE, null));
+            return ExecutionResponse.of(this.marked(request,
+                    OutcomeMapping.worker(request, XiniIsolationCodes.STATE_NOT_SHIPPABLE, null)));
         }
         final boolean keepable = request.kind() == ExecutionRequest.Kind.EVALUATE && request.overlay().isEmpty();
         final boolean bonus;
@@ -226,24 +230,36 @@ public final class IsolatedExecutor implements ScriptExecutor {
                 this.sentAll = true;
             }
         }
-        final List<ScriptOutcome> outcomes = new ArrayList<>(request.targets().size());
-        final List<XiniPath> targets = request.targets();
-        for (int from = 0; from < targets.size(); from += ExecutionRequest.MAX_TARGETS) {
-            final List<XiniPath> chunk = targets.subList(from,
-                    Math.min(targets.size(), from + ExecutionRequest.MAX_TARGETS));
-            final ExecutionRequest part = chunk.equals(targets) ? request
-                    : ExecutionRequest.evaluate(chunk).withLimits(request.limits())
-                    .withCancellation(request.cancellation());
-            final ResponseValidator.Answer answer = this.send(part, image, this.wallTime, this.bound);
-            outcomes.addAll(answer.outcomes());
-            if (keepable) {
-                this.keep(image, chunk, answer);
-            }
+        // A request holds at most MAX_TARGETS targets, so it goes to the worker as it is: kind, arguments and overlay.
+        final ResponseValidator.Answer answer = this.send(request, image, this.wallTime, this.bound);
+        final List<ScriptOutcome> outcomes = this.marked(request, answer.outcomes());
+        if (keepable) {
+            this.keep(image, request.targets(), new ResponseValidator.Answer(outcomes, answer.extras()));
         }
         if (bonus) {
             this.evaluateRest(request, image);
         }
         return ExecutionResponse.of(outcomes);
+    }
+
+    /**
+     * Marks the outcomes of secret targets, also those the host made itself for a run that gave no answer.
+     *
+     * @param request the request
+     * @param outcomes one outcome per target
+     * @return the outcomes, those of secret targets marked secret
+     * @since 0.2.0
+     */
+    @NotNull
+    private List<ScriptOutcome> marked(@NotNull final ExecutionRequest request,
+                                       @NotNull final List<ScriptOutcome> outcomes) {
+        final List<ScriptOutcome> marked = new ArrayList<>(outcomes.size());
+        for (int index = 0; index < outcomes.size(); index++) {
+            final ScriptOutcome outcome = outcomes.get(index);
+            marked.add(OutcomeMapping.isSecret(this.program, request.kind(), request.targets().get(index))
+                    ? outcome.withSecret(true) : outcome);
+        }
+        return marked;
     }
 
     /**

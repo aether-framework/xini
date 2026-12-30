@@ -146,6 +146,9 @@ public record AuditedInclude(@NotNull ResourceId includer,
     /**
      * Classifies what became of an include request.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

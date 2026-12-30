@@ -265,7 +265,7 @@ final class UnitRules extends ParserBase<XiniKind> {
         final Marker list = this.open();
         this.bump();
         boolean separated = true;
-        while (!this.atEof() && (closer < 0 || this.line.index() < closer)) {
+        while (!this.line.formEnded() && (closer < 0 || this.line.index() < closer)) {
             final int before = this.parser().position();
             if (this.here() == XiniKind.COMMA) {
                 if (separated) {
@@ -284,7 +284,7 @@ final class UnitRules extends ParserBase<XiniKind> {
             }
             this.parser().requireAdvanced(before);
         }
-        if (!this.atEof() && closer >= 0) {
+        if (!this.line.formEnded() && closer >= 0) {
             if (this.here() != XiniKind.R_BRACE) {
                 this.malformedHere("`}`");
                 this.markError();
@@ -349,7 +349,7 @@ final class UnitRules extends ParserBase<XiniKind> {
      * @return whether a token can be consumed as body content
      */
     private boolean inside(final int closer) {
-        return !this.atEof() && (closer < 0 || this.line.index() < closer);
+        return !this.line.formEnded() && (closer < 0 || this.line.index() < closer);
     }
 
     /**
@@ -365,7 +365,7 @@ final class UnitRules extends ParserBase<XiniKind> {
         if (kind == XiniKind.L_BRACKET || kind == XiniKind.L_BRACE) {
             final int end = this.line.compositeCloser(this.line.index());
             int count = 0;
-            while (!this.atEof() && (end < 0 || this.line.index() <= end)) {
+            while (!this.line.formEnded() && (end < 0 || this.line.index() <= end)) {
                 if (count % POLL_INTERVAL == 0) {
                     this.parser().options().cancellation().checkCancelled();
                 }
@@ -434,12 +434,12 @@ final class UnitRules extends ParserBase<XiniKind> {
      * @param expected fixed expected-form description
      */
     private void malformedHere(@NotNull final String expected) {
-        if (!this.atEof() && this.line.flagged()) {
+        if (!this.line.formEnded() && this.line.flagged()) {
             return;
         }
         this.line.report(XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION,
                 XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION.message(Arg.text("expected", expected)),
-                this.atEof() ? this.parser().insertionSpan() : this.line.span(this.line.index()));
+                this.line.formEnded() ? this.parser().insertionSpan() : this.line.span(this.line.index()));
     }
 
     /**

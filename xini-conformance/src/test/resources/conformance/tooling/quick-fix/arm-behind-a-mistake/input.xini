@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    enum Mode { Fast, Slow }
+    fn q(m: Mode) -> int = match m { Fast => 1, <|>Mode::Slow => 2 };
+}
+a = ${ q(Mode::Fast) }

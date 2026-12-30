@@ -1,0 +1,15 @@
+===
+documented-branches
+:ok
+===
+#xini 1.1
+#define A
+#if A
+/// One.
+k = 1
+#else
+/// Two.
+k = 2
+#endif
+---
+k = int 1

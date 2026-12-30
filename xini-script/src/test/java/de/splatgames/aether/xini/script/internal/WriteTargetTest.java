@@ -108,7 +108,7 @@ class WriteTargetTest {
             self.get("k")  | XINI2605 cannot write `self.get(...)`: it is a value found at run time
             root.get("k")  | XINI2605 cannot write `root.get(...)`: it is a value found at run time
             root.s.get("k") | XINI2605 cannot write `root.s.get(...)`: it is a value found at run time
-            self.nope      | XINI2501 no key or section `s.nope`
+            self.nope      | XINI2501 there is no key or section `s.nope`
             root.held      | XINI2603 cannot write `held`: it is `read-only`
             """)
     void refused(@NotNull final String place, @NotNull final String expected) {

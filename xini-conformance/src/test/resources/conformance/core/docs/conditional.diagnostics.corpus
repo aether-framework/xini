@@ -1,0 +1,82 @@
+===
+inactive-branch
+:ok
+===
+#xini 1.1
+#define A false
+#if A
+/// d
+
+k = 1
+//! f
+#endif
+j = 1
+---
+warning XINI1716 4:1
+warning XINI1716 7:1
+===
+inactive-branch-of-docs-alone
+:ok
+===
+#xini 1.1
+#define A false
+#if A
+/// d
+#endif
+---
+warning XINI1716 4:1
+===
+inactive-branch-before-else
+:ok
+===
+#xini 1.1
+#define A true
+#if !A
+k = 1
+/// d
+#else
+k = 2
+#endif
+---
+warning XINI1716 5:1
+===
+nested-inactive-branch
+:ok
+===
+#xini 1.1
+#define A false
+#if !A
+#if A
+/// d
+#endif
+k = 1
+#endif
+---
+warning XINI1716 5:1
+===
+active-branch-before-else
+:error
+===
+#xini 1.1
+#define A true
+#if A
+k = 1
+/// d
+#else
+k = 2
+#endif
+---
+error XINI0100 5:1
+===
+active-branch
+:error
+===
+#xini 1.1
+#define A
+#if A
+/// d
+
+k = 1
+#endif
+---
+error XINI0100 4:1

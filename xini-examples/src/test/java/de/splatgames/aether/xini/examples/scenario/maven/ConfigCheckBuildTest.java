@@ -148,7 +148,8 @@ class ConfigCheckBuildTest {
                 StandardCopyOption.REPLACE_EXISTING);
         final MavenLauncher.MavenRun run = build(project);
         assertNotEquals(0, run.exitCode(), () -> MavenLauncher.tail(run.log()));
-        assertTrue(run.log().contains("app.xini:5:13: error[XINI1102]: `server.port` expects `int`, found string"),
+        assertTrue(run.log().contains(
+                        "app.xini:5:13: error[XINI1102]: `eighty` is a string, but `server.port` needs `int`"),
                 () -> MavenLauncher.tail(run.log()));
         assertNoInstalledXini();
     }

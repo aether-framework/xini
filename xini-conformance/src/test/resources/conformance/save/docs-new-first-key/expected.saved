@@ -1,0 +1,8 @@
+#xini 1.1
+//! The shop.
+
+//! @author A
+first = true
+/// The server.
+[server]
+port = 1

@@ -189,6 +189,9 @@ class StringRowsTest {
         final BuiltinCode linked = link(name, call(values));
         final ExecutionContext context = ExecutionContext.builder().limits(ExecutionLimits.DEFAULTS
                 .withMaxSteps(Long.MAX_VALUE).withMaxAllocationUnits(Long.MAX_VALUE)).build();
+        // the first call also loads classes, which is no part of the result
+        assertThatExceptionOfType(XiniTrap.class).as(name).isThrownBy(() -> TestCall.run(linked, context))
+                .satisfies(trap -> assertThat(trap.location()).isEqualTo(TestCall.SPAN));
         final long before = allocatedBytes();
         assertThatExceptionOfType(XiniTrap.class).as(name).isThrownBy(() -> TestCall.run(linked, context))
                 .satisfies(trap -> assertThat(trap.code().id()).isEqualTo(code))
@@ -204,12 +207,25 @@ class StringRowsTest {
      */
     private static void assertUnpaid(@NotNull final String name, @NotNull final Object... values) {
         final BuiltinCode linked = link(name, call(values));
-        final ExecutionContext context = ExecutionContext.builder().limits(ExecutionLimits.DEFAULTS
-                .withMaxSteps(Long.MAX_VALUE).withMaxAllocationUnits(1_000L)).build();
+        // the first call also loads classes, which is no part of the result; it uses up the limit of its own context
+        assertThatExceptionOfType(AllocationLimitExceeded.class).as(name)
+                .isThrownBy(() -> TestCall.run(linked, thousandUnits()));
+        final ExecutionContext context = thousandUnits();
         final long before = allocatedBytes();
         assertThatExceptionOfType(AllocationLimitExceeded.class).as(name)
                 .isThrownBy(() -> TestCall.run(linked, context));
         assertThat(allocatedBytes() - before).as(name).isLessThan(REFUSED_BYTES);
+    }
+
+    /**
+     * Creates the context of a script that may allocate 1,000 units.
+     *
+     * @return the context
+     */
+    @NotNull
+    private static ExecutionContext thousandUnits() {
+        return ExecutionContext.builder().limits(ExecutionLimits.DEFAULTS
+                .withMaxSteps(Long.MAX_VALUE).withMaxAllocationUnits(1_000L)).build();
     }
 
     /**

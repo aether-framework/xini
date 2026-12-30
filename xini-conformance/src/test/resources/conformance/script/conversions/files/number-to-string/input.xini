@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+slots = 4
+a = ${ let x: string = self.slots; x }

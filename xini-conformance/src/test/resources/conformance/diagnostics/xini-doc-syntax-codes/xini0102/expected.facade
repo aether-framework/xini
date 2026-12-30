@@ -1,0 +1,2 @@
+error XINI0102 mem:/input.xini:4:10-4:14
+  help: put `many` on its own line after the doc comment
