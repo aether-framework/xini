@@ -2097,6 +2097,7 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
      * @throws XiniScriptDeniedException with {@code XINI5004} if a listed computed key is denied under
      *                                   {@code EVALUATE}, or keeps no script text under {@code SOURCE}
      * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -2114,6 +2115,7 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
      * @throws XiniScriptDeniedException with {@code XINI5004} if a listed computed key is denied under
      *                                   {@code EVALUATE}, or keeps no script text under {@code SOURCE}
      * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -2134,6 +2136,7 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
      * @throws NullPointerException if {@code computed} is {@code null}
      * @throws XiniScriptDeniedException with {@code XINI5004} if a computed key has no value or text to show
      * @throws XiniScriptFailedException if the script of a listed computed key fails under {@code EVALUATE}
+     * @since 0.2.0
      */
     @NotNull
     private SectionListing listing(@NotNull final XiniExport.Computed computed, @NotNull final String operation) {

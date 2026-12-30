@@ -85,6 +85,8 @@ public final class XiniServer {
 
     /**
      * Name of the object in the server capabilities that holds what the protocol does not define.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String EXPERIMENTAL = "experimental";
@@ -200,6 +202,7 @@ public final class XiniServer {
      * @param overrides the request for the overrides of a document, which no other server uses
      * @return a new server builder
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Contract("_, _ -> new")
@@ -249,6 +252,7 @@ public final class XiniServer {
      *
      * @param capabilities the capabilities so far
      * @return the capabilities with the announcement; every other member is kept
+     * @since 0.2.0
      */
     @NotNull
     static JsonObject announce(@NotNull final JsonObject capabilities) {
@@ -276,6 +280,7 @@ public final class XiniServer {
      *
      * @param uri requested address
      * @return the text as an unedited document, or {@code null} when the library has none for the address
+     * @since 0.2.0
      */
     @Nullable
     private static LspTextDocumentItem libraryText(@NotNull final String uri) {

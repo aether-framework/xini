@@ -134,6 +134,7 @@ public final class XiniCallResult {
      * @param writtenPaths keys the call wrote
      * @return the result
      * @throws NullPointerException if {@code stats} or {@code writtenPaths} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniCallResult completed(@Nullable final XiniValue value, @NotNull final ScriptStats stats,
@@ -165,6 +166,7 @@ public final class XiniCallResult {
      * @param stats work the run used, {@link ScriptStats#none()} for a refused call
      * @return the result
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniCallResult failed(@NotNull final XiniException thrown, @NotNull final ScriptStats stats) {

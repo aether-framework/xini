@@ -286,7 +286,7 @@ sealed interface NameTarget {
      * @param every whether the declarations of every file are listed, not only those of {@code files}
      * @param local whether the target is the {@code local} key of one file, which only that file's declaration names
      * @author Erik Pförtner
-     * @since 0.1.0
+     * @since 0.2.0
      */
     record PathTarget(boolean section, @NotNull XiniPath path, boolean plain,
                               @NotNull @Unmodifiable Set<ResourceId> files, boolean every,
@@ -348,7 +348,7 @@ sealed interface NameTarget {
      * @param resource the file of the {@code use} item
      * @param name the span of the alias in it
      * @author Erik Pförtner
-     * @since 0.1.0
+     * @since 0.2.0
      */
     record AliasTarget(@NotNull ResourceId resource, @NotNull TextRange name) implements NameTarget {
     }
@@ -359,7 +359,7 @@ sealed interface NameTarget {
      * @param resource the declaring file
      * @param name the type's normalized name
      * @author Erik Pförtner
-     * @since 0.1.0
+     * @since 0.2.0
      */
     record QuantityTarget(@NotNull ResourceId resource, @NotNull String name) implements NameTarget {
 
@@ -382,7 +382,7 @@ sealed interface NameTarget {
      * @param quantity the quantity type's normalized name
      * @param unit the case-exact unit name
      * @author Erik Pförtner
-     * @since 0.1.0
+     * @since 0.2.0
      */
     record UnitTarget(@NotNull ResourceId resource, @NotNull String quantity, @NotNull String unit)
             implements NameTarget {

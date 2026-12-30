@@ -204,6 +204,7 @@ public final class TreeEdits {
      *
      * @param token first token behind the header
      * @return the offset behind the line, or {@code -1} when no such line exists
+     * @since 0.2.0
      */
     private static int endOfFileDocumentation(@NotNull final SyntaxToken token) {
         int result = -1;

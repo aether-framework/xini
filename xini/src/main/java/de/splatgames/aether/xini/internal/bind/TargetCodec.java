@@ -46,6 +46,8 @@ final class TargetCodec<T> implements XiniCodec<T> {
 
     /**
      * Kind of read, which decides the fallbacks and the remedies a failure names.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final NodeAccess.Element element;

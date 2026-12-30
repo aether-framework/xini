@@ -145,6 +145,7 @@ public final class Exceptions {
      * @param cause the signal that ended the operation
      * @return the new exception, to be thrown by the caller
      * @throws NullPointerException if {@code cause} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     public static XiniCancelledException cancelled(@NotNull final CancelledException cause) {
@@ -364,6 +365,7 @@ public final class Exceptions {
      *
      * @param source exception to ask
      * @return whether stored blocks use blank-line separators
+     * @since 0.2.0
      */
     public static boolean humanBlocks(@NotNull final XiniException source) {
         return calls().humanBlocks(source);
@@ -374,6 +376,7 @@ public final class Exceptions {
      *
      * @param source exception to copy
      * @return a new load exception
+     * @since 0.2.0
      */
     @NotNull
     public static XiniLoadException copy(@NotNull final XiniLoadException source) {
@@ -404,6 +407,7 @@ public final class Exceptions {
          * @param failure complete safe failure headed by {@code XINI5014}
          * @param cause the signal that ended the operation
          * @return the new exception
+         * @since 0.2.0
          */
         @NotNull
         XiniCancelledException cancelled(@NotNull final Failure failure, @NotNull final Throwable cause);
@@ -590,6 +594,7 @@ public final class Exceptions {
          *
          * @param source exception to ask
          * @return whether stored blocks use blank-line separators
+         * @since 0.2.0
          */
         boolean humanBlocks(@NotNull final XiniException source);
 
@@ -598,6 +603,7 @@ public final class Exceptions {
          *
          * @param source exception to copy
          * @return a new load exception
+         * @since 0.2.0
          */
         @NotNull
         XiniLoadException copy(@NotNull final XiniLoadException source);

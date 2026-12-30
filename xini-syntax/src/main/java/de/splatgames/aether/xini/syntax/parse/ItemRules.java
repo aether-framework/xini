@@ -72,11 +72,15 @@ final class ItemRules extends ParserBase<XiniKind> {
 
     /**
      * Structures every script body and accepts the declaration forms of library files.
+     *
+     * @since 0.2.0
      */
     static final int SCRIPTS_LIBRARY = 3;
 
     /**
      * Words that begin a script item, which a line without a key is more likely to be than a value without {@code =}.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<String> SCRIPT_WORDS = Set.of("check", "const", "enum", "fn", "let", "pub", "script",
@@ -1309,6 +1313,7 @@ final class ItemRules extends ParserBase<XiniKind> {
      * @param word the first word that is no modifier
      * @param next token index of what follows on the line, or a negative number
      * @return {@code true} if one value follows, and neither {@code =} nor {@code :} is on the line
+     * @since 0.2.0
      */
     private boolean isKeyBeforeValue(@NotNull final String word, final int next) {
         if (next < 0 || SCRIPT_WORDS.contains(word)) {
@@ -1338,6 +1343,7 @@ final class ItemRules extends ParserBase<XiniKind> {
      * @param word modifier spelling
      * @param index token index of the word
      * @param arguments whether an argument follows, which can differ from the first one
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private void repeatedModifier(@NotNull final String word, final int index, final boolean arguments) {

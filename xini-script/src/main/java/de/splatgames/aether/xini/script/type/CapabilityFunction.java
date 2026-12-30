@@ -95,6 +95,8 @@ public enum CapabilityFunction {
     private final boolean volatileResult;
     /**
      * Place of the declaration.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final BuiltinDeclaration declaration;

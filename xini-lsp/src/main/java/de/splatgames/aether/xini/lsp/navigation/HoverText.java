@@ -58,6 +58,8 @@ final class HoverText {
 
     /**
      * The checks that {@code @allow} can silence.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final Set<String> LINTS = Set.of("unused", PreludeNames.SHADOWED_CHECK, PreludeNames.MISSING_CATCH_ALL);
@@ -90,6 +92,7 @@ final class HoverText {
      *                 shows its count in base units behind the spelling
      * @return the value, or {@code null} when the declaration has no written value
      * @throws NullPointerException if a required argument is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     static DocPage.Entry value(@NotNull final Declaration declaration, @NotNull final String text,
@@ -161,6 +164,7 @@ final class HoverText {
      * @param directive the directive
      * @return the text, a sentence without its capital letter and its period
      * @throws NullPointerException if {@code directive} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static String directive(@NotNull final Site.Directive directive) {
@@ -182,6 +186,7 @@ final class HoverText {
      * @param text the text
      * @return the text with a capital letter and a period
      * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static String sentence(@NotNull final String text) {
@@ -194,6 +199,7 @@ final class HoverText {
      * @param lints the names of the checks that it silences, as written
      * @return Markdown, one sentence for each check that exists
      * @throws NullPointerException if {@code lints} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static String allow(@NotNull final List<String> lints) {

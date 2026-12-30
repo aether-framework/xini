@@ -117,6 +117,8 @@ public final class ModuleTable {
 
     /**
      * Files of each name that is not duplicated, the one that stands for the module first.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<ModuleName, List<ResourceId>> filesByName;
@@ -272,6 +274,7 @@ public final class ModuleTable {
      * @param duplicated receives a refused name
      * @param reported receives one conflict for each claimant that does not belong to the first one
      * @return the entry that stands for the name, which never has a conflict of its own here
+     * @since 0.2.0
      */
     @NotNull
     private static Entry unite(@NotNull final List<Entry> claimants,

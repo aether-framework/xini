@@ -889,6 +889,7 @@ public final class LiveSaves {
      * @param target real destination
      * @throws XiniSaveException with {@code XINI4044} if the directories differ and the root includes by a relative
      * path, or a file of the configuration lies outside what a load of the destination would allow
+     * @since 0.2.0
      */
     @Blocking
     private void refuseMovedIncludes(@NotNull final PublishedState state, @NotNull final SavePlan plan,
@@ -945,6 +946,7 @@ public final class LiveSaves {
      * @param included included disk file
      * @param name name of the file for the message
      * @throws XiniSaveException with {@code XINI4044} if no root contains the file
+     * @since 0.2.0
      */
     @Blocking
     private void requireAllowed(@NotNull final PublishedState state, @NotNull final SavePlan plan,
@@ -966,6 +968,7 @@ public final class LiveSaves {
      * @param reason what would not work
      * @param help what to do instead
      * @return the refusal
+     * @since 0.2.0
      */
     @NotNull
     private XiniSaveException moved(@NotNull final PublishedState state, @NotNull final SavePlan plan,

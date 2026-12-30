@@ -83,6 +83,8 @@ public final class QuantityReader {
     /**
      * Built-in types of scripts whose names a quantity type may take from minor version
      * {@value TypeAnnotations#RANKED_SINCE} on.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<String> SCRIPT_TYPES = Set.of("Result", "Section", "Value");
@@ -671,6 +673,7 @@ public final class QuantityReader {
      *
      * @param name normalized quantity name
      * @return whether the name is {@code List} or {@code Map}
+     * @since 0.2.0
      */
     private static boolean isConstructor(@NotNull final String name) {
         return "List".equals(name) || "Map".equals(name);

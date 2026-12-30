@@ -90,14 +90,20 @@ public final class BuiltinSignatures {
     @NotNull private final Map<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> constants;
     /**
      * Declarations of the types, aliases and enums by written name.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<String, BuiltinDeclaration> types = new HashMap<>();
     /**
      * Declarations of the enum variants by their name without the enum.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<String, BuiltinDeclaration> constructors = new HashMap<>();
     /**
      * Declarations of what every quantity type has, by name.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<String, BuiltinDeclaration> quantityMembers = new HashMap<>();
     /**
@@ -155,6 +161,7 @@ public final class BuiltinSignatures {
      * @param index index of the kind
      * @param row the declaration
      * @throws IllegalStateException if the index has the name already
+     * @since 0.2.0
      */
     private static void declare(@NotNull final Map<String, BuiltinDeclaration> index, @NotNull final BuiltinRow row) {
         if (index.put(row.name(), row.declaration()) != null) {
@@ -429,6 +436,7 @@ public final class BuiltinSignatures {
      * @param type the type
      * @param minor newest minor version that counts
      * @return the signatures by name; of two with one name that of the nearer receiver
+     * @since 0.2.0
      */
     @NotNull
     private static @Unmodifiable List<BuiltinSignature> collect(
@@ -453,6 +461,7 @@ public final class BuiltinSignatures {
      * @param minor the version
      * @return the version
      * @throws IllegalArgumentException if it is negative
+     * @since 0.2.0
      */
     private static int requireMinor(final int minor) {
         if (minor < 0) {

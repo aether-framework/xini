@@ -419,30 +419,62 @@ final class HelpAppliesTest {
             """)
     void manyHelpsStayCheap(@NotNull final String line, @NotNull final String code) {
         assertThat(loadOver(repeated(line, 4), repeated("final c@ = 1", 4)).codes()).contains(code);
-        processorTime(line, 8_000);
+        final Load small = new Load(line, 2_000);
+        final Load large = new Load(line, 16_000);
+        small.processorTime(8);
+        large.processorTime(1);
 
-        // Windows counts processor time in steps of 15.6 milliseconds, so the smaller load has to take several of them
-        assertThat(processorTime(line, 16_000)).isLessThanOrEqualTo(12L * processorTime(line, 2_000));
+        // the small file is loaded eight times in one measurement, so both measurements do the same work and last
+        // equally long: Windows counts processor time in steps of 15.6 milliseconds, and a step lost or gained by
+        // one short load alone would move the ratio by a third; the rounds alternate, so a change of the load on
+        // the machine falls on both sizes
+        long smallest = Long.MAX_VALUE;
+        long largest = Long.MAX_VALUE;
+        for (int round = 0; round < 3; round++) {
+            smallest = Math.min(smallest, small.processorTime(8));
+            largest = Math.min(largest, large.processorTime(1));
+        }
+        assertThat(8L * largest).isLessThanOrEqualTo(12L * smallest);
     }
 
     /**
-     * Measures the lowest processor time of three loads.
+     * Two files of the same size that load together.
      *
-     * @param line line of the file, with {@code @} for its number
-     * @param count number of lines
-     * @return processor time in nanoseconds
+     * @param upper text of the including file
+     * @param lower text of the included file
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
-    private static long processorTime(@NotNull final String line, final int count) {
-        final String upper = repeated(line, count);
-        final String lower = repeated("final c@ = 1", count);
-        long lowest = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
-            final long before = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            final XiniLoadResult result = loadOver(upper, lower);
-            lowest = Math.min(lowest, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - before);
-            assertThat(result.codes()).isNotEmpty();
+    private record Load(@NotNull String upper, @NotNull String lower) {
+
+        /**
+         * Builds the files from a line.
+         *
+         * @param line line of the including file, with {@code @} for its number
+         * @param count number of lines of each file
+         */
+        Load(@NotNull final String line, final int count) {
+            this(repeated(line, count), repeated("final c@ = 1", count));
         }
-        return lowest;
+
+        /**
+         * Measures the processor time of loading the files several times in a row.
+         *
+         * @param times number of loads
+         * @return processor time of the current thread in nanoseconds
+         */
+        long processorTime(final int times) {
+            final XiniLoadResult[] results = new XiniLoadResult[times];
+            final long before = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+            for (int load = 0; load < times; load++) {
+                results[load] = loadOver(this.upper, this.lower);
+            }
+            final long spent = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - before;
+            for (final XiniLoadResult result : results) {
+                assertThat(result.codes()).isNotEmpty();
+            }
+            return spent;
+        }
     }
 
     /**

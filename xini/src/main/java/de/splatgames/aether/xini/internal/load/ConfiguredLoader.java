@@ -87,6 +87,8 @@ public final class ConfiguredLoader implements XiniLoader {
 
     /**
      * Whether and how loads check the documentation of their files.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final DocumentationRun documentation;
@@ -112,6 +114,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * @param unknownKeys unknown-key handling retained with the schema
      * @param documentation whether and how loads check the documentation of their files
      * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
+     * @since 0.2.0
      */
     public ConfiguredLoader(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                             @NotNull final UnknownKeys unknownKeys, @NotNull final DocumentationRun documentation) {
@@ -203,6 +206,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * Returns the check of registered quantity records and of the schema.
      *
      * @return quantity and schema check, or null without registrations and schema
+     * @since 0.2.0
      */
     @Nullable
     private LoadValidator valueValidator() {

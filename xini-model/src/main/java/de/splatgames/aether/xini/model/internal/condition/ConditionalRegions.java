@@ -185,6 +185,7 @@ public final class ConditionalRegions {
      *
      * @param branch conditional branch
      * @return end of the last documentation line before the next directive, or the end of the branch node without one
+     * @since 0.2.0
      */
     static int bodyEnd(@NotNull final ConditionalBranchView branch) {
         final SyntaxNode node = branch.syntax();

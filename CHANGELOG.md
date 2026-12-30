@@ -17,7 +17,7 @@ The changes in this section alter what a program, a file or a script written for
 step to take; the sections behind it and the page
 [Upgrade from 0.1 to 0.2](https://docs.splatgames.de/user/aether/xini/upgrade-from-0-1-to-0-2.html) give the details.
 
-XINI 0.2.0 builds on Aether Nodes `0.2.0-rc.2`, where 0.1.1 used `0.1.0`. The dependency `xini` brings it along; a
+XINI 0.2.0 builds on Aether Nodes `0.2.0`, where 0.1.1 used `0.1.0`. The dependency `xini` brings it along; a
 build that names the framework version itself, as the Maven check of XINI files does, raises it to that version.
 
 📝 **Language**
@@ -978,6 +978,8 @@ build that names the framework version itself, as the Maven check of XINI files 
   of overrides with "content modified".
 - The IntelliJ plugin says "XINI needs Java 25 or newer; set XINI_JAVA_HOME" when the Java it would start the server
   with is older, instead of a server that dies.
+- In IntelliJ IDEA 2026.3 a project without XINI files no longer starts the language server and lists the XINI library
+  under *External Libraries* because another open project opened a XINI file.
 - A completion that imports a name no longer puts the import above the `#xini` line in a file whose lines end with a
   bare carriage return, and writes it with the line ends of the file.
 - Versions of the standard library are read as `major.minor`, so a version such as `2.0` is shown and ordered after

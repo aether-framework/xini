@@ -157,6 +157,7 @@ public final class BindingExamples {
      * Reads a list of lists through a type token.
      *
      * @return the rows of the matrix
+     * @since 0.2.0
      */
     @NotNull
     public static List<List<Integer>> readTypeToken() {
@@ -174,6 +175,7 @@ public final class BindingExamples {
      * Binds an enum spelled in kebab case with relaxed enum matching.
      *
      * @return the bound mode
+     * @since 0.2.0
      */
     @NotNull
     public static Speed bindRelaxedEnums() {

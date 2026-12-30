@@ -73,10 +73,14 @@ final class Inference {
 
     /**
      * Title of the change that returns the value of the last statement.
+     *
+     * @since 0.2.0
      */
     private static final String RETURN_VALUE = "Return this value";
     /**
      * Title of the change that adds a {@code return} with a made-up value.
+     *
+     * @since 0.2.0
      */
     private static final String ADD_RETURN = "Add 'return' statement";
     /**
@@ -92,6 +96,8 @@ final class Inference {
         MISMATCH,
         /**
          * {@code XINI2301} for the value of a function that names no result type.
+         *
+         * @since 0.2.0
          */
         RESULT,
         /**
@@ -150,6 +156,8 @@ final class Inference {
     @NotNull private final CheckReports reports;
     /**
      * Conversions between built-in types, for the help of a mismatch.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Conversions conversions;
     /**
@@ -179,6 +187,8 @@ final class Inference {
 
     /**
      * Span of the parameters of the function that is checked, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private Span resultPlace;
 
@@ -704,6 +714,7 @@ final class Inference {
      * @param wanted the resolved expected type
      * @param style which diagnostic the failure reports
      * @param path path of the written key for {@link Style#WRITE}, otherwise {@code null}
+     * @since 0.2.0
      */
     private void mismatched(@NotNull final Draft value, @NotNull final CheckType found,
                             @NotNull final CheckType wanted, @NotNull final Style style,
@@ -740,6 +751,7 @@ final class Inference {
      * @param closing span of its closing brace
      * @param wanted the result type
      * @return the changes, each inserting one text
+     * @since 0.2.0
      */
     @NotNull
     private List<Suggestion> returns(@NotNull final Draft block, @NotNull final Span closing,
@@ -770,6 +782,7 @@ final class Inference {
      * @param wanted the resolved expected type
      * @param style which diagnostic the failure reports
      * @return the help and the change, or {@code null} when none would be accepted or shown
+     * @since 0.2.0
      */
     @Nullable
     private Repair repair(@NotNull final Draft value, @NotNull final CheckType found,
@@ -806,6 +819,7 @@ final class Inference {
      * @param call the call that converts it
      * @param exact whether the call keeps every value
      * @return the change, or {@code null} where no call can be written
+     * @since 0.2.0
      */
     @Nullable
     private static Suggestion converted(@NotNull final Draft value, @NotNull final String call, final boolean exact) {
@@ -826,6 +840,7 @@ final class Inference {
      *
      * @param shown the type as a message shows it
      * @return the help, with the change if the place is known and the type is not shortened
+     * @since 0.2.0
      */
     @NotNull
     private Repair resultType(@NotNull final String shown) {
@@ -840,6 +855,7 @@ final class Inference {
      * Tells where the function that is checked can name its result type.
      *
      * @param parameters the span of its parameter list, or {@code null}
+     * @since 0.2.0
      */
     void resultBehind(@Nullable final Span parameters) {
         this.resultPlace = parameters;
@@ -850,6 +866,7 @@ final class Inference {
      *
      * @param type the type of the condition, or {@code null} when it is open
      * @return the help, or {@code null} for a type that is no number
+     * @since 0.2.0
      */
     @Nullable
     private static String comparisonHelp(@Nullable final CheckType type) {
@@ -866,6 +883,7 @@ final class Inference {
      *
      * @param type a resolved type
      * @return the type, or {@code null} when an open type has no literals
+     * @since 0.2.0
      */
     @Nullable
     private CheckType defaulted(@NotNull final CheckType type) {
@@ -877,6 +895,7 @@ final class Inference {
      *
      * @param type the type of the local
      * @return the resolved type, or {@code null} if it is open and has no literals
+     * @since 0.2.0
      */
     @Nullable
     CheckType wanted(@NotNull final CheckType type) {
@@ -889,6 +908,7 @@ final class Inference {
      * @param wanted the type of the place, or {@code null} if it is not known
      * @param value the type of the value
      * @return {@code true} if the value fits
+     * @since 0.2.0
      */
     boolean accepts(@Nullable final CheckType wanted, @NotNull final CheckType value) {
         return wanted != null && this.probe(this.resolve(wanted), this.resolve(value));
@@ -901,6 +921,7 @@ final class Inference {
      *
      * @param type a resolved type
      * @return {@code true} if every part of the type is built in and known
+     * @since 0.2.0
      */
     private boolean isResultType(@NotNull final CheckType type) {
         final ArrayDeque<CheckType> open = new ArrayDeque<>();

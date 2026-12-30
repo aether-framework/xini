@@ -80,6 +80,8 @@ public final class GraphLoad {
 
     /**
      * Wire ids with which the framework reports an exhausted budget.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<String> BUDGET_CODES = Set.of("AN0600", "AN0601", "AN0602", "AN0603");

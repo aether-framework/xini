@@ -390,6 +390,7 @@ public final class RecordBinder {
      * @param target Java target of the component
      * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @return conversion outcome
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -412,6 +413,7 @@ public final class RecordBinder {
      * @param target Java target of the elements
      * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @return conversion outcome
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -434,6 +436,7 @@ public final class RecordBinder {
      * @param target Java target of the values
      * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @return conversion outcome
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -455,6 +458,7 @@ public final class RecordBinder {
      * @param outcome strict outcome
      * @param target Java target
      * @return whether the lenient enum rule may still match
+     * @since 0.2.0
      */
     private static boolean isEnumMiss(@NotNull final ReadOutcome<?> outcome, @NotNull final JavaTarget<?> target) {
         return target.type().isEnum() && outcome instanceof final ReadOutcome.Fault<?> fault
@@ -469,6 +473,7 @@ public final class RecordBinder {
      *
      * @param read located read
      * @return whether the value is made of sizes
+     * @since 0.2.0
      */
     private static boolean holdsSize(@NotNull final EntryRead read) {
         if (read.kind() == EntryRead.Kind.ABSENT) {
@@ -491,6 +496,7 @@ public final class RecordBinder {
      *
      * @param value stored value
      * @return the payload of a secret, else the value
+     * @since 0.2.0
      */
     @NotNull
     private static XiniValue revealed(@NotNull final XiniValue value) {

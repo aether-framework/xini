@@ -83,10 +83,14 @@ public final class ScriptItems {
     @NotNull private final List<Declaration> capabilities;
     /**
      * Collected imports from the library module {@code xini.prelude}.
+     *
+     * @since 0.2.0
      */
     @NotNull private final List<PreludeUse> preludeUses;
     /**
      * Spans of the items that silence a lint, by lint name and start offset; the spans of one lint are disjoint.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<String, NavigableMap<Integer, Span>> allowances;
     /**
@@ -166,6 +170,7 @@ public final class ScriptItems {
      *
      * @param allowances the items in source order
      * @return the spans by lint name and start offset
+     * @since 0.2.0
      */
     @NotNull
     private static Map<String, NavigableMap<Integer, Span>> disjoint(@NotNull final List<Allowance> allowances) {
@@ -187,6 +192,7 @@ public final class ScriptItems {
      * @param spans the disjoint spans by start offset
      * @param at the place
      * @return whether one of them contains the whole place
+     * @since 0.2.0
      */
     private static boolean covers(@NotNull final NavigableMap<Integer, Span> spans, @NotNull final Span at) {
         final Map.Entry<Integer, Span> before = spans.floorEntry(at.start());

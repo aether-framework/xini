@@ -71,6 +71,8 @@ final class BindSession {
 
     /**
      * Options of the bind that opened this session, whose unknown-key policy record codecs inherit.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final BindOptions options;
@@ -99,6 +101,7 @@ final class BindSession {
      * @param root root facade view
      * @param options options of the bind that opens the session
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     BindSession(@NotNull final PublishedState state, @NotNull final ReadView root,
                 @NotNull final BindOptions options) {
@@ -118,6 +121,7 @@ final class BindSession {
      * @param fresh fresh options of the codec
      * @return {@code fresh} with this session's unknown-key policy
      * @throws NullPointerException if {@code fresh} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     BindOptions inheritUnknownKeys(@NotNull final BindOptions fresh) {
@@ -139,6 +143,7 @@ final class BindSession {
      * takes them.
      *
      * @return {@code true} when the options differ from the defaults in more than the lookup
+     * @since 0.2.0
      */
     boolean optionsGiven() {
         return !this.options.equals(BindOptions.defaults().withLookup(this.options.lookup()));

@@ -109,6 +109,7 @@ final class BrokenElements {
      * @return the broken elements, none for a file without a syntax error
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     static BrokenElements of(@NotNull final NavigationLoad load, @NotNull final ResourceId resource,
@@ -144,6 +145,7 @@ final class BrokenElements {
      * @return the errors of the document, then those of its scripts
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     static List<Diagnostic> syntaxErrors(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
@@ -168,6 +170,7 @@ final class BrokenElements {
      * Reports whether no element is broken.
      *
      * @return whether the file has no syntax error
+     * @since 0.2.0
      */
     boolean isEmpty() {
         return this.ranges.isEmpty();

@@ -188,6 +188,7 @@ public final class IncludePathDiagnostics {
      *
      * @param module the module that holds the requested part, or {@code null}
      * @return the help text
+     * @since 0.2.0
      */
     @NotNull
     private static String libraryHelp(@Nullable final String module) {
@@ -227,6 +228,7 @@ public final class IncludePathDiagnostics {
      *
      * @param ids module ids in order
      * @return the requests in backticks, joined by commas and a final "and"
+     * @since 0.2.0
      */
     @NotNull
     private static String listed(@NotNull final List<String> ids) {

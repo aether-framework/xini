@@ -193,6 +193,7 @@ public final class ModelReports {
      * @param span span from the backslash through the escaped unit
      * @param fix the change for tools, or {@code null}
      * @throws NullPointerException if {@code diagnostics} or {@code span} is {@code null}
+     * @since 0.2.0
      */
     public static void unknownEscape(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
                                      @Nullable final Suggestion fix) {

@@ -55,6 +55,8 @@ public final class SaveFiles implements XiniFileStore {
 
     /**
      * Made-up directory of storage that several configurations share.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String SHARED = "xini-memory";
@@ -396,6 +398,7 @@ public final class SaveFiles implements XiniFileStore {
          * Names the storage, so that saves of every configuration over it wait for each other.
          *
          * @return the name, a legal file name, or {@code null} for storage that one configuration holds alone
+         * @since 0.2.0
          */
         @Nullable
         default String storage() {

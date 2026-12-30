@@ -202,6 +202,7 @@ public final class RenderMaps {
      * @param real remaps of the real unit
      * @param masking masking of the unit, or {@code null} when nothing in it is masked
      * @return the remaps of the masked unit
+     * @since 0.2.0
      */
     @NotNull
     private static List<LineRemap> remaps(@NotNull final List<LineRemap> real, @Nullable final Masking masking) {
@@ -256,6 +257,7 @@ public final class RenderMaps {
      * @throws NullPointerException if an argument or range is {@code null}
      * @throws IndexOutOfBoundsException if a range ends beyond the text
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private static Masking masking(@NotNull final String text, @NotNull final List<TextRange> ranges,
@@ -334,6 +336,7 @@ public final class RenderMaps {
      * @param text source text
      * @param ranges merged ranges
      * @return the trimmed ranges, still sorted and disjoint
+     * @since 0.2.0
      */
     @NotNull
     private static List<TextRange> withoutLeadingBlanks(@NotNull final String text,

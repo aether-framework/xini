@@ -322,6 +322,7 @@ public final class ScopeBuilder {
      * @param declarations own symbols by file
      * @param spans name spans by symbol
      * @param reports diagnostic counter
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private static void duplicates(@NotNull final QueryContext context,

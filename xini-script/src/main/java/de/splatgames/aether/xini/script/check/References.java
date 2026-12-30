@@ -136,6 +136,7 @@ final class References {
      * @param type the type of the receiver, resolved as far as it is known
      * @param span the span of the call
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     void typeName(@NotNull final CheckType type, @NotNull final Span span) {
         Objects.requireNonNull(type, "type");
@@ -242,6 +243,7 @@ final class References {
      * @param name the normalised name as written, which means the built-in type of that name
      * @param span the span of the name
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     void builtInType(@NotNull final String name, @NotNull final Span span) {
         Objects.requireNonNull(name, "name");
@@ -256,6 +258,7 @@ final class References {
      *
      * @param name the normalised name as written
      * @param span the span of the name
+     * @since 0.2.0
      */
     void alias(@NotNull final String name, @NotNull final Span span) {
         this.unsupported("alias `" + name + "` made by a use declaration", span);

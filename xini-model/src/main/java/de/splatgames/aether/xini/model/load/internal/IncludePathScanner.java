@@ -175,6 +175,7 @@ public final class IncludePathScanner {
      *
      * @param codePoint the character
      * @return {@code true} for a character of the list
+     * @since 0.2.0
      */
     private static boolean isInvisible(final int codePoint) {
         return switch (codePoint) {

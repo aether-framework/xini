@@ -134,6 +134,7 @@ public final class KeyChecks {
      * @param diagnostics sink for the reports
      * @param budget limit of the walk
      * @return the paths
+     * @since 0.2.0
      */
     @NotNull
     private static ReadSet collect(@NotNull final QueryContext context, @NotNull final KeyDefinition definition,
@@ -189,6 +190,7 @@ public final class KeyChecks {
      * @param file the file
      * @param start start of the script
      * @return the key, or {@code null}
+     * @since 0.2.0
      */
     @Nullable
     private static KeyDefinition definitionAt(@NotNull final QueryContext context, @NotNull final FileKey file,
@@ -249,6 +251,7 @@ public final class KeyChecks {
      * @param facts facts of the keys that the body reads
      * @param diagnostics sink for a type that no key can hold
      * @return the typed script, or {@code null} without a body or for plain data
+     * @since 0.2.0
      */
     @Nullable
     private static CheckedScript script(@NotNull final KeyDefinition definition, @NotNull final KeyTable.Kind kind,
@@ -421,6 +424,7 @@ public final class KeyChecks {
      * @param kind its kind; a function takes no word from its section
      * @param modifiers the modifiers written on it
      * @return {@code true} if it or a section around it is {@code open}
+     * @since 0.2.0
      */
     private static boolean opens(@NotNull final QueryContext context, @NotNull final KeyDefinition definition,
                                  @NotNull final KeyTable.Kind kind, @NotNull final List<ModifierView> modifiers) {

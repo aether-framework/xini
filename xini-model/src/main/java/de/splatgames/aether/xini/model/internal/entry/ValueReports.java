@@ -94,6 +94,7 @@ final class ValueReports {
      * @throws NullPointerException if {@code diagnostics}, {@code unit}, or {@code value} is {@code null}
      * @throws IllegalArgumentException if {@code limit} or {@code valueStart} is negative
      * @throws IllegalStateException if {@code diagnostics} is not open
+     * @since 0.2.0
      */
     static int emit(@NotNull final Diagnostics diagnostics, @NotNull final SourceId unit, @Nullable final String text,
                     @NotNull final InferredValue value, @Nullable final Span secretKey,

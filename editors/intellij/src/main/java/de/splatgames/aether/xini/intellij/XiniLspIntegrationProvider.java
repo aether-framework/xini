@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.intellij;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginAware;
 import com.intellij.openapi.extensions.PluginDescriptor;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClientManager;
@@ -47,6 +48,8 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
 
     /**
      * Point at which the platform holds the one instance that knows the installation directory.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final ExtensionPointName<LspIntegrationProvider> EXTENSIONS =
@@ -79,6 +82,10 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
      * Ensures that a XINI language client exists for a newly opened supported file and that the project shows the
      * XINI library.
      *
+     * <p>Only a file of the project, or one that an editor of the project shows, counts. From IDEA 2026.3 on the
+     * platform also reports to a project the files that another project opens; such a file neither starts a server
+     * nor brings the library into this project.
+     *
      * @param project project containing the opened file
      * @param file opened file
      * @param clientStarter callback valid only for the duration of this method
@@ -90,7 +97,9 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
         Objects.requireNonNull(project, "project");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(clientStarter, "clientStarter");
-        if (XiniClientDescriptor.supports(file) && XiniClientDescriptor.isReal(project, file)) {
+        if (XiniClientDescriptor.supports(file) && XiniClientDescriptor.isReal(project, file)
+                && (XiniServerFiles.of(project).isPart(file)
+                || FileEditorManager.getInstance(project).isFileOpen(file))) {
             XiniReloadedFiles.watch(project);
             clientStarter.ensureClientStarted(new XiniClientDescriptor(project, this.pluginDirectory));
             XiniLibraryPresence.of(project).show();

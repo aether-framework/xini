@@ -186,6 +186,7 @@ final class XiniEelEnvironment implements XiniTargetEnvironment {
      * @param java absolute path of the executable in the environment's syntax
      * @return the text, or {@code null} when the path cannot be parsed or there is no readable file
      * @throws NullPointerException if {@code java} is {@code null}
+     * @since 0.2.0
      */
     @Override
     @Nullable

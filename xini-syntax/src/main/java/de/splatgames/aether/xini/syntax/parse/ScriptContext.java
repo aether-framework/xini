@@ -56,21 +56,29 @@ final class ScriptContext {
 
     /**
      * Place of something that is missing behind the last token of a line.
+     *
+     * @since 0.2.0
      */
     static final String LINE_END = "at the end of the line";
 
     /**
      * General help for a word that is not a name where no dotted path can be repeated.
+     *
+     * @since 0.2.0
      */
     static final String GENERAL_QUOTED_SEGMENT_HELP = "write a different name, or a quoted segment for a key";
 
     /**
      * Place of a body that a function lacks.
+     *
+     * @since 0.2.0
      */
     static final String FUNCTION_HEADER = "after the function header";
 
     /**
      * Tokens that stand behind a parameter list and never directly in it.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final KindSet AFTER_PARAMETERS = XiniKind.KINDS.setOf(XiniKind.ARROW, XiniKind.EQUALS,
@@ -78,6 +86,8 @@ final class ScriptContext {
 
     /**
      * Help for a block without its opening brace.
+     *
+     * @since 0.2.0
      */
     private static final String UNOPENED = "a `}` further down ends this block";
 
@@ -98,6 +108,8 @@ final class ScriptContext {
 
     /**
      * Tokens behind which a list, a block or a statement begins its next element, so nothing is missing there.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final KindSet BEFORE_ELEMENTS = XiniKind.KINDS.setOf(XiniKind.L_BRACE, XiniKind.L_PAREN,
@@ -117,11 +129,15 @@ final class ScriptContext {
 
     /**
      * Whether the declaration forms of library files are accepted.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
 
     /**
      * Partners of the brackets of the active region.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private ScriptBrackets brackets;
@@ -144,6 +160,8 @@ final class ScriptContext {
     /**
      * Raw index of the last conditional directive inside the region, {@code -1} without one, or {@code -2} until it is
      * looked for.
+     *
+     * @since 0.2.0
      */
     private int lastDirective = -2;
 
@@ -154,11 +172,15 @@ final class ScriptContext {
 
     /**
      * Raw index of the token at which the last diagnostic was reported.
+     *
+     * @since 0.2.0
      */
     private int reportedFrom = -1;
 
     /**
      * Number of problems reported in the active region, apart from missing semicolons.
+     *
+     * @since 0.2.0
      */
     private int otherReports;
 
@@ -190,6 +212,7 @@ final class ScriptContext {
      * @param line shared raw-span adapter
      * @param library whether the forms of library files are accepted
      * @throws NullPointerException if {@code parser} or {@code line} is {@code null}
+     * @since 0.2.0
      */
     ScriptContext(@NotNull final Parser parser, @NotNull final LineContext line, final boolean library) {
         this.parser = Objects.requireNonNull(parser, "parser");
@@ -201,6 +224,7 @@ final class ScriptContext {
      * Reports whether the declaration forms of library files are accepted.
      *
      * @return {@code true} only while a library file is parsed
+     * @since 0.2.0
      */
     boolean library() {
         return this.library;
@@ -347,6 +371,7 @@ final class ScriptContext {
      * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
      *         an end begins at the cursor
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     int braceAt() {
         return this.atBound() ? -1 : this.braceAt(this.parser.currentIndex());
@@ -359,6 +384,7 @@ final class ScriptContext {
      * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
      *         an end begins there
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     int braceAt(final int rawIndex) {
         final int unopened = this.brackets().opener(rawIndex);
@@ -375,6 +401,7 @@ final class ScriptContext {
      * @param opener result of {@link #braceAt()}
      * @param place where the brace is missing, for example {@link #LINE_END}
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     void openBrace(final int opener, @NotNull final String place) {
         if (opener >= 0) {
@@ -390,6 +417,8 @@ final class ScriptContext {
 
     /**
      * Reports the first block without an opening brace, for a script that is not read.
+     *
+     * @since 0.2.0
      */
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
@@ -404,6 +433,7 @@ final class ScriptContext {
      * @param condition raw index of the first token of the condition
      * @return number of the block for {@link #openBrace(int, String)}, or {@code -1}
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     int blockInCondition(final int condition) {
         final int opener = this.brackets().openerWithin(condition, this.parser.currentIndex());
@@ -414,6 +444,7 @@ final class ScriptContext {
      * Reports one block without an opening brace, wherever the parser stands.
      *
      * @param opener number of the block
+     * @since 0.2.0
      */
     private void reportUnopened(final int opener) {
         if (!this.startsLine(~opener)) {
@@ -433,6 +464,7 @@ final class ScriptContext {
      * @param help optional fixed help phrase
      * @param fix optional fix
      * @param payload payload of the error, or {@code null}
+     * @since 0.2.0
      */
     private void missingBefore(@NotNull final String bracket, final int index, @Nullable final String help,
                                @Nullable final Suggestion fix, @Nullable final String payload) {
@@ -445,6 +477,7 @@ final class ScriptContext {
      *
      * @return raw index of its closing bracket on the same line, or {@code -1}
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     int unopenedParameters() {
         if (this.atBound() || this.startsLine() || this.kind() == XiniKind.L_PAREN) {
@@ -472,6 +505,7 @@ final class ScriptContext {
      * Reports the missing opening bracket of the parameter list that begins at the cursor.
      *
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     void missingParameterOpener() {
         final int first = this.parser.currentIndex();
@@ -488,6 +522,7 @@ final class ScriptContext {
      *
      * @param before raw index of the token
      * @return the fix
+     * @since 0.2.0
      */
     @NotNull
     private Suggestion missingBrace(final int before) {
@@ -552,6 +587,7 @@ final class ScriptContext {
      * @param closer raw index at which the group ends
      * @param opener raw index of the opening bracket
      * @return {@code false} when the group has no closing bracket
+     * @since 0.2.0
      */
     boolean closes(final int closer, final int opener) {
         return this.brackets().closes(closer, opener);
@@ -575,6 +611,7 @@ final class ScriptContext {
      * @param opener raw index of the token at which the list begins
      * @return whether the token is an opening bracket whose missing partner is reported
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     private boolean unclosedParameters(final int opener) {
         final int end = this.kindAt(opener) == XiniKind.L_PAREN ? this.closer(opener) : -1;
@@ -588,6 +625,7 @@ final class ScriptContext {
      * @param body raw index of the equals sign or the opening brace of the body, or of a token before it
      * @return whether only the bracket of the parameters is missing
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     boolean closedBehindParameters(final int opener, final int body) {
         if (!this.unclosedParameters(opener)) {
@@ -607,6 +645,7 @@ final class ScriptContext {
      *
      * @param function whether the region ends with the block that it begins with
      * @return whether the closing bracket of the region stands inside it, because such a block took its place
+     * @since 0.2.0
      */
     boolean closedInside(final boolean function) {
         final int parameters = this.next(this.parser.currentIndex() - 1);
@@ -982,6 +1021,7 @@ final class ScriptContext {
      *
      * @param segment token text
      * @return {@code true} for a word that starts with a letter or an underscore and is no truth value
+     * @since 0.2.0
      */
     private static boolean isPathWord(@NotNull final String segment) {
         return !segment.isEmpty() && !Character.isDigit(segment.charAt(0))
@@ -1030,6 +1070,7 @@ final class ScriptContext {
      * @param fix the change that the guidance describes, or {@code null}
      * @throws NullPointerException if {@code expected} is {@code null}
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     void expected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         Objects.requireNonNull(expected, "expected");
@@ -1114,6 +1155,7 @@ final class ScriptContext {
      * Names what stands at the cursor.
      *
      * @return display name of the token, also of a bracket that closes the current group, or the end of the script
+     * @since 0.2.0
      */
     @NotNull
     private String found() {
@@ -1126,6 +1168,7 @@ final class ScriptContext {
      *
      * @param expected fixed grammar phrase
      * @return whether adding the expected mark before it would repair nothing
+     * @since 0.2.0
      */
     private boolean wrongMark(@NotNull final String expected) {
         return ExpectedTexts.wrongMark(expected, this.found());
@@ -1140,6 +1183,7 @@ final class ScriptContext {
      * @param place where it is missing
      * @param help optional fixed help phrase
      * @param fix optional fix
+     * @since 0.2.0
      */
     private void missing(final int before,
                          final int index,
@@ -1166,6 +1210,7 @@ final class ScriptContext {
      *
      * @param opener raw index of the opening bracket
      * @param index raw index of the token before which the group ends
+     * @since 0.2.0
      */
     private void missingCloser(final int opener, final int index) {
         final XiniKind kind = this.line.kindAt(opener);
@@ -1192,6 +1237,7 @@ final class ScriptContext {
      * Finds the last conditional directive that an open bracket drew into the region.
      *
      * @return raw token index, or {@code -1} when the region has none
+     * @since 0.2.0
      */
     private int lastDirective() {
         if (this.lastDirective == -2) {
@@ -1216,6 +1262,7 @@ final class ScriptContext {
      *
      * @param last raw index of the last token of the line
      * @return whether the keyword stands on the line and no body begins behind it
+     * @since 0.2.0
      */
     private boolean endsFunctionHeader(final int last) {
         for (int index = last; index >= 0; index--) {
@@ -1236,6 +1283,7 @@ final class ScriptContext {
      *
      * @param opener raw index of the opening bracket
      * @return whether the keyword and a name stand before it
+     * @since 0.2.0
      */
     private boolean opensParameters(final int opener) {
         final int name = this.line.kindAt(opener) == XiniKind.L_PAREN ? this.before(opener) : -1;
@@ -1249,6 +1297,7 @@ final class ScriptContext {
      *
      * @param opener kind of the opening bracket
      * @return closing bracket in code marks
+     * @since 0.2.0
      */
     @NotNull
     private static String closerOf(@NotNull final XiniKind opener) {
@@ -1276,6 +1325,7 @@ final class ScriptContext {
      *
      * @param place raw index of the place
      * @return whether only trivia with a line break precedes it
+     * @since 0.2.0
      */
     boolean startsLine(final int place) {
         final TokenInput tokens = this.parser.tokens();
@@ -1293,6 +1343,7 @@ final class ScriptContext {
      * Finds the last significant token before the current one.
      *
      * @return raw token index, or {@code -1} at the start of the file
+     * @since 0.2.0
      */
     private int before() {
         return this.before(this.parser.currentIndex());
@@ -1303,6 +1354,7 @@ final class ScriptContext {
      *
      * @param place raw index of the place
      * @return raw token index, or {@code -1}
+     * @since 0.2.0
      */
     private int before(final int place) {
         final TokenInput tokens = this.parser.tokens();
@@ -1323,6 +1375,7 @@ final class ScriptContext {
      * @param place marked text
      * @param help optional fixed help phrase
      * @param fix optional fix
+     * @since 0.2.0
      */
     private void reportExpected(@NotNull final String expected,
                                 @NotNull final String found,
@@ -1341,6 +1394,7 @@ final class ScriptContext {
      * @param help optional fixed help phrase
      * @param fix optional fix
      * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private void report(@NotNull final Message message,
@@ -1448,6 +1502,7 @@ final class ScriptContext {
      *
      * @return brackets of the region
      * @throws IllegalStateException if no region is active
+     * @since 0.2.0
      */
     @NotNull
     private ScriptBrackets brackets() {

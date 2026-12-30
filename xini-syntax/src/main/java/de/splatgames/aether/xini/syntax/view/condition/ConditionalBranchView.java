@@ -53,6 +53,8 @@ public record ConditionalBranchView(@NotNull SyntaxNode syntax) implements AstVi
      * Describes ordinary section nodes, as the package-private type of {@link SectionView} does for the file view.
      *
      * <p>Duplicated: {@code SectionView.SECTION_TYPE} has the same kind and factory. A change to one is made to both.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final ViewType<SectionView> SECTION_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);

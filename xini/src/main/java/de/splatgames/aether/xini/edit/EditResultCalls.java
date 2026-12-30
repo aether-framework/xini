@@ -109,6 +109,7 @@ final class EditResultCalls implements EditResults.Calls {
      *
      * @param failure captured exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -122,6 +123,7 @@ final class EditResultCalls implements EditResults.Calls {
      * @param failure captured save exception
      * @param files outcomes in load order
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -135,6 +137,7 @@ final class EditResultCalls implements EditResults.Calls {
      *
      * @param result result to ask
      * @return the exception, or {@code null} after a successful save
+     * @since 0.2.0
      */
     @Override
     public @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result) {
@@ -151,6 +154,7 @@ final class EditResultCalls implements EditResults.Calls {
      * @param beforeHash hash of the loaded bytes
      * @param afterHash hash of the new bytes or null
      * @return the new outcome
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -168,6 +172,7 @@ final class EditResultCalls implements EditResults.Calls {
      * @param line one-based line
      * @param replacement new text or mask
      * @return the new edit
+     * @since 0.2.0
      */
     @NotNull
     @Override

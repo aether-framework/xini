@@ -143,15 +143,21 @@ public final class ReadCollector {
     @NotNull private final Budget budget;
     /**
      * Minor version of the language that the file uses.
+     *
+     * @since 0.2.0
      */
     private final int minor;
 
     /**
      * Whether messages mask secrets, so that no help names a {@code secret} key.
+     *
+     * @since 0.2.0
      */
     private final boolean masksSecrets;
     /**
      * Methods that a section has in this version, which a path does not consume as a segment.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Set<String> methods;
     /**
@@ -172,18 +178,26 @@ public final class ReadCollector {
     @NotNull private final Map<Span, ConfigurationTarget> writes = new LinkedHashMap<>();
     /**
      * Paths of the keys that plain names also name, by the span of the name.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<Span, String> named = new LinkedHashMap<>();
     /**
      * Syntax of the script that is walked.
+     *
+     * @since 0.2.0
      */
     @Nullable private SyntaxNode body;
     /**
      * Whether the body may write keys, outside its closures.
+     *
+     * @since 0.2.0
      */
     private boolean writer;
     /**
      * Key that holds the script, or {@code null} for the body of an item.
+     *
+     * @since 0.2.0
      */
     @Nullable private XiniPath own;
     /**
@@ -196,10 +210,14 @@ public final class ReadCollector {
     private boolean quiet;
     /**
      * Outermost node of the path that is being resolved.
+     *
+     * @since 0.2.0
      */
     @Nullable private SyntaxNode site;
     /**
      * Whether the current write changes only a part of what the path names, such as an element.
+     *
+     * @since 0.2.0
      */
     private boolean partial;
     /**
@@ -404,6 +422,7 @@ public final class ReadCollector {
      *
      * @param place the statement or the expression
      * @return {@code true} if a write is allowed there
+     * @since 0.2.0
      */
     private boolean mayWrite(@NotNull final SyntaxNode place) {
         if (!this.writer) {
@@ -618,6 +637,7 @@ public final class ReadCollector {
      *
      * @param name the syntax of the name
      * @param text the normalised name
+     * @since 0.2.0
      */
     private void plain(@NotNull final SyntaxNode name, @NotNull final String text) {
         if (this.constant || text.isEmpty()) {
@@ -637,6 +657,7 @@ public final class ReadCollector {
      * @param base segments of the section
      * @param key name of the key
      * @return {@code true} for a key that can be read, called or written there and that a help may name
+     * @since 0.2.0
      */
     private boolean isUsable(@NotNull final SyntaxNode name, @NotNull final List<String> base,
                              @NotNull final String key) {
@@ -668,6 +689,7 @@ public final class ReadCollector {
      * @param called whether the place calls it
      * @param place the syntax of the place
      * @return {@code true} if the script would load with the key there
+     * @since 0.2.0
      */
     private boolean fits(@NotNull final KeyTable.Item item, @NotNull final XiniPath path, final boolean called,
                          @NotNull final SyntaxNode place) {
@@ -689,6 +711,7 @@ public final class ReadCollector {
      * Reports whether the script is the value of a computed key.
      *
      * @return {@code true} for a computed value
+     * @since 0.2.0
      */
     private boolean isComputedValue() {
         if (this.own == null) {
@@ -703,6 +726,7 @@ public final class ReadCollector {
      *
      * @param place the syntax of the place
      * @return {@code true} for an argument
+     * @since 0.2.0
      */
     private static boolean isArgument(@NotNull final SyntaxNode place) {
         final SyntaxNode parent = place.parent();
@@ -932,6 +956,7 @@ public final class ReadCollector {
      * @param last whether the unknown name ends the path
      * @param called whether the path is called
      * @return the closest ones, equally likely; empty when none is close
+     * @since 0.2.0
      */
     @NotNull
     private List<String> suggestions(@NotNull final List<String> base, @NotNull final String name,
@@ -965,6 +990,7 @@ public final class ReadCollector {
      * @param last whether it would end the path
      * @param called whether the path is called
      * @return {@code true} if it fits
+     * @since 0.2.0
      */
     private boolean offers(@NotNull final List<String> base, @NotNull final String name, final boolean last,
                            final boolean called) {

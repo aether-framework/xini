@@ -184,6 +184,7 @@ public final class XiniEditResult {
      * @param failure captured configuration failure
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniEditResult failed(@NotNull final XiniException failure) {

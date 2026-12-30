@@ -183,6 +183,7 @@ final class PathNames {
      * @param span the span of the call
      * @return the name, or {@code null} when no method call has this span or its name is not written
      * @throws NullPointerException if {@code span} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     SyntaxToken method(@NotNull final Span span) {
@@ -324,6 +325,7 @@ final class PathNames {
      * @param span the span of the access
      * @return the name, or {@code null} when no access by a plain name has this span
      * @throws NullPointerException if {@code span} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     SyntaxToken field(@NotNull final Span span) {
@@ -338,6 +340,7 @@ final class PathNames {
      * @param span the span of the literal or pattern
      * @return the names; empty when no such node has this span
      * @throws NullPointerException if {@code span} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -365,6 +368,7 @@ final class PathNames {
      * @param members the names collected so far
      * @param name the name token, or {@code null} under recovery
      * @param shorthand whether the name also stands for the value
+     * @since 0.2.0
      */
     private static void member(@NotNull final List<Member> members, @Nullable final SyntaxToken name,
                                final boolean shorthand) {
@@ -380,6 +384,7 @@ final class PathNames {
      * @param span the span of the statement or call
      * @return one entry for each field and index; {@code null} for an index and for a position in a tuple
      * @throws NullPointerException if {@code span} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     List<@Nullable SyntaxToken> links(@NotNull final Span span) {
@@ -409,6 +414,7 @@ final class PathNames {
      *
      * @param node the assignment or method call
      * @return the place, or {@code null} for any other node and under recovery
+     * @since 0.2.0
      */
     @Nullable
     private static ExprView changed(@NotNull final SyntaxNode node) {
@@ -423,6 +429,7 @@ final class PathNames {
      *
      * @param access the access
      * @return the name, or {@code null} for every other form
+     * @since 0.2.0
      */
     @Nullable
     private static SyntaxToken plainName(@NotNull final FieldExprView access) {

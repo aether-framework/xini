@@ -248,6 +248,7 @@ public final class IsolatedExecutor implements ScriptExecutor {
      * @param request the request
      * @param outcomes one outcome per target
      * @return the outcomes, those of secret targets marked secret
+     * @since 0.2.0
      */
     @NotNull
     private List<ScriptOutcome> marked(@NotNull final ExecutionRequest request,

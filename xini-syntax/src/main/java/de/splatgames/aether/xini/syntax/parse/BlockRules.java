@@ -67,6 +67,8 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Tokens that begin a statement and continue none.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final KindSet STATEMENT_STARTS = XiniKind.KINDS.setOf(XiniKind.LET, XiniKind.RETURN, XiniKind.BREAK,
@@ -106,6 +108,8 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Expressions of {@link #SURE_VALUES} that may still have the type {@code ()}, such as the element of a list.
+     *
+     * @since 0.2.0
      */
     @NotNull private static final KindSet UNTYPED_VALUES = XiniKind.KINDS.setOf(XiniKind.FIELD_EXPR,
             XiniKind.INDEX_EXPR);
@@ -460,6 +464,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      *
      * @param place where a missing brace belongs, for example {@link ScriptContext#LINE_END}
      * @return completed block or an error node when no block begins here
+     * @since 0.2.0
      */
     @NotNull
     private CompletedMarker block(@NotNull final String place) {
@@ -477,6 +482,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      * @param opener opening brace at the cursor, or number of a block without one that begins at or before the cursor
      * @param place where a missing brace belongs
      * @return completed block
+     * @since 0.2.0
      */
     @NotNull
     private CompletedMarker block(final int opener, @NotNull final String place) {
@@ -499,6 +505,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      * Reports that a block is missing or lacks its opening brace.
      *
      * @param expected fixed grammar phrase
+     * @since 0.2.0
      */
     private void expectedBody(@NotNull final String expected) {
         this.context.expectedBody(expected, ScriptContext.LINE_END, null, this.context.atBound() ? "{ }" : null);
@@ -540,6 +547,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      *
      * @param place where a missing brace belongs
      * @return completed block or bounded depth-recovery node
+     * @since 0.2.0
      */
     @NotNull
     CompletedMarker body(@NotNull final String place) {
@@ -552,6 +560,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      * @param place where the brace of a body belongs when it is missing, or {@code null} for an expression
      * @return completed expression or bounded depth-recovery node
      * @throws IllegalStateException if the framework refuses a scope accepted by the explicit depth check
+     * @since 0.2.0
      */
     @NotNull
     private CompletedMarker scoped(@Nullable final String place) {
@@ -812,6 +821,7 @@ final class BlockRules extends ParserBase<XiniKind> {
      *
      * @param index raw index of the token behind it
      * @return whether an {@code if} stands there that is not the first statement of a block without its brace
+     * @since 0.2.0
      */
     private boolean elseIf(final int index) {
         return this.context.kindAt(index) == XiniKind.IF && this.context.braceAt(index) == -1;

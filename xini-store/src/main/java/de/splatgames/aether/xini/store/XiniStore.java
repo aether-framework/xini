@@ -577,6 +577,7 @@ public final class XiniStore {
      *
      * @param path store path
      * @return key shared by every spelling of the file
+     * @since 0.2.0
      */
     @NotNull
     @Blocking
@@ -607,6 +608,7 @@ public final class XiniStore {
      * @return immutable per-file result
      * @throws CancelledException if cancellation is observed before a file has been written
      * @throws IllegalStateException if a successful writer reports another fingerprint
+     * @since 0.2.0
      */
     @NotNull
     @Blocking

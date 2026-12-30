@@ -82,6 +82,8 @@ final class DataTyping {
     private static final int UNITS_PER_STEP = 64;
     /**
      * Longest expression that a help writes back, in UTF-16 units.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_SHOWN = 64;
 
@@ -520,6 +522,7 @@ final class DataTyping {
      * @param view the literal
      * @param missing the missing fields in declaration order
      * @return the change, or {@code null} if a field has a type without a plain first value
+     * @since 0.2.0
      */
     @Nullable
     private Suggestion missingFields(@NotNull final StructExprView view, @NotNull final List<TypeTable.Field> missing) {
@@ -543,6 +546,7 @@ final class DataTyping {
      *
      * @param type the type of the field
      * @return the source of the value, or {@code null} if no value of the type is as good as another
+     * @since 0.2.0
      */
     @Nullable
     private String placeholder(@NotNull final CheckType type) {
@@ -675,6 +679,7 @@ final class DataTyping {
      * @param name its normalised name
      * @param value the typed value
      * @return a function of the other name, or {@code null} for a shorthand whose value does not exist either
+     * @since 0.2.0
      */
     @Nullable
     private static UnaryOperator<String> repair(@NotNull final FieldInitView field, @NotNull final String name,
@@ -849,6 +854,7 @@ final class DataTyping {
      *
      * @param view the interpolated expression
      * @return the help, or {@code null} in a version in which such a value has no {@code to_string}
+     * @since 0.2.0
      */
     @Nullable
     private String textHelp(@NotNull final ExprView view) {
@@ -866,6 +872,7 @@ final class DataTyping {
      *
      * @param view the expression
      * @return {@code true} for names behind a name or an anchor, without white space
+     * @since 0.2.0
      */
     private static boolean isShortPath(@NotNull final ExprView view) {
         if (view.syntax().range().length() > MAX_SHOWN

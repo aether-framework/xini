@@ -71,6 +71,8 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
 
     /**
      * Configured XINI-level parser of the files whose version has documentation comments.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final XiniLanguage xiniDocs;

@@ -324,6 +324,7 @@ public final class ClasspathSource implements RawSource {
      *
      * @param url the location of a resource, or {@code null}
      * @return {@code true} for a special file
+     * @since 0.2.0
      */
     private static boolean isSpecial(@Nullable final URL url) {
         final Path path = filePath(url);

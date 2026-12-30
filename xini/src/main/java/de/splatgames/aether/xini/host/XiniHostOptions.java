@@ -125,6 +125,8 @@ public final class XiniHostOptions {
 
     /**
      * The same token as a framework token, converted once so that every call returns one object.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Cancellation frameworkCancellation;

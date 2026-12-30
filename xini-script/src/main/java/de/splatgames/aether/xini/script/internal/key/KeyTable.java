@@ -79,6 +79,8 @@ public final class KeyTable {
     @NotNull private final List<Set<XiniPath>> inactive;
     /**
      * Ranks of the files of each module of several files, by the file that stands for the module.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, BitSet> modules;
 
@@ -227,6 +229,7 @@ public final class KeyTable {
      * @param only the file the path names
      * @param rank its rank
      * @return the files of the module that the file stands for, else the file alone; not to be changed
+     * @since 0.2.0
      */
     @NotNull
     private BitSet defining(@NotNull final ResourceId only, final int rank) {
@@ -247,6 +250,7 @@ public final class KeyTable {
      * @param path absolute path of a key
      * @return the highest file of the module with a public definition; {@code only} for a module of one file and when
      *         no file has one
+     * @since 0.2.0
      */
     @NotNull
     ResourceId definer(@NotNull final ResourceId viewer, @NotNull final ResourceId only,
@@ -692,6 +696,7 @@ public final class KeyTable {
          *
          * @param budget budget stepped for every examined name
          * @return the names in the order of the table
+         * @since 0.2.0
          */
         @NotNull
         List<Seen> all(@NotNull final Budget budget) {

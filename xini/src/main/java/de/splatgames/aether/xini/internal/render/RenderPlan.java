@@ -110,6 +110,8 @@ public final class RenderPlan {
 
     /**
      * Note that closes a report with a shortened message.
+     *
+     * @since 0.2.0
      */
     private static final String SHORTENED_NOTE = "some messages are shortened, because this file may contain a "
             + "secret; the editor shows them in full";
@@ -144,17 +146,23 @@ public final class RenderPlan {
 
     /**
      * Where a masking plan shows the places of its reports.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final HiddenPlaces places;
 
     /**
      * Whether a summary may name the modifier that a misspelled word means.
+     *
+     * @since 0.2.0
      */
     private final boolean namesModifiers;
 
     /**
      * Translation of the spans of each unit whose secrets the render map replaced, empty when nothing is masked.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<SourceId, MaskShift> shifts;
@@ -260,6 +268,7 @@ public final class RenderPlan {
      * @return a new rendering plan
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private static RenderPlan select(@NotNull final XiniSourceGraph graph,
@@ -325,6 +334,7 @@ public final class RenderPlan {
      * @param cancellation cooperative cancellation token
      * @return the spans in document order, possibly empty
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private static List<Span> openBelowSecretKeys(@NotNull final FileEntries entries,

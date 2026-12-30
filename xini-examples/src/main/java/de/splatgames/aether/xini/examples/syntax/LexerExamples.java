@@ -122,6 +122,7 @@ public final class LexerExamples {
      * Finds the names that one documentation line refers to.
      *
      * @return the one name outside a code span
+     * @since 0.2.0
      */
     @NotNull
     public static List<DocLineNames.Name> docLineNames() {

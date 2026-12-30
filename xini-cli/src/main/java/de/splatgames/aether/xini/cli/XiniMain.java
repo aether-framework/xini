@@ -203,6 +203,7 @@ public final class XiniMain {
      * @param working absolute working directory
      * @return the exit status, or {@code null} when the driver's process entry point runs the command line
      * @throws UncheckedIOException if a destination rejects the text
+     * @since 0.2.0
      */
     @Nullable
     @Blocking
@@ -301,6 +302,7 @@ public final class XiniMain {
      * @param err destination of the report
      * @return {@code 4}
      * @throws VirtualMachineError if {@code failure} is one and no stack overflow
+     * @since 0.2.0
      */
     private static int internalError(@NotNull final List<String> arguments,
                                      @NotNull final Throwable failure,
@@ -335,6 +337,7 @@ public final class XiniMain {
      * @param err destination of the report
      * @return {@code true} when the operand was reported and the run must not start
      * @throws UncheckedIOException if the destination rejects the text
+     * @since 0.2.0
      */
     @Blocking
     private static boolean standardInput(final boolean export,
@@ -378,6 +381,7 @@ public final class XiniMain {
      * @param err destination of the report
      * @return {@code true} when the combination was reported and the run must not start
      * @throws UncheckedIOException if the destination rejects the text
+     * @since 0.2.0
      */
     @Blocking
     private static boolean refused(@NotNull final List<String> driverArguments,
@@ -398,6 +402,7 @@ public final class XiniMain {
      * @param arguments the arguments after {@code export}
      * @param working absolute working directory
      * @return the options, or {@code null} when the arguments do not parse
+     * @since 0.2.0
      */
     @Nullable
     @Blocking
@@ -414,6 +419,7 @@ public final class XiniMain {
      * @param diagnostics the diagnostics
      * @param err destination of the report
      * @throws UncheckedIOException if the destination rejects the text
+     * @since 0.2.0
      */
     private static void report(@NotNull final List<Diagnostic> diagnostics, @NotNull final Appendable err) {
         try {
@@ -503,6 +509,7 @@ public final class XiniMain {
      *
      * @param result the driver's result
      * @return whether an input is missing and every error is one of the scan
+     * @since 0.2.0
      */
     private static boolean missingAmongScanErrors(@NotNull final DriverResult result) {
         final List<Diagnostic> errors = result.diagnostics().stream()
@@ -519,6 +526,7 @@ public final class XiniMain {
      * @param help the driver's help
      * @param out the standard output
      * @throws java.io.UncheckedIOException if {@code out} fails
+     * @since 0.2.0
      */
     private static void named(final boolean export,
                               @NotNull final CharSequence help,
@@ -539,6 +547,7 @@ public final class XiniMain {
      *
      * @param guarded the guarded arguments
      * @return whether a help option is among them
+     * @since 0.2.0
      */
     private static boolean wantsHelp(@NotNull final InputGuard.Guarded guarded) {
         final List<String> arguments = guarded.arguments();
@@ -554,6 +563,7 @@ public final class XiniMain {
      * @param guarded the guarded arguments
      * @param working the absolute working directory
      * @return whether one operand does not exist
+     * @since 0.2.0
      */
     @Blocking
     private static boolean missingInput(final boolean export,
@@ -582,6 +592,7 @@ public final class XiniMain {
      * @param guarded the guarded arguments
      * @param working the absolute working directory
      * @return the options, or {@code null} when nothing remains to run or the arguments do not parse
+     * @since 0.2.0
      */
     @Nullable
     @Blocking

@@ -64,6 +64,7 @@ public final class OutcomeMapping {
      * @param kind what the target names
      * @param target the target
      * @return whether outcomes of the target are secret
+     * @since 0.2.0
      */
     public static boolean isSecret(@NotNull final ScriptProgram program, @NotNull final ExecutionRequest.Kind kind,
                                    @NotNull final XiniPath target) {

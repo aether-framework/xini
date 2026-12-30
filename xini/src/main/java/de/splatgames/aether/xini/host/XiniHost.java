@@ -145,6 +145,7 @@ public final class XiniHost {
      *
      * @param diagnostic diagnostic that is rendered without sources
      * @return the diagnostic without offsets
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings("CheckReturnValue")
@@ -167,6 +168,7 @@ public final class XiniHost {
      *
      * @param label label
      * @return the moved label
+     * @since 0.2.0
      */
     @NotNull
     private static Label atStart(@NotNull final Label label) {

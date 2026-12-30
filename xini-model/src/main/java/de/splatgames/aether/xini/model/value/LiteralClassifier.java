@@ -346,6 +346,7 @@ public final class LiteralClassifier {
      *
      * @param shape split shape of a size literal
      * @return whether the unit is {@code KB}
+     * @since 0.2.0
      */
     private static boolean decimalKilobyte(@NotNull final UnitLiteralShape shape) {
         return shape.category() == UnitLiteralShape.Category.SIZE && shape.size() == 1 && "KB".equals(shape.unit(0));

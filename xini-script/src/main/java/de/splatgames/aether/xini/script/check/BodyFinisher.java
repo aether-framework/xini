@@ -106,10 +106,14 @@ final class BodyFinisher {
     @NotNull private final Budget budget;
     /**
      * Whether a local at a place is reported when it hides a check function.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Predicate<Span> reportsHidden;
     /**
      * Whether an item that the file sees has a name.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Predicate<String> isItem;
 
@@ -150,6 +154,7 @@ final class BodyFinisher {
      *
      * @param binding the local that nothing reads
      * @return the change, or {@code null} if the new name could mean something else or stands at several places
+     * @since 0.2.0
      */
     @Nullable
     private Suggestion marked(@NotNull final LocalScopes.Binding binding) {
@@ -177,6 +182,7 @@ final class BodyFinisher {
      * @param type the type of the interpolated value
      * @param help the help found when the value was met, or {@code null}
      * @return the help, or {@code null} when an own method of that name hides the recommended call or gives no string
+     * @since 0.2.0
      */
     @Nullable
     private String textHelp(@NotNull final CheckType type, @Nullable final String help) {
@@ -358,6 +364,7 @@ final class BodyFinisher {
      * @param outermost the outermost operation
      * @param type its type
      * @return the typed node
+     * @since 0.2.0
      */
     @NotNull
     private HirExpr chain(@NotNull final Draft outermost, @NotNull final CheckType type) {

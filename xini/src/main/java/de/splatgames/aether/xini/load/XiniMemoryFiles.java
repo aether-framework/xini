@@ -77,6 +77,8 @@ public final class XiniMemoryFiles {
 
     /**
      * Tells the storage of this set apart from that of every other set.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final String identity;
@@ -325,6 +327,7 @@ public final class XiniMemoryFiles {
      * @param name already normalized name
      * @return the stored array itself, or null
      * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
      */
     byte @Nullable [] storedBytes(@NotNull final String name) {
         return this.files.get(Objects.requireNonNull(name, "name"));

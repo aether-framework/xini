@@ -121,6 +121,8 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
 
     /**
      * Note that closes a report with this diagnostic, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final String note;

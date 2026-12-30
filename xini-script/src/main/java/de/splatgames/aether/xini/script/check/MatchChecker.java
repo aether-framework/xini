@@ -88,14 +88,20 @@ final class MatchChecker {
     @NotNull private final Budget budget;
     /**
      * Builds the change that adds the missing arms, or gives {@code null}.
+     *
+     * @since 0.2.0
      */
     @NotNull private final BiFunction<HirExpr.Match, Result, Suggestion> repairs;
     /**
      * Whether the checked code belongs to the standard library, which knows every variant of its enums.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
     /**
      * Tells whether an item around a place silences {@code XINI2409}.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Predicate<Span> silenced;
 
@@ -134,6 +140,7 @@ final class MatchChecker {
      * @param silenced tells whether an item around a place silences {@code XINI2409}
      * @return the checker
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static MatchChecker create(@NotNull final TypeTable types, @NotNull final CheckReports reports,

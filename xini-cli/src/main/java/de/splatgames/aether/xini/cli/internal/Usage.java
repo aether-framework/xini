@@ -141,6 +141,8 @@ public final class Usage {
 
     /**
      * Exit status line that ends the driver's help of {@code xini check} and {@code xini export}.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String DRIVER_STATUS = """

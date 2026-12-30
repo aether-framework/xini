@@ -177,6 +177,7 @@ public final class XiniLoadResult {
      * @param failure immutable exception state
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniLoadResult ofException(@NotNull final XiniLoadException failure) {

@@ -202,6 +202,7 @@ final class FileFormatter {
      * @param unit the unit
      * @param cancellation the cancellation polled by the parser
      * @return the parse
+     * @since 0.2.0
      */
     @NotNull
     private static XiniParse parse(@NotNull final SourceUnit unit, @NotNull final Cancellation cancellation) {
@@ -219,6 +220,7 @@ final class FileFormatter {
      * @param reported the errors of the file, not empty
      * @param cancellation the cancellation polled by the formatter
      * @return whether the formatter's refusal replaces the errors
+     * @since 0.2.0
      */
     private static boolean refusedForMarker(@NotNull final XiniParse parse,
                                             @NotNull final List<XiniDiagnostic> reported,
@@ -239,6 +241,7 @@ final class FileFormatter {
      * @param file the file
      * @param broken the error diagnostics of the file's own parse
      * @return the facade's errors about this file that carry one of the parse's codes
+     * @since 0.2.0
      */
     @Blocking
     @NotNull
@@ -264,6 +267,7 @@ final class FileFormatter {
      * @param resource the resource, or {@code null} for a diagnostic without a file
      * @param file the loaded file
      * @return whether the diagnostic is about that file
+     * @since 0.2.0
      */
     @Blocking
     private static boolean isAbout(@Nullable final String resource, @NotNull final Path file) {
@@ -354,6 +358,7 @@ final class FileFormatter {
      * @param name the shown name of the file
      * @param reported the facade's errors that match the file's own parse, possibly empty
      * @return the rendered line, or an empty string when the file loads without an error
+     * @since 0.2.0
      */
     @Blocking
     @NotNull
@@ -374,6 +379,7 @@ final class FileFormatter {
      *
      * @param file the file
      * @return the diagnostics, whose messages are safe to print
+     * @since 0.2.0
      */
     @Blocking
     @NotNull
@@ -390,6 +396,7 @@ final class FileFormatter {
      * @param diagnostic the diagnostic
      * @param name the name of the loaded file
      * @return the shown name
+     * @since 0.2.0
      */
     @NotNull
     private static String shownFile(@NotNull final FileNames names,

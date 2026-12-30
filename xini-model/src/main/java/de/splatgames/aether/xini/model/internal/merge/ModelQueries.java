@@ -76,6 +76,8 @@ public final class ModelQueries {
      * <p>The provider demands the document, the header and the active items, and never the script mode, because the
      * names mean the same in every mode. It reports nothing. Only an annotation with a name that is no primitive type
      * demands the query, so a file of plain data never does.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileKey, ScriptTypeNames> SCRIPT_TYPE_NAMES =

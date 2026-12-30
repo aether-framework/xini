@@ -330,6 +330,7 @@ public final class ModifierChecks {
      * @param written whether the definition in question has a modifier
      * @param elsewhere whether another definition has it
      * @return the excluded modifier of the definition in question, or {@code null} when none is
+     * @since 0.2.0
      */
     @Nullable
     public static XiniModifier clashingAcrossDefinitions(@NotNull final Predicate<XiniModifier> written,

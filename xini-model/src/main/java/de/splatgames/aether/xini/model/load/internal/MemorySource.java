@@ -55,6 +55,8 @@ public final class MemorySource implements RawSource {
 
     /**
      * Whether the source holds one file without a place for others.
+     *
+     * @since 0.2.0
      */
     private final boolean standalone;
 
@@ -196,6 +198,7 @@ public final class MemorySource implements RawSource {
      * @param resource the including identity
      * @return {@code true} when the identity is owned and the file is present
      * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
      */
     @Override
     public boolean holds(@NotNull final ResourceId resource) {
@@ -210,6 +213,7 @@ public final class MemorySource implements RawSource {
      * Reports whether this source holds one file without a place for others.
      *
      * @return the flag given at construction
+     * @since 0.2.0
      */
     @Override
     public boolean isStandalone() {

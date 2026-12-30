@@ -127,17 +127,23 @@ public final class ItemExtent {
 
     /**
      * Start of the first documentation line of the attached block, or the item's line start without one.
+     *
+     * @since 0.2.0
      */
     private final int documentationStart;
 
     /**
      * Documentation lines of the attached block with their terminators, or the empty string.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final String documentation;
 
     /**
      * Other comment lines of the attached block from its first documentation line on, with their terminators.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final String plainComments;
@@ -358,6 +364,7 @@ public final class ItemExtent {
      * <p>The text may repeat the value of a secret item, so it goes back into the file and nowhere else.
      *
      * @return exact lines in source order, or the empty string
+     * @since 0.2.0
      */
     @NotNull
     @Contract(pure = true)

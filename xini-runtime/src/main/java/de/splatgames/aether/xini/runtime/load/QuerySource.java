@@ -405,6 +405,7 @@ final class QuerySource implements CompileSource {
      * @param type type of a value
      * @param table layouts by declaration
      * @return the layouts, or {@link VariantTypes#NONE} if the type names no struct and no enum of the table
+     * @since 0.2.0
      */
     @NotNull
     private static VariantTypes resolver(@NotNull final CheckType type,

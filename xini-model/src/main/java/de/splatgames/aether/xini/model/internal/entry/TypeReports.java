@@ -420,6 +420,7 @@ public final class TypeReports {
      *
      * @param diagnostics active collector
      * @param declaration occurrence whose value is the placeholder
+     * @since 0.2.0
      */
     static void redacted(@NotNull final Diagnostics diagnostics, @NotNull final Declaration declaration) {
         final Span span = declaration.valueSpan() == null ? declaration.keySpan() : declaration.valueSpan();
@@ -758,6 +759,7 @@ public final class TypeReports {
      * @param span place of the value
      * @param value bare value
      * @return whether an offset in the value is the same offset in the file
+     * @since 0.2.0
      */
     private static boolean covers(@NotNull final Span span, @NotNull final XiniValue value) {
         return span.range().length() == value.text().length();
@@ -768,6 +770,7 @@ public final class TypeReports {
      *
      * @param text the written word
      * @return {@code true} or {@code false} as a word, or {@code null} for any other text
+     * @since 0.2.0
      */
     @Nullable
     private static String switchWord(@NotNull final String text) {
@@ -811,6 +814,7 @@ public final class TypeReports {
      *
      * @param value offending value
      * @return the words that follow "is" in the message
+     * @since 0.2.0
      */
     @NotNull
     private static String ofType(@NotNull final XiniValue value) {

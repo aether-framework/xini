@@ -55,14 +55,20 @@ final class XiniRules implements LevelRules {
 
     /**
      * Longest rest of a line that is read behind a word that is similar to a directive, in UTF-16 units.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_DIRECTIVE = 512;
     /**
      * What follows an include: one quoted path.
+     *
+     * @since 0.2.0
      */
     private static final Pattern INCLUDED = Pattern.compile("\"[^\"\\\\]+\"|'[^']+'");
     /**
      * What follows a definition: an upper-case name, and a number, a text, a truth value or nothing.
+     *
+     * @since 0.2.0
      */
     private static final Pattern DEFINED = Pattern.compile(
             "[A-Z][A-Z0-9_]*(\\s+([0-9]+|true|false|\"[^\"\\\\]*\"|'[^']*'))?");
@@ -180,16 +186,22 @@ final class XiniRules implements LevelRules {
 
     /**
      * Whether the forms of library files are accepted.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
 
     /**
      * Whether documentation comments are recognized at the data level.
+     *
+     * @since 0.2.0
      */
     private final boolean docs;
 
     /**
      * Lexer without recovery that tells whether an open form closes, or {@code null} when no form ends early.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final Lexer unrecovered;
@@ -201,6 +213,7 @@ final class XiniRules implements LevelRules {
      * @param docs whether documentation comments are recognized at the data level
      * @param unrecovered lexer without recovery that tells whether an open form closes, or {@code null} when no form
      *         ends early
+     * @since 0.2.0
      */
     XiniRules(final boolean library, final boolean docs, @Nullable final Lexer unrecovered) {
         this.scripts = new ScriptRules(library, unrecovered);
@@ -366,6 +379,7 @@ final class XiniRules implements LevelRules {
      * @param cx active lexer context
      * @param current first UTF-16 unit
      * @return the declaration of the consumed line, or {@code null} when nothing was consumed
+     * @since 0.2.0
      */
     @Nullable
     private XiniKind docLine(@NotNull final LexContext cx, final int current) {
@@ -442,6 +456,7 @@ final class XiniRules implements LevelRules {
      * @param start offset behind the word
      * @param end exclusive physical-line end
      * @return {@code true} for an include with one quoted path and for a definition of an upper-case name
+     * @since 0.2.0
      */
     private static boolean isMeant(@NotNull final String name, @NotNull final String text, final int start,
                                    final int end) {
@@ -464,6 +479,7 @@ final class XiniRules implements LevelRules {
      * @param start offset of the number sign
      * @param end exclusive physical-line end
      * @return whether the line has the closed form
+     * @since 0.2.0
      */
     private static boolean closedFileAttribute(@NotNull final String text, final int start, final int end) {
         if (!text.startsWith("#![", start)) {
@@ -516,6 +532,7 @@ final class XiniRules implements LevelRules {
      * @param text complete source text
      * @param offset offset of the first non-blank character to test
      * @return whether the offset starts the content of its line
+     * @since 0.2.0
      */
     private static boolean startsLine(@NotNull final String text, final int offset) {
         int before = offset;
@@ -531,6 +548,7 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context at a line start
      * @return whether the file documentation and the file attributes may stand here
+     * @since 0.2.0
      */
     private boolean inLibraryHeader(@NotNull final LexContext cx) {
         return this.library && cx.mode() instanceof XiniMode.Line line && line.header();
@@ -552,6 +570,7 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context at a directive
      * @param kind keyword of the directive
+     * @since 0.2.0
      */
     private static void countGroup(@NotNull final LexContext cx, @NotNull final XiniKind kind) {
         if (!(cx.mode() instanceof XiniMode.Line line)) {
@@ -794,6 +813,7 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context behind {@code script}
      * @return script keyword kind when nothing else stands on the line and a block follows, otherwise {@code null}
+     * @since 0.2.0
      */
     @Nullable
     private XiniKind scriptWithoutBrace(@NotNull final LexContext cx) {
@@ -809,6 +829,7 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context behind the word
      * @return whether only blanks stand beside it
+     * @since 0.2.0
      */
     private boolean standsAlone(@NotNull final LexContext cx) {
         final int mark = cx.offset();
@@ -1168,6 +1189,7 @@ final class XiniRules implements LevelRules {
      * that is read, so its line is a comment without a report.
      *
      * @param cx active lexer context behind a number-sign comment
+     * @since 0.2.0
      */
     private static void reportDirective(@NotNull final LexContext cx) {
         final String text = cx.text();
@@ -1210,6 +1232,7 @@ final class XiniRules implements LevelRules {
      * Ends every open form at a line terminator, so that the next line is a line of the file.
      *
      * @param cx active lexer context after the line terminator
+     * @since 0.2.0
      */
     static void cut(@NotNull final LexContext cx) {
         cx.flag(XiniLexer.REGION_CUT);
@@ -1225,6 +1248,7 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context
      * @return number of blanks at the start of the line
+     * @since 0.2.0
      */
     private static int indent(@NotNull final LexContext cx) {
         final String text = cx.text();

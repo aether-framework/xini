@@ -246,6 +246,7 @@ public final class ConditionReader {
      *
      * @param form directive form
      * @return whether the form is {@code #ifdef}, {@code #ifndef}, {@code #elifdef} or {@code #elifndef}
+     * @since 0.2.0
      */
     private static boolean isSymbolForm(@NotNull final ConditionalDirectiveView.Form form) {
         return form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF
@@ -459,6 +460,7 @@ public final class ConditionReader {
      * @param diagnostic original diagnostic
      * @param text text of the document
      * @return whether the diagnostic reports one of the two names
+     * @since 0.2.0
      */
     private static boolean isLaterBranch(@NotNull final Diagnostic diagnostic, @NotNull final String text) {
         final Span anchor = diagnostic.anchorSpan();

@@ -66,12 +66,16 @@ public final class ExportDocument {
 
     /**
      * The built-in types that a type of a file can hide, in alphabetical order.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final @Unmodifiable List<String> HIDING = List.of("List", "Map", "Result", "Section", "Value");
 
     /**
      * The minor version from which on a file may declare a type of such a name.
+     *
+     * @since 0.2.0
      */
     private static final int HIDING_SINCE = 1;
 
@@ -122,6 +126,8 @@ public final class ExportDocument {
 
     /**
      * The minor version of the language that the document needs.
+     *
+     * @since 0.2.0
      */
     private final int versionMinor;
 

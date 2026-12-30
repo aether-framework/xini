@@ -91,6 +91,8 @@ public final class XiniSchema {
 
     /**
      * Prefixes outside of which no key is checked, in caller order; empty for a schema that checks every key.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final List<XiniPath> scope;
@@ -116,6 +118,7 @@ public final class XiniSchema {
      * @param keyPaths declaration paths
      * @param scope scope prefixes in order, empty for no scope
      * @throws IllegalArgumentException if a declared key lies outside every scope prefix
+     * @since 0.2.0
      */
     private XiniSchema(@NotNull final List<XiniKey<?>> keys,
                        @NotNull final List<XiniPath> openPrefixes,
@@ -341,6 +344,7 @@ public final class XiniSchema {
      * @param scope scope prefixes
      * @param path relative path
      * @return whether the path lies below a prefix
+     * @since 0.2.0
      */
     private static boolean inScope(@NotNull final List<XiniPath> scope, @NotNull final XiniPath path) {
         for (final XiniPath prefix : scope) {

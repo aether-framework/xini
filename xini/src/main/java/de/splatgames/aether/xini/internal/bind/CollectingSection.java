@@ -1504,6 +1504,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
      * @param computed how computed keys appear
      * @return delegated value or a type-correct collecting placeholder
      * @throws NullPointerException if {@code computed} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -1518,6 +1519,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
      * @param computed how computed keys appear
      * @return delegated value or a type-correct collecting placeholder
      * @throws NullPointerException if {@code computed} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Override

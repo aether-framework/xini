@@ -229,6 +229,8 @@ public enum XiniScriptCodes implements CodeDeclaration {
             "{text} is not a valid {type}: {reason}")),
     /**
      * Reports a body that has to give a result and ends without one.
+     *
+     * @since 0.2.0
      */
     MISSING_RETURN(CodeSpec.of("XINI2325", Severity.ERROR, "body without its result",
             "missing return statement")),

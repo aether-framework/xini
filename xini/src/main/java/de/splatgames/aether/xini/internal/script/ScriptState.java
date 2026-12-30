@@ -126,6 +126,8 @@ public final class ScriptState {
 
     /**
      * Threads that run an evaluation of this state right now.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<Thread> evaluating = ConcurrentHashMap.newKeySet();

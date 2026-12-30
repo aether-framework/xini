@@ -57,6 +57,8 @@ final class GraphReports {
 
     /**
      * The directive that needs its file to exist.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String INCLUDE = "#include";

@@ -148,6 +148,7 @@ public final class ValueExamples {
      * Shows the literals that values display.
      *
      * @return a number, a list, a masked value and a script as their display text
+     * @since 0.2.0
      */
     @NotNull
     public static List<String> valueDisplay() {

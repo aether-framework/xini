@@ -64,6 +64,7 @@ final class ReloadResultCalls implements ReloadResults.Calls {
      *
      * @param failure captured load exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -76,6 +77,7 @@ final class ReloadResultCalls implements ReloadResults.Calls {
      *
      * @param options options to ask
      * @return whether unsaved changes are kept
+     * @since 0.2.0
      */
     @Override
     public boolean keepsPending(@NotNull final ReloadOptions options) {
@@ -87,6 +89,7 @@ final class ReloadResultCalls implements ReloadResults.Calls {
      *
      * @param options options to ask
      * @return whether volatile changes are kept
+     * @since 0.2.0
      */
     @Override
     public boolean keepsVolatile(@NotNull final ReloadOptions options) {

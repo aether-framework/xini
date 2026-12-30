@@ -80,12 +80,16 @@ public final class XiniFormatting implements FormattingProvider {
 
     /**
      * Mark that may stand in front of everything else in a file.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /**
      * Start of the line that makes a file a XINI file.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String MARKER = "#xini";
@@ -208,6 +212,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param scripts the text with the structure of its scripts
      * @param cancellation token that ends the work
      * @return the formatted text
+     * @since 0.2.0
      */
     @NotNull
     private static Layout layout(@NotNull final XiniFormatter formatter, @NotNull final XiniParse parse,
@@ -236,6 +241,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param unit the text
      * @param cancellation token that ends the work
      * @return the text without that structure when the file does not allow scripts and has fewer errors this way
+     * @since 0.2.0
      */
     @NotNull
     private static XiniParse withoutScriptErrors(@NotNull final XiniParse scripts,
@@ -256,6 +262,7 @@ public final class XiniFormatting implements FormattingProvider {
      *
      * @param parse the parsed text
      * @return the offset of each error in the order of the text
+     * @since 0.2.0
      */
     @NotNull
     static List<Integer> errors(@NotNull final XiniParse parse) {
@@ -274,6 +281,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param selected the selected lines, or {@code null} for the whole text
      * @param cancellation token that ends the walk
      * @return its offset in the text of the editor, or -1 when no selected script block is kept
+     * @since 0.2.0
      */
     private static int scriptError(@NotNull final XiniParse parse, @NotNull final XiniParse scripts, final int removed,
                                    @Nullable final List<TextRange> selected,
@@ -309,6 +317,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param selected the selected lines, or {@code null} for the whole text
      * @param cancellation token that ends the walk
      * @return the reason, or {@code null} when no selected part is kept
+     * @since 0.2.0
      */
     @Nullable
     private static String reason(@NotNull final XiniParse parse, @NotNull final XiniParse scripts,
@@ -376,6 +385,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param start start of the part
      * @param end end of the part
      * @return offset of the error that says so, or -1 when all are closed
+     * @since 0.2.0
      */
     private static int missingBracket(@NotNull final XiniParse parse, final int start, final int end) {
         return parse.diagnostics().stream()
@@ -396,6 +406,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param text the text
      * @param name name of the file
      * @return their number, or 0 when the text does not start with them or has no such line behind them
+     * @since 0.2.0
      */
     private static int blanksBeforeMarker(@NotNull final SourceText text, @NotNull final String name) {
         final String all = text.asString();
@@ -414,6 +425,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param text the text of the editor
      * @param cancellation token that ends the search
      * @return the reason
+     * @since 0.2.0
      */
     @NotNull
     private static String misplacedMarker(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
@@ -427,6 +439,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param text the text of the editor
      * @param cancellation token that ends the search
      * @return offset of its {@code #}, or -1 when there is none
+     * @since 0.2.0
      */
     private static int markerLine(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
         final String all = text.asString();
@@ -451,6 +464,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param text the text of the editor
      * @param offset an offset in the line
      * @return the number, counted from 1
+     * @since 0.2.0
      */
     private static int line(@NotNull final SourceText text, final int offset) {
         return text.lines().lineOf(Math.min(offset, text.length())) + 1;
@@ -464,6 +478,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param selected the selected lines, or {@code null} for the whole text
      * @param cancellation token that ends the walk
      * @return its offset in the text of the editor, or -1 when no selected part is kept
+     * @since 0.2.0
      */
     private static int syntaxError(@NotNull final XiniParse parse, final int removed,
                                    @Nullable final List<TextRange> selected,
@@ -499,6 +514,7 @@ public final class XiniFormatting implements FormattingProvider {
      *
      * @param node the node
      * @return whether it has one, or is a list, a map or a unit without its closing bracket
+     * @since 0.2.0
      */
     private static boolean isKept(@NotNull final SyntaxNode node) {
         if (node.containsError()) {
@@ -517,6 +533,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @param tabSize the editor's width of a level
      * @param insertSpaces whether the editor indents with blanks
      * @return the options
+     * @since 0.2.0
      */
     @NotNull
     private static XiniFormatOptions options(final int tabSize, final boolean insertSpaces) {

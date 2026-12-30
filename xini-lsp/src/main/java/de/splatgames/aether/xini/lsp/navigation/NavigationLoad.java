@@ -157,6 +157,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param context the feature context of the provider call
      * @param load the open load, closed when it does not serve
      * @return the load, or {@code null} when the document does not resolve or the model did not read it
+     * @since 0.2.0
      */
     @Nullable
     private static NavigationLoad own(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
@@ -221,6 +222,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param context the feature context of the provider call
      * @param load the open load, closed when it does not serve
      * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     * @since 0.2.0
      */
     @Nullable
     private static NavigationLoad other(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
@@ -520,6 +522,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param declaration a declaration of the load
      * @return the host range of the last part, with its quotes; {@code null} when the key is no name site of its file
      *         or cannot be placed
+     * @since 0.2.0
      */
     @Nullable
     FileRange lastName(@NotNull final Declaration declaration) {
@@ -554,6 +557,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param name the span of the name
      * @return the host range of the word {@code script}, or {@code null} when no block is around the name or the word
      *         cannot be placed
+     * @since 0.2.0
      */
     @Nullable
     FileRange script(@NotNull final ResourceId file, @NotNull final Span name) {
@@ -592,6 +596,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param path the key path
      * @return the definitions in rank order
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -605,6 +610,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param file a file, or {@code null}
      * @return the name, or {@code null} when the header gives none or the load does not read the file
+     * @since 0.2.0
      */
     @Nullable
     String moduleName(@Nullable final ResourceId file) {
@@ -624,6 +630,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param file the file
      * @return whether the load reads the file and its header names a module or holds no such line at all
+     * @since 0.2.0
      */
     boolean isModuleKnown(@NotNull final ResourceId file) {
         final XiniDocument document = this.load.graph().find(file);
@@ -635,6 +642,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param item an item
      * @return whether its declaration is read and no {@code pub} can count under any condition
+     * @since 0.2.0
      */
     boolean isPrivate(@NotNull final XiniSymbol.Item item) {
         if (!this.isModuleKnown(item.file())) {
@@ -654,6 +662,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param file a file of the load
      * @return the name, or the start of the file when its header names no module
+     * @since 0.2.0
      */
     @Nullable
     FileRange module(@NotNull final ResourceId file) {
@@ -690,6 +699,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param word the site of the word
      * @return the definition, or {@code null} without one or when the override is refused
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     Overridden overridden(@NotNull final Site.OverrideWord word) {
@@ -706,6 +716,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param declaration a declaration of the load
      * @return the next lower occurrence of its chain, or {@code null} without one or when the override is refused
+     * @since 0.2.0
      */
     @Nullable
     private Overridden overridden(@NotNull final Declaration declaration) {
@@ -722,6 +733,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param word the site of the word in front of the function
      * @return the function, or {@code null} without one or when the override is refused
+     * @since 0.2.0
      */
     @Nullable
     private Overridden function(@NotNull final Site.OverrideWord word) {
@@ -744,6 +756,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param document the parsed file
      * @param path the path
      * @return the function, or {@code null} without one
+     * @since 0.2.0
      */
     @Nullable
     private Overridden function(@NotNull final XiniDocument document, @NotNull final XiniPath path) {
@@ -777,6 +790,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param document the file of the function
      * @param item the node of the function
      * @return whether an override error stands in it
+     * @since 0.2.0
      */
     private boolean isRefused(@NotNull final XiniDocument document, @NotNull final SyntaxNode item) {
         for (final Diagnostic diagnostic : this.diagnostics()) {
@@ -797,6 +811,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param document the parsed file
      * @param path the section path
      * @return the definition, or {@code null} without one
+     * @since 0.2.0
      */
     @Nullable
     private Overridden section(@NotNull final XiniDocument document, @NotNull final XiniPath path) {
@@ -826,6 +841,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param file the file
      * @param search what a file holds, or {@code null}
      * @return the first find, or {@code null} without one
+     * @since 0.2.0
      */
     @Nullable
     private Overridden below(@NotNull final ResourceId file,
@@ -853,6 +869,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @return the diagnostics of the model and the script checks
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     DiagnosticList diagnostics() {
@@ -876,6 +893,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param path the key path
      * @return the occurrences of the accepted files; {@code local} definitions are not among them
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -898,6 +916,7 @@ final class NavigationLoad implements AutoCloseable {
      * Returns the files that the load read.
      *
      * @return the files in ascending rank
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -918,6 +937,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param file a file of the load
      * @return the paths, each once
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -990,6 +1010,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param target the key the read names
      * @return the declaring site, or {@code null} when no file of the load declares such a function
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     Site function(@NotNull final ConfigurationTarget.Key target) {
@@ -1011,6 +1032,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param site the site of the name
      * @return the declaring site, or {@code null} when no loaded file declares it or the site names something else
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     Site declared(@NotNull final Site site) {
@@ -1045,6 +1067,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param field the site of the field's name
      * @return the text, or {@code null} when no loaded file declares the field
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     DocPage fieldHover(@NotNull final Site.FieldName field) {
@@ -1085,6 +1108,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param variant the site of the variant's name
      * @return the text, or {@code null} when no loaded file declares the variant
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     DocPage variantHover(@NotNull final Site.VariantName variant) {
@@ -1113,6 +1137,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param documentation the text of the comment, or {@code null} without one
      * @param declaration the site that declares the member
      * @return the page, with the text if there is one
+     * @since 0.2.0
      */
     @NotNull
     private DocPage noted(@NotNull final DocPage page, @Nullable final String documentation,
@@ -1130,6 +1155,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param variant the variant
      * @return the empty text, the types in parentheses or the fields in braces
+     * @since 0.2.0
      */
     @NotNull
     static String payload(@NotNull final TypeTable.Variant variant) {
@@ -1150,6 +1176,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param declaration the declaring site
      * @return the documentation, or {@code null} when the variant has none
+     * @since 0.2.0
      */
     @Nullable
     private String variantDocumentation(@NotNull final Site declaration) {
@@ -1168,6 +1195,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param method the site of the name
      * @return the text, or {@code null} when no loaded file declares the method
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     DocPage methodHover(@NotNull final Site.MethodName method) {
@@ -1184,6 +1212,7 @@ final class NavigationLoad implements AutoCloseable {
      * Returns the types that the scripts of the load declare.
      *
      * @return the type table
+     * @since 0.2.0
      */
     @NotNull
     private TypeTable types() {
@@ -1195,6 +1224,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param site a site of the requested document
      * @return the written text, or an empty text when the document does not reach that far
+     * @since 0.2.0
      */
     @NotNull
     String written(@NotNull final Site site) {
@@ -1208,6 +1238,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param file the file
      * @return the text, empty when the load did not read the file
+     * @since 0.2.0
      */
     @NotNull
     String text(@NotNull final ResourceId file) {
@@ -1247,6 +1278,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param declaration the declaration
      * @return the whole declaration with its name as focus, or {@code null} when the host has no equal text
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     static NavigationTarget library(@NotNull final FeatureContext context,
@@ -1277,6 +1309,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param declaration the declaration
      * @param minor the minor version of the language that added it
      * @return the page, or {@code null} when the library has no such part
+     * @since 0.2.0
      */
     @Nullable
     static DocPage libraryHover(@NotNull final FeatureContext context,
@@ -1301,6 +1334,7 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param head the declaration without its body
      * @return its kind
+     * @since 0.2.0
      */
     @NotNull
     static DocPage.Kind kind(@NotNull final String head) {
@@ -1326,6 +1360,7 @@ final class NavigationLoad implements AutoCloseable {
      * @param part the module name under the caret
      * @return the page, or {@code null} when the name is no library module, or is a bare name in a {@code use}
      *         declaration, which names a file that is loaded
+     * @since 0.2.0
      */
     @Nullable
     static DocPage libraryModuleHover(@NotNull final FeatureContext context,
@@ -1411,11 +1446,15 @@ final class NavigationLoad implements AutoCloseable {
 
         /**
          * What the documentation comments refer to, by file.
+         *
+         * @since 0.2.0
          */
         private final Map<ResourceId, List<Site>> mentions = new HashMap<>();
 
         /**
          * What the load reports.
+         *
+         * @since 0.2.0
          */
         private DiagnosticList diagnostics;
 

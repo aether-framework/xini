@@ -331,6 +331,7 @@ public final class XiniExporter {
      *
      * @param type the declared type
      * @return whether every part of the type can be written in the flattened file
+     * @since 0.2.0
      */
     private static boolean spellable(@NotNull final XiniType type) {
         XiniType current = type;

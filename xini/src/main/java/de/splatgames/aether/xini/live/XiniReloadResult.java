@@ -171,6 +171,7 @@ public final class XiniReloadResult {
      * @param failure captured load failure
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniReloadResult failed(@NotNull final XiniLoadException failure) {

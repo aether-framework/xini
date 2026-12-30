@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.openapi.util.BuildNumber;
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
 import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
@@ -25,12 +26,15 @@ import com.intellij.platform.lsp.api.customization.LspHoverDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -45,6 +49,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 0.1.0
  */
 class XiniLspCustomizationTest {
+
+    /**
+     * The features that IDEA 2026.3 added, each with the class of the platform default the plugin keeps.
+     *
+     * <p><em>Go to implementation</em> is on, but the platform asks only a server that announces implementations,
+     * and the XINI server announces none. The inheritance markers of the server are off, because
+     * {@code XiniOverridesMarkers} draws the markers of overriding and overridden keys.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final Map<String, String> PLATFORM_DEFAULTS_SINCE_263 = Map.of(
+            "getGoToImplementationCustomizer",
+            "com.intellij.platform.lsp.api.customization.LspGoToImplementationSupport",
+            "getInheritanceMarkersCustomizer",
+            "com.intellij.platform.lsp.api.customization.LspInheritanceMarkersDisabled");
 
     @Test
     @DisplayName("returns one XINI semantic-token support on every call")
@@ -111,8 +131,7 @@ class XiniLspCustomizationTest {
     void features() {
         final List<String> getters = Arrays.stream(LspCustomization.class.getMethods()).map(Method::getName)
                 .filter(name -> name.startsWith("get") && name.endsWith("Customizer")).distinct().sorted().toList();
-
-        assertEquals(List.of(
+        final List<String> known = new ArrayList<>(List.of(
                 "getCallHierarchyCustomizer", "getCodeActionsCustomizer", "getCodeLensCustomizer",
                 "getCommandsCustomizer", "getCompletionCustomizer", "getDiagnosticsCustomizer",
                 "getDocumentColorCustomizer", "getDocumentHighlightsCustomizer", "getDocumentLinkCustomizer",
@@ -121,6 +140,35 @@ class XiniLspCustomizationTest {
                 "getHoverCustomizer", "getInlayHintCustomizer", "getOnTypeFormattingCustomizer",
                 "getOptimizeImportsCustomizer", "getRenameCustomizer", "getSelectionRangeCustomizer",
                 "getSemanticTokensCustomizer", "getSignatureHelpCustomizer", "getSymbolKindCustomizer",
-                "getTypeHierarchyCustomizer", "getWorkspaceSymbolCustomizer"), getters);
+                "getTypeHierarchyCustomizer", "getWorkspaceSymbolCustomizer"));
+        // IDEA 2026.3 added two features. The plugin is built against 2026.2 and cannot override them, so they keep
+        // the platform default, and the test below holds that default.
+        if (platformBaseline() >= 263) {
+            known.addAll(PLATFORM_DEFAULTS_SINCE_263.keySet());
+        }
+
+        assertEquals(known.stream().sorted().toList(), getters);
+    }
+
+    @Test
+    @DisplayName("keeps the defaults of IDEA 2026.3: go to implementation on, inheritance markers of the server off")
+    void featuresSince263() throws ReflectiveOperationException {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+        for (final Method getter : LspCustomization.class.getMethods()) {
+            final String expected = PLATFORM_DEFAULTS_SINCE_263.get(getter.getName());
+            if (expected != null) {
+                assertEquals(expected, getter.invoke(customization).getClass().getName(), getter.getName());
+            }
+        }
+    }
+
+    /**
+     * Returns the baseline of the platform that runs the test, such as {@code 262} for IDEA 2026.2.
+     *
+     * @return the baseline version
+     * @since 0.2.0
+     */
+    private static int platformBaseline() {
+        return BuildNumber.currentVersion().getBaselineVersion();
     }
 }

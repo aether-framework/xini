@@ -281,6 +281,8 @@ public final class TypeChecker {
     @NotNull private final List<Draft> discarded = new ArrayList<>();
     /**
      * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     *
+     * @since 0.2.0
      */
     @Nullable private final CaretRecorder caret;
     /**
@@ -293,22 +295,32 @@ public final class TypeChecker {
     private boolean depthReported;
     /**
      * The link of an operator chain that is typed already and waits for the operation above it, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private BinaryExprView linkView;
     /**
      * The draft of {@link #linkView}, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private Draft linkDraft;
     /**
      * Whether the link in {@link #linkView} goes over several lines.
+     *
+     * @since 0.2.0
      */
     private boolean linkLines;
     /**
      * The link of a chain that is typed next with the span in {@link #linkSpan}, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private BinaryExprView spannedLink;
     /**
      * The span of {@link #spannedLink}, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private Span linkSpan;
     /**
@@ -317,6 +329,8 @@ public final class TypeChecker {
     private boolean used;
     /**
      * Block or line of the function being checked, or {@code null} outside one.
+     *
+     * @since 0.2.0
      */
     @Nullable private SyntaxNode functionBody;
 
@@ -449,6 +463,7 @@ public final class TypeChecker {
      * @return the checked function
      * @throws NullPointerException if a symbol or a declaration is missing
      * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+     * @since 0.2.0
      */
     @NotNull
     private HirFunction function(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration,
@@ -709,6 +724,7 @@ public final class TypeChecker {
      *
      * @param body the block or the expression of the body
      * @return {@code true} if the type of the body says nothing about the result of the function
+     * @since 0.2.0
      */
     private static boolean unfinished(@NotNull final SyntaxNode body) {
         for (final SyntaxNode node : body.descendants()) {
@@ -898,6 +914,7 @@ public final class TypeChecker {
      *
      * @param file identity of the checked file
      * @return {@code true} for an identity under the scheme {@code xini:}
+     * @since 0.2.0
      */
     static boolean isLibrary(@NotNull final ResourceId file) {
         return file.canonical().startsWith(LibraryModules.SCHEME + ':');
@@ -940,6 +957,7 @@ public final class TypeChecker {
      *
      * @param declaration the function
      * @return the span of its parameter list, or {@code null} if it has none or if an arrow follows already
+     * @since 0.2.0
      */
     @Nullable
     private static Span resultPlace(@NotNull final FnDeclView declaration) {
@@ -954,6 +972,7 @@ public final class TypeChecker {
      *
      * @param name a name of the prelude
      * @return {@code false} if a visible local or an item of the file has the name
+     * @since 0.2.0
      */
     boolean meansLibrary(@NotNull final String name) {
         return this.scopes.bindings().stream().noneMatch(binding -> name.equals(binding.id().name()))
@@ -1080,6 +1099,7 @@ public final class TypeChecker {
      *
      * @param view the condition
      * @return {@code true} if the next token behind the expression, inside its parentheses, is {@code =}
+     * @since 0.2.0
      */
     private static boolean stoppedAtEquals(@NotNull final ExprView view) {
         ExprView inner = view;
@@ -1123,6 +1143,7 @@ public final class TypeChecker {
      * have any type.
      *
      * @param view the part of the condition that was read
+     * @since 0.2.0
      */
     private void halfCondition(@NotNull final ExprView view) {
         ExprView rest = view;
@@ -1143,6 +1164,7 @@ public final class TypeChecker {
      *
      * @param view the operation
      * @return {@code true} for {@code &&} and {@code ||}
+     * @since 0.2.0
      */
     private static boolean isShortCircuit(@NotNull final BinaryExprView view) {
         final SyntaxToken token = view.operator();
@@ -1209,6 +1231,7 @@ public final class TypeChecker {
      *
      * @param outermost the outermost operation of the chain
      * @param expected the expectation of the whole chain
+     * @since 0.2.0
      */
     private void links(@NotNull final BinaryExprView outermost, @NotNull final Expectation<CheckType> expected) {
         if (!(outermost.left() instanceof final BinaryExprView first) || first.equals(this.linkView)) {
@@ -1245,6 +1268,7 @@ public final class TypeChecker {
      *
      * @param view the expression
      * @return {@code true} if a line ends inside it
+     * @since 0.2.0
      */
     private boolean expressionSpansLines(@NotNull final ExprView view) {
         if (this.linkView != null && view instanceof final BinaryExprView binary
@@ -1259,6 +1283,7 @@ public final class TypeChecker {
      *
      * @param view the operation
      * @return {@code true} if a line ends in its operator, its right operand or between them
+     * @since 0.2.0
      */
     private static boolean spansLinesBesideLeft(@NotNull final BinaryExprView view) {
         final SyntaxNode syntax = view.syntax();
@@ -1279,6 +1304,7 @@ public final class TypeChecker {
      * @param left its left operand
      * @param expected the expectation of the operation
      * @return the expectation of the left operand, as {@link #operand} gives it
+     * @since 0.2.0
      */
     @NotNull
     private static Expectation<CheckType> linkExpectation(@NotNull final BinaryExprView parent,
@@ -1295,6 +1321,7 @@ public final class TypeChecker {
      *
      * @param view the operation
      * @return the operator, or {@code null} for a missing or an unsupported one
+     * @since 0.2.0
      */
     @Nullable
     private static BinaryOperator operatorOf(@NotNull final BinaryExprView view) {
@@ -1431,6 +1458,7 @@ public final class TypeChecker {
      * @param span its span
      * @param expected the expectation that flows in
      * @return the draft node; poison for a syntax error or an unsupported form
+     * @since 0.2.0
      */
     @NotNull
     private Draft dispatch(@NotNull final ExprView view, @NotNull final Span span,
@@ -1480,6 +1508,7 @@ public final class TypeChecker {
      *
      * @param view the expression
      * @return {@link Draft.Postfix#DIRECT} for the forms that end in a name, a literal or a bracket
+     * @since 0.2.0
      */
     @NotNull
     private static Draft.Postfix postfix(@NotNull final ExprView view) {
@@ -2157,6 +2186,7 @@ public final class TypeChecker {
      *
      * @param expected the expectation
      * @return {@code true} for a known type that is neither {@code ()} nor poisoned
+     * @since 0.2.0
      */
     private boolean wantsValue(@NotNull final Expectation<CheckType> expected) {
         if (!(expected instanceof final Expectation.Check<CheckType> check)) {

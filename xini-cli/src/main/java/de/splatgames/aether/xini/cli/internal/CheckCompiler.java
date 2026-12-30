@@ -150,6 +150,7 @@ final class CheckCompiler {
      *
      * @param key the option
      * @return the level, or {@code null} for an option that sets none
+     * @since 0.2.0
      */
     @Nullable
     private static XiniLintLevel level(@NotNull final OptionKey<?> key) {
@@ -172,6 +173,7 @@ final class CheckCompiler {
      *
      * @param selector name or code, as given to {@code -W}, {@code -A}, {@code -D} or {@code -F}
      * @return the lint, or {@code null} when the selector names no lint of the documentation check
+     * @since 0.2.0
      */
     @Nullable
     private static DiagnosticCode documentationLint(@NotNull final String selector) {

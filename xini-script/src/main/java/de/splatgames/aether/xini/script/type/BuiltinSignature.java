@@ -83,10 +83,14 @@ public final class BuiltinSignature {
     @NotNull private final String text;
     /**
      * Place of the declaration.
+     *
+     * @since 0.2.0
      */
     @NotNull private final BuiltinDeclaration declaration;
     /**
      * Minor version of the language that introduced the built-in.
+     *
+     * @since 0.2.0
      */
     private final int minor;
 

@@ -362,6 +362,7 @@ public final class OutputCheck {
      * @param parse parse to inspect
      * @param cancellation token checked for each token and trivia piece
      * @return each comment with its place and its shape
+     * @since 0.2.0
      */
     @NotNull
     private static @Unmodifiable List<TokenValue> comments(
@@ -392,6 +393,7 @@ public final class OutputCheck {
      * @param start offset of the comment
      * @param text the comment
      * @return the comparison form
+     * @since 0.2.0
      */
     @NotNull
     private static String shape(@NotNull final String source, final int start, @NotNull final String text) {
@@ -426,6 +428,7 @@ public final class OutputCheck {
      * @param unit source of the input
      * @param cancellation token checked during comparison
      * @return a diagnostic at each value of the input that differs, or nothing when the lists are equal
+     * @since 0.2.0
      */
     @NotNull
     private static List<Diagnostic> changed(@NotNull final List<TokenValue> expected,
@@ -455,6 +458,7 @@ public final class OutputCheck {
      * @param starts receives the index of each value by the offset of its line
      * @param cancellation token checked for each value
      * @return the lines
+     * @since 0.2.0
      */
     @NotNull
     private static String lines(@NotNull final List<TokenValue> values,
@@ -479,6 +483,7 @@ public final class OutputCheck {
      * @param cancellation token checked during comparison
      * @return offsets in the first text in their order: the first difference of each changed part and the start of
      *         every further line in it; for added lines the end of the line in front of them
+     * @since 0.2.0
      */
     @NotNull
     private static List<Integer> changedPlaces(@NotNull final SourceId unit, @NotNull final String before,
@@ -534,6 +539,7 @@ public final class OutputCheck {
      * @param actual the equal tokens of the formatted text
      * @param cancellation token checked for every finding
      * @return offsets in the input in their order, or its start when no single finding differs
+     * @since 0.2.0
      */
     @NotNull
     private static Set<Integer> changedDiagnostics(@NotNull final XiniParse input, @NotNull final XiniParse output,
@@ -563,6 +569,7 @@ public final class OutputCheck {
      * @param tokens its normalized tokens
      * @param cancellation token checked for every finding
      * @return each code with the index of the token that it stands at
+     * @since 0.2.0
      */
     @NotNull
     private static Set<Map.Entry<String, Integer>> findings(@NotNull final XiniParse parse,
@@ -585,6 +592,7 @@ public final class OutputCheck {
      * @param tokens normalized tokens
      * @param cancellation token checked for every token
      * @return the index of each token by its offset, without the added comma of a unit, which has no place
+     * @since 0.2.0
      */
     @NotNull
     private static NavigableMap<Integer, Integer> starts(@NotNull final List<TokenValue> tokens,
@@ -605,6 +613,7 @@ public final class OutputCheck {
      * @param starts the tokens by their place
      * @param offset offset in their text
      * @return index of the last token that does not start behind the offset, or 0
+     * @since 0.2.0
      */
     private static int tokenAt(@NotNull final NavigableMap<Integer, Integer> starts, final int offset) {
         final Map.Entry<Integer, Integer> token = starts.floorEntry(offset);
@@ -617,6 +626,7 @@ public final class OutputCheck {
      * @param tokens normalized tokens
      * @param index index of the token
      * @return its offset, or 0 when there is no such token
+     * @since 0.2.0
      */
     private static int start(@NotNull final List<TokenValue> tokens, final int index) {
         return index < tokens.size() ? tokens.get(index).span().start() : 0;

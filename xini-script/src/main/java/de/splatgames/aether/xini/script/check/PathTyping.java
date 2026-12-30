@@ -176,10 +176,14 @@ final class PathTyping {
     @NotNull private final PostfixUnits units;
     /**
      * Help for names that mean nothing.
+     *
+     * @since 0.2.0
      */
     @NotNull private final NameHelp help;
     /**
      * The call whose callee is being resolved, as written, so that a report about the callee can show it.
+     *
+     * @since 0.2.0
      */
     @Nullable private String call;
 
@@ -273,6 +277,7 @@ final class PathTyping {
      * @param position what the place of the name needs
      * @param expected the expectation that flows in
      * @return the draft node
+     * @since 0.2.0
      */
     @NotNull
     Draft named(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition position,
@@ -301,6 +306,7 @@ final class PathTyping {
      * @param span the span of the name
      * @param expected the expectation that flows in
      * @return the empty optional, or poison after a report
+     * @since 0.2.0
      */
     @NotNull
     private Draft languageValue(@NotNull final String member, @NotNull final String text, @NotNull final Span span,
@@ -657,6 +663,7 @@ final class PathTyping {
      *
      * @param view the path, which {@link #isBuiltInUnitOwner} accepts or tests
      * @return the name before the last one
+     * @since 0.2.0
      */
     @NotNull
     private static SyntaxToken builtInUnitOwner(@NotNull final NameExprView view) {
@@ -957,6 +964,7 @@ final class PathTyping {
      * @param span the span of the whole path
      * @param wanted the kind that the position needs, for a report
      * @return the constant of a built-in type, or {@code null} after a report
+     * @since 0.2.0
      */
     @Nullable
     private Target preludeTarget(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
@@ -997,6 +1005,7 @@ final class PathTyping {
      *
      * @param member the name of the member
      * @return the phrase
+     * @since 0.2.0
      */
     @NotNull
     private static String memberKind(@NotNull final String member) {
@@ -1009,6 +1018,7 @@ final class PathTyping {
      * @param token the name behind the module
      * @param span the span of the whole path
      * @return the name of the member, or {@code null} after a report
+     * @since 0.2.0
      */
     @Nullable
     String preludeMember(@NotNull final SyntaxToken token, @NotNull final Span span) {
@@ -1035,6 +1045,7 @@ final class PathTyping {
      *
      * @param name the normalised name, which is no local
      * @return the name of the member in the library, or {@code null} when the name means something else
+     * @since 0.2.0
      */
     @Nullable
     String preludeName(@NotNull final String name) {
@@ -1054,6 +1065,7 @@ final class PathTyping {
      * @param name the normalised name as written
      * @param member the name of the member in the library
      * @param span the span of the name
+     * @since 0.2.0
      */
     void preludeAlias(@NotNull final String name, @NotNull final String member, @NotNull final Span span) {
         if (!name.equals(member)) {
@@ -1068,6 +1080,7 @@ final class PathTyping {
      *
      * @param qualifier the parts of the dotted qualifier
      * @return whether it is {@code xini.prelude}
+     * @since 0.2.0
      */
     static boolean isPrelude(@NotNull final List<SyntaxToken> qualifier) {
         return qualifier.size() == 2 && ReservedModules.isPrelude(qualifier.getFirst().text() + '.'
@@ -1081,6 +1094,7 @@ final class PathTyping {
      * @param names the names behind the qualifier
      * @param count the number of names that the path must have
      * @return whether the path has that form
+     * @since 0.2.0
      */
     private boolean isPreludePath(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
                                   final int count) {
@@ -1092,6 +1106,7 @@ final class PathTyping {
      * Reports whether the file may take names of the language, which {@code xini.prelude::} then still reaches.
      *
      * @return whether the version of the file has ranked names
+     * @since 0.2.0
      */
     boolean isRanked() {
         return this.environment.minor() >= PreludeNames.RANKED_SINCE;
@@ -1160,6 +1175,7 @@ final class PathTyping {
      * @param name the normalised name that is written
      * @param meant the name that is offered
      * @return {@code true} if the written name means nothing and the offered one is a local, which then counts as read
+     * @since 0.2.0
      */
     boolean readInstead(@NotNull final String name, @NotNull final String meant) {
         final LocalScopes.Binding local = this.scopes.find(meant);
@@ -1176,6 +1192,7 @@ final class PathTyping {
      *
      * @param expected the expectation of the position, or {@code null}
      * @return {@code true} for an expected function type
+     * @since 0.2.0
      */
     private boolean isFunctionWanted(@Nullable final Expectation<CheckType> expected) {
         return expected instanceof final Expectation.Check<CheckType> check
@@ -1294,6 +1311,7 @@ final class PathTyping {
      * @param type the enum, or {@code null} for a struct
      * @param position what the place of the path needs
      * @return the names of the variants of a fitting form, then of the associated functions if the path is called
+     * @since 0.2.0
      */
     @NotNull
     private List<String> members(@NotNull final XiniSymbol.Item owner, @Nullable final TypeTable.EnumType type,
@@ -1320,6 +1338,7 @@ final class PathTyping {
      * Returns the help for names that mean nothing.
      *
      * @return the help
+     * @since 0.2.0
      */
     @NotNull
     NameHelp help() {
@@ -1353,6 +1372,7 @@ final class PathTyping {
      * @param position what the place of the path needs
      * @param functionWanted whether the place expects a function
      * @return the help and the changes, or {@code null} when an import with its own error was to bring the name
+     * @since 0.2.0
      */
     @Nullable
     private Repair ownerHelp(@NotNull final Span span, @Nullable final String type, @NotNull final String written,
@@ -1418,6 +1438,7 @@ final class PathTyping {
      *
      * @param type the normalised name
      * @return {@code true} if such a type exists
+     * @since 0.2.0
      */
     private boolean isPrivateElsewhere(@NotNull final String type) {
         final ScriptScopes visible = this.environment.scopes();
@@ -1434,6 +1455,7 @@ final class PathTyping {
      * @param name the normalised name of the member
      * @param position what the place of the path needs
      * @return {@code true} if {@code type::name} could stand there
+     * @since 0.2.0
      */
     private boolean hasMember(@NotNull final XiniSymbol.Item type, @NotNull final String name,
                               @NotNull final NamePosition position) {

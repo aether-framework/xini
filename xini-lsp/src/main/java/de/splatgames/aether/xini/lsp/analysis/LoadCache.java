@@ -70,18 +70,24 @@ final class LoadCache {
     /**
      * The shorter text of the document whose changes were checked last, or {@code null} while no request has made one
      * or one uses it; guarded by {@link #states}.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private SoftReference<ChangeProof.Shorter> shorter;
 
     /**
      * What that text was made from, or {@code null} without one; guarded by {@link #states}.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private CheckedChanges.State source;
 
     /**
      * The documents that were open at the last request; guarded by {@link #states}.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private Set<VfsPath> open = Set.of();
@@ -139,6 +145,7 @@ final class LoadCache {
      * states, because requests that look into other files come back to it.
      *
      * @param context the context of the request
+     * @since 0.2.0
      */
     private void forgetClosed(@NotNull final FeatureContext context) {
         final Set<VfsPath> now = new HashSet<>();
@@ -163,6 +170,7 @@ final class LoadCache {
      * @param current the state of the workspace
      * @return the text with its load, or {@code null} when there is none in this state of the workspace
      * @throws NullPointerException if {@code current} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     ChangeProof.Shorter takeShorter(@NotNull final CheckedChanges.State current) {
@@ -184,6 +192,7 @@ final class LoadCache {
      * @param current the state of the workspace that the text was made from
      * @param made the text with its load, which the request uses no longer
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     void giveShorter(@NotNull final CheckedChanges.State current, @NotNull final ChangeProof.Shorter made) {
         Objects.requireNonNull(current, "current");
