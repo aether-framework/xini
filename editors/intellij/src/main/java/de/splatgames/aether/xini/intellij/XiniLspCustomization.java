@@ -48,6 +48,11 @@ import org.jetbrains.annotations.NotNull;
  * too, but the platform never gets to it: {@code XiniFormattingService} stands in front. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
+ * <p>IDEA 2026.3 added two features that the plugin, built against 2026.2, cannot override and leaves at the
+ * platform default on purpose: <em>Go to implementation</em> is on, but the platform asks only a server that announces
+ * implementations, and the XINI server announces none; the inheritance markers of the server are off, which is right,
+ * because {@code XiniOverridesMarkers} already draws the markers of overriding and overridden keys.
+ *
  * <p>The support instances are created with the customization and returned on every call. They are thread-safe, and
  * only the one for quick fixes holds a state: the questions to the server that have no answer yet.
  *

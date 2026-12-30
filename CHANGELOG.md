@@ -978,6 +978,8 @@ build that names the framework version itself, as the Maven check of XINI files 
   of overrides with "content modified".
 - The IntelliJ plugin says "XINI needs Java 25 or newer; set XINI_JAVA_HOME" when the Java it would start the server
   with is older, instead of a server that dies.
+- In IntelliJ IDEA 2026.3 a project without XINI files no longer starts the language server and lists the XINI library
+  under *External Libraries* because another open project opened a XINI file.
 - A completion that imports a name no longer puts the import above the `#xini` line in a file whose lines end with a
   bare carriage return, and writes it with the line ends of the file.
 - Versions of the standard library are read as `major.minor`, so a version such as `2.0` is shown and ordered after

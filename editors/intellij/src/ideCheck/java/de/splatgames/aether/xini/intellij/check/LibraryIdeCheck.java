@@ -20,6 +20,7 @@ import java.io.UncheckedIOException;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
 import com.intellij.openapi.editor.ex.EditorEx;
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
@@ -50,6 +51,7 @@ import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
+import com.intellij.openapi.application.ApplicationInfo;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
@@ -128,6 +130,11 @@ import java.util.stream.Stream;
  * @since 0.2.0
  */
 public final class LibraryIdeCheck implements ApplicationStarter {
+
+    /**
+     * First version of the platform, as the first number of its build, that highlights a file only in a shown editor.
+     */
+    private static final int HIGHLIGHTS_WHEN_SHOWN = 263;
 
     /**
      * Address of the library text most expectations are about.
@@ -1750,6 +1757,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     /**
      * Opens a file in an editor.
      *
+     * <p>Up to IDEA 2026.2 the IDE highlighted a file as soon as its editor opened. From 2026.3 on it starts only when
+     * the editor is shown, and without a window no editor ever is: the file got neither the colours of the server nor
+     * its intentions, which the IDE collects while it highlights. So from 2026.3 on the check starts the highlighting
+     * of the file itself, as a shown editor does.
+     *
      * @param project project of the editor
      * @param file file to open
      * @return the editor
@@ -1757,8 +1769,16 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     @NotNull
     static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
         final Editor[] editor = new Editor[1];
-        ApplicationManager.getApplication().invokeAndWait(() -> editor[0] = FileEditorManager.getInstance(project)
-                .openTextEditor(new OpenFileDescriptor(project, file), true));
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor[0] = FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, file),
+                    true);
+            if (ApplicationInfo.getInstance().getBuild().getBaselineVersion() >= HIGHLIGHTS_WHEN_SHOWN) {
+                final PsiFile source = ReadAction.compute(() -> PsiManager.getInstance(project).findFile(file));
+                if (source != null) {
+                    DaemonCodeAnalyzer.getInstance(project).restart(source, "the check opened the file");
+                }
+            }
+        });
         return editor[0];
     }
 
