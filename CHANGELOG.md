@@ -10,6 +10,8 @@ you have to take. The signatures of stable API do not change in a minor release.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### 💥 Breaking changes
 
 The signatures of stable API are unchanged: code that uses only stable API of 0.1.1 compiles and links against 0.2.0.
@@ -1071,6 +1073,7 @@ command-line tool and the editor support that go with it.
 - A key whose script uses something declared with `extern` cannot be exported as source text; its value can.
 - With isolated scripts, a change to a large configuration with many checks can take several seconds.
 
-[Unreleased]: https://github.com/aether-framework/xini/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/aether-framework/xini/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aether-framework/xini/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/aether-framework/xini/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aether-framework/xini/releases/tag/v0.1.0

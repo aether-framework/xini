@@ -14,7 +14,7 @@ version: their API can change, the rules below still apply to them.
 | Version | Support status | End of support |
 | --- | --- | --- |
 | 0.2.x | ✅ Active support | - |
-| 0.1.x | ❌ Ended | With the release of 0.2.0 |
+| 0.1.x | ❌ Ended | 2026-12-30 |
 
 Security fixes are released for the latest minor line. If you are on an older one, **upgrade before reporting**: the fix
 is published for the current line only.
