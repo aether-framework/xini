@@ -277,6 +277,7 @@ final class MemberTyping {
      * @param span the span of the name
      * @param name the normalised name
      * @return the help and the change, or {@code null}
+     * @since 0.2.0
      */
     @Nullable
     private Repair nearField(@NotNull final CheckType type, @NotNull final Span span, @NotNull final String name) {
@@ -584,6 +585,7 @@ final class MemberTyping {
      *
      * @param local the local
      * @return {@code true} if the word is all that is missing
+     * @since 0.2.0
      */
     boolean lacksMut(@NotNull final LocalScopes.Binding local) {
         return !local.mutable() && local.changeable() && !this.scopes.isCaptured(local);
@@ -595,6 +597,7 @@ final class MemberTyping {
      * @param local the local
      * @param span the span of the place
      * @param fits whether the value has the type of the place, so that the word is all that is missing
+     * @since 0.2.0
      */
     void notMutable(@NotNull final LocalScopes.Binding local, @NotNull final Span span, final boolean fits) {
         final String name = local.id().name();

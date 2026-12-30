@@ -52,18 +52,24 @@ final class XiniServerLocation {
 
     /**
      * The first Java version that can run the server.
+     *
+     * @since 0.2.0
      */
     private static final int REQUIRED_JAVA = 25;
 
     /**
      * The line of a {@code release} file that states the version. Java 8 and earlier write it as {@code 1.8.0_402},
      * whose feature version is the second number.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Pattern JAVA_VERSION = Pattern.compile("(?m)^JAVA_VERSION=\"(?:1\\.)?([0-9]{1,4})");
 
     /**
      * The refusals that a project has been told in this session, each as the project and the message.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<List<String>> ANNOUNCED = ConcurrentHashMap.newKeySet();
@@ -128,6 +134,7 @@ final class XiniServerLocation {
      * @param refusal the message of the refusal, which names the runtime and its version
      * @return whether this is the first time for this project and message in this session of the IDE
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     static boolean firstRefusal(@NotNull final String project, @NotNull final String refusal) {
         Objects.requireNonNull(project, "project");
@@ -142,6 +149,7 @@ final class XiniServerLocation {
      * @param environment the environment
      * @return the path and the name of the environment
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     private static String inEnvironment(@NotNull final String path, @NotNull final XiniTargetEnvironment environment) {
@@ -157,6 +165,7 @@ final class XiniServerLocation {
      * @param java the executable, for the message
      * @throws OldJavaException if the file states a version below {@value #REQUIRED_JAVA}
      * @throws NullPointerException if {@code java} is {@code null}
+     * @since 0.2.0
      */
     private static void requireJava(@Nullable final String release, @NotNull final String java)
             throws OldJavaException {
@@ -177,6 +186,7 @@ final class XiniServerLocation {
      * @param java the executable
      * @return the text, or {@code null} when there is no such file that can be read
      * @throws NullPointerException if {@code java} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     static String localRelease(@NotNull final Path java) {

@@ -222,6 +222,8 @@ final class CoverageSearch {
     private final boolean exhaustive;
     /**
      * Whether the match belongs to the standard library, which knows every variant of its enums.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
     /**
@@ -234,6 +236,8 @@ final class CoverageSearch {
     @NotNull private final Map<XiniSymbol.Item, List<Constructor>> enums = new HashMap<>();
     /**
      * Declared types met so far, whose names the examples can hold.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Set<XiniSymbol.Item> met = new LinkedHashSet<>();
     /**
@@ -246,14 +250,20 @@ final class CoverageSearch {
     @NotNull private final Set<String> witnesses = new LinkedHashSet<>();
     /**
      * Texts of values that only the variants of later versions make, at most one more than are shown.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Set<String> later = new LinkedHashSet<>();
     /**
      * Name of the first enum whose later variants no arm covers, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable private String extended;
     /**
      * Name of the enum whose later variants the current decisions stand in, or {@code null} outside them.
+     *
+     * @since 0.2.0
      */
     @Nullable private String beyond;
     /**
@@ -270,6 +280,8 @@ final class CoverageSearch {
     private long work;
     /**
      * Units used so far behind the constructor for later variants.
+     *
+     * @since 0.2.0
      */
     private long hidden;
     /**
@@ -347,6 +359,7 @@ final class CoverageSearch {
      *
      * @return the texts in the order they were found, at most {@link MatchChecker#MAX_WITNESSES} and one; empty
      *         inside the library
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -358,6 +371,7 @@ final class CoverageSearch {
      * Returns the name of the first enum of the library whose later variants no arm covers.
      *
      * @return the name, or {@code null} when there is none
+     * @since 0.2.0
      */
     @Nullable
     String extended() {
@@ -612,6 +626,7 @@ final class CoverageSearch {
      * @param shape the constructor that stands for the later variants
      * @param type the name of the enum
      * @param depth the number of matrices on the way here
+     * @since 0.2.0
      */
     private void beyondLater(@NotNull final List<Entry> entries, @NotNull final List<Integer> free,
                              @NotNull final Columns columns, @NotNull final Witness.Shape shape,
@@ -969,6 +984,7 @@ final class CoverageSearch {
      * @param constructors the constructors of the variants that exist
      * @param type the name of the enum in the library
      * @return the constructors, with the one for later variants last where it applies
+     * @since 0.2.0
      */
     @NotNull
     private List<Constructor> extend(@NotNull final List<Constructor> constructors, @NotNull final String type) {
@@ -1023,6 +1039,7 @@ final class CoverageSearch {
      * Lists the declared types that the search met.
      *
      * @return the declarations in the order in which they were met
+     * @since 0.2.0
      */
     @NotNull
     List<XiniSymbol.Item> met() {

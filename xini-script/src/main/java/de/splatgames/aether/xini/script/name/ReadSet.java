@@ -80,6 +80,8 @@ public final class ReadSet {
     @NotNull private final Set<Span> failures;
     /**
      * Paths of the keys that plain names of the body also name, by the exact span of the name.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<Span, String> named;
     /**

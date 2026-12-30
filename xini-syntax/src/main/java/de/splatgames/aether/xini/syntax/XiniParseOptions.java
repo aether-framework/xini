@@ -68,11 +68,15 @@ public final class XiniParseOptions {
 
     /**
      * Whether XINI-level files may carry documentation comments.
+     *
+     * @since 0.2.0
      */
     private final boolean docComments;
 
     /**
      * Minor language version whose additions XINI-level files may use.
+     *
+     * @since 0.2.0
      */
     private final int versionMinor;
 

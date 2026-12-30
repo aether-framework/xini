@@ -416,14 +416,20 @@ final class Draft {
     boolean flag;
     /**
      * Closing brace of a written block, or {@code null} if it has none.
+     *
+     * @since 0.2.0
      */
     @Nullable Span closing;
     /**
      * Whether the value of a written block is the result of a function or a closure.
+     *
+     * @since 0.2.0
      */
     boolean result;
     /**
      * Whether {@code todo} and {@code None} mean the library where a result is missing.
+     *
+     * @since 0.2.0
      */
     boolean library;
     /**
@@ -495,6 +501,7 @@ final class Draft {
      * Returns the node whose value a block passes on: the last expression of the innermost block that ends in one.
      *
      * @return that node, or this node if it is no block with a value
+     * @since 0.2.0
      */
     @NotNull
     Draft valueSource() {

@@ -54,6 +54,8 @@ final class TypeDisplay {
     @NotNull private final LiteralVariables literals;
     /**
      * Tells whether the name of a built-in type means another type in the file.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Predicate<? super String> hidden;
 
@@ -102,6 +104,7 @@ final class TypeDisplay {
      *
      * @param type the type
      * @return its name, with the path of the library where a plain name means another type
+     * @since 0.2.0
      */
     @NotNull
     private String name(@NotNull final CheckType type) {

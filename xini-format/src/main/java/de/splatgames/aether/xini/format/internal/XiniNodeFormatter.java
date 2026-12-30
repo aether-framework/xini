@@ -642,6 +642,7 @@ public final class XiniNodeFormatter implements NodeFormatter {
      *
      * @param list unit-list node
      * @return {@code true} when the list is kept verbatim
+     * @since 0.2.0
      */
     private boolean misplacedDoc(@NotNull final SyntaxNode list) {
         SyntaxNode previous = null;
@@ -668,6 +669,7 @@ public final class XiniNodeFormatter implements NodeFormatter {
      *
      * @param token token or {@code null}
      * @return {@code true} when a documentation line leads the token
+     * @since 0.2.0
      */
     private static boolean hasDocLine(@Nullable final SyntaxToken token) {
         if (token == null) {

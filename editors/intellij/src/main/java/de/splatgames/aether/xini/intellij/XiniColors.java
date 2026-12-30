@@ -79,6 +79,8 @@ final class XiniColors {
 
     /**
      * Java documentation-comment entry, with the Java plugin's fallback.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final TextAttributesKey JAVA_DOC_COMMENT =
@@ -143,6 +145,8 @@ final class XiniColors {
 
     /**
      * Java type-parameter entry, with the Java plugin's fallback.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final TextAttributesKey JAVA_TYPE_PARAMETER =
@@ -241,6 +245,8 @@ final class XiniColors {
 
     /**
      * Documentation comments, {@code ///} and {@code //!}; inherits the Java documentation comment.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final TextAttributesKey DOC_COMMENT = createTextAttributesKey("XINI_DOC_COMMENT", JAVA_DOC_COMMENT);
@@ -248,6 +254,8 @@ final class XiniColors {
     /**
      * Names that a documentation comment refers to, as {@code [port]} or the name behind {@code @see}; inherits the
      * value of a tag in a documentation comment, as Java colours the target of {@code {@link}}.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final TextAttributesKey DOC_REFERENCE = createTextAttributesKey("XINI_DOC_REFERENCE",
@@ -333,6 +341,8 @@ final class XiniColors {
     /**
      * Type parameters such as {@code T} of library functions and types, declared or used; inherits the Java type
      * parameter.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final TextAttributesKey TYPE_PARAMETER =
@@ -355,6 +365,8 @@ final class XiniColors {
     /**
      * Fields of structs and enum variants, declared, read or assigned; inherits the Java instance field, the same
      * parent as {@link #KEY}, so that a scheme can colour keys without colouring fields.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final TextAttributesKey FIELD = createTextAttributesKey("XINI_FIELD", JAVA_INSTANCE_FIELD);
@@ -388,6 +400,8 @@ final class XiniColors {
 
     /**
      * Standard token modifier of a comment that documents something.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String DOCUMENTATION = "documentation";

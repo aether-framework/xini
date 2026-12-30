@@ -80,6 +80,8 @@ final class PatternTyping {
 
     /**
      * Start of the help for a constructor of the language whose name the file has taken; the name follows.
+     *
+     * @since 0.2.0
      */
     @NotNull private static final String HIDDEN = "a name of this file hides the constructor; write `"
             + PreludeNames.path("");
@@ -363,6 +365,7 @@ final class PatternTyping {
      *
      * @param view the pattern
      * @return the operator of a range, else the first token
+     * @since 0.2.0
      */
     @NotNull
     private static SyntaxToken anchor(@NotNull final PatternView view) {
@@ -533,6 +536,7 @@ final class PatternTyping {
      * @param pattern the syntax of the pattern
      * @param name the normalised name
      * @return {@code true} if an expression there is that name
+     * @since 0.2.0
      */
     private boolean isRead(@NotNull final SyntaxNode pattern, @NotNull final String name) {
         SyntaxNode around = pattern;
@@ -670,6 +674,7 @@ final class PatternTyping {
      * @param span the span of the name
      * @param scrutinee the type of the tested value
      * @return the draft node, or {@code null} for a name that is no word of the language
+     * @since 0.2.0
      */
     @Nullable
     private Draft plainWord(@NotNull final String name, @NotNull final Span span,
@@ -714,6 +719,7 @@ final class PatternTyping {
      *
      * @param name the normalised name
      * @return whether it is {@code None}, {@code NaN}, {@code Infinity} or a constructor
+     * @since 0.2.0
      */
     private static boolean isWord(@NotNull final String name) {
         return name.equals("None") || name.equals("NaN") || name.equals("Infinity") || DataTyping.isConstructor(name);
@@ -727,6 +733,7 @@ final class PatternTyping {
      * @param kind the kind that the name has
      * @param span the span of the name
      * @return poison
+     * @since 0.2.0
      */
     @NotNull
     private Draft hidden(@NotNull final String name, @NotNull final String wanted, @NotNull final String kind,
@@ -751,6 +758,7 @@ final class PatternTyping {
      * @param wanted the kind that the position needs
      * @param span the span of the name
      * @return poison
+     * @since 0.2.0
      */
     @NotNull
     private Draft libraryFunction(@NotNull final String name, @NotNull final String wanted,

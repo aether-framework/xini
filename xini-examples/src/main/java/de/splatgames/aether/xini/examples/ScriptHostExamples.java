@@ -108,6 +108,7 @@ public final class ScriptHostExamples {
      * write are checked and published together.
      *
      * @return the size the function replaced and the size after the edit
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings("StringConcatToTextBlock")
@@ -135,6 +136,7 @@ public final class ScriptHostExamples {
      * one.
      *
      * @return the code of the refused call and the result of the call through the renewed handle
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings("StringConcatToTextBlock")

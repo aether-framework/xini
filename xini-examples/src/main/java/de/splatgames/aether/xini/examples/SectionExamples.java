@@ -90,6 +90,7 @@ public final class SectionExamples {
      * Shows that a section and an inline-table value give different trees.
      *
      * @return the tree of a section {@code [s.limits]} and the tree of a map value {@code limits = {a = 1}}
+     * @since 0.2.0
      */
     @NotNull
     public static List<Map<String, Object>> facadeTreeMapWrapper() {
@@ -106,6 +107,7 @@ public final class SectionExamples {
      * Lists a file with a computed key without running its script.
      *
      * @return the listing without the computed key and the listing with its script source
+     * @since 0.2.0
      */
     @NotNull
     public static List<Map<String, Object>> facadeComputedListings() {

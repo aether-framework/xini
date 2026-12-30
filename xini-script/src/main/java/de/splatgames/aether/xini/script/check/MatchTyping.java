@@ -54,10 +54,14 @@ final class MatchTyping {
 
     /**
      * Check function that new arms call.
+     *
+     * @since 0.2.0
      */
     private static final String TODO = "todo";
     /**
      * Cases that a pattern names without a type in front.
+     *
+     * @since 0.2.0
      */
     @NotNull private static final List<String> LIBRARY_CASES = List.of("Some", "None", "Ok", "Err");
 
@@ -79,10 +83,14 @@ final class MatchTyping {
     @NotNull private final PatternTyping patterns;
     /**
      * Names that the file sees.
+     *
+     * @since 0.2.0
      */
     @NotNull private final CheckEnvironment environment;
     /**
      * Syntax of every {@code match} that was typed, by its span.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<Span, MatchExprView> views = new HashMap<>();
 
@@ -117,6 +125,7 @@ final class MatchTyping {
      * @param match the checked expression
      * @param result its missing cases
      * @return the change, or {@code null} if not every case is known or the file cannot write one of them
+     * @since 0.2.0
      */
     @Nullable
     Suggestion missingArms(@NotNull final HirExpr.Match match, @NotNull final MatchChecker.Result result) {
@@ -151,6 +160,7 @@ final class MatchTyping {
      *
      * @param witness the example
      * @return {@code false} if a local or an item of the file has the name of one of them
+     * @since 0.2.0
      */
     private boolean namesLibraryCases(@NotNull final String witness) {
         return LIBRARY_CASES.stream().allMatch(name -> !witness.contains(name) || this.checker.meansLibrary(name));
@@ -162,6 +172,7 @@ final class MatchTyping {
      * @param witness the example
      * @param declared the declared types that the examples can name
      * @return {@code false} for a type that is not imported or has another name here
+     * @since 0.2.0
      */
     private boolean isWritable(@NotNull final String witness, @NotNull final List<XiniSymbol.Item> declared) {
         return declared.stream().filter(item -> witness.contains(item.name().text()))

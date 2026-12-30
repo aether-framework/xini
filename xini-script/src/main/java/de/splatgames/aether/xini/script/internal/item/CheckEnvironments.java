@@ -116,6 +116,7 @@ public final class CheckEnvironments {
      * @param context the active query context
      * @param file the file
      * @return the minor version, 0 for a file without a version
+     * @since 0.2.0
      */
     public static int minor(@NotNull final QueryContext context, @NotNull final FileKey file) {
         return context.get(XiniModelQueries.HEADER, file).versionMinor();

@@ -109,10 +109,14 @@ final class LocalScopes {
         private int reads;
         /**
          * What a new name for the binding changes in the source.
+         *
+         * @since 0.2.0
          */
         @NotNull private Renaming renaming = Renaming.NAME;
         /**
          * Whether {@code mut} in front of the name makes the binding mutable.
+         *
+         * @since 0.2.0
          */
         private boolean changeable;
 
@@ -212,6 +216,7 @@ final class LocalScopes {
          * Tells what a new name for the binding changes in the source.
          *
          * @return the way to give a name that is not used another one
+         * @since 0.2.0
          */
         @NotNull
         Renaming renaming() {
@@ -222,6 +227,7 @@ final class LocalScopes {
          * Records what a new name for the binding changes in the source.
          *
          * @param way the way; {@link Renaming#NONE} stays
+         * @since 0.2.0
          */
         void renamedAs(@NotNull final Renaming way) {
             if (this.renaming != Renaming.NONE) {
@@ -233,6 +239,7 @@ final class LocalScopes {
          * Reports whether {@code mut} in front of the name makes the binding mutable.
          *
          * @return whether a {@code let} without {@code mut} declares the plain name
+         * @since 0.2.0
          */
         boolean changeable() {
             return this.changeable;
@@ -242,6 +249,7 @@ final class LocalScopes {
          * Reports whether the declaration has a place for a type behind the name.
          *
          * @return {@code true} for a parameter and for a plain name that {@code let} declares
+         * @since 0.2.0
          */
         boolean takesType() {
             return this.parameter || this.mutable || this.changeable;
@@ -249,6 +257,8 @@ final class LocalScopes {
 
         /**
          * Records that a {@code let} without {@code mut} declares the plain name.
+         *
+         * @since 0.2.0
          */
         void changeableByMut() {
             this.changeable = true;
@@ -451,6 +461,7 @@ final class LocalScopes {
      *
      * @param binding the binding
      * @return {@code true} for a mutable binding that no closure captures
+     * @since 0.2.0
      */
     boolean isAssignable(@NotNull final Binding binding) {
         return binding.mutable() && !this.isCaptured(binding);

@@ -100,6 +100,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * @param features table the lines are checked against
      * @param parser parser to drive
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     private XiniGrammar(@NotNull final FeatureTable features, @NotNull final Parser parser) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
@@ -114,6 +115,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * @param features table the lines are checked against
      * @return a factory that creates one grammar per parser
      * @throws NullPointerException if {@code features} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static Function<Parser, XiniGrammar> xiniChecking(@NotNull final FeatureTable features) {
@@ -317,6 +319,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      *
      * @param minor minor version
      * @throws IllegalArgumentException if the version is not between {@code 0} and the newest one
+     * @since 0.2.0
      */
     private static void checkMinor(final int minor) {
         if (minor < 0 || minor > LanguageVersion.MINOR) {

@@ -104,6 +104,8 @@ public enum XiniFormatCodes implements CodeDeclaration {
 
     /**
      * Reports a declaration that stays as it is because no layout of it is safe.
+     *
+     * @since 0.2.0
      */
     DECLARATION_KEPT(CodeSpec.of("XINI7008", Severity.INFO,
             "formatting kept a declaration without a safe layout unchanged",

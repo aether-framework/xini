@@ -114,10 +114,14 @@ final class TypeLowering {
     @NotNull private final int[] reportCount;
     /**
      * Whether the types belong to a secret script, whose reports offer no name.
+     *
+     * @since 0.2.0
      */
     private final boolean masked;
     /**
      * Gives the place of the file for another import.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Supplier<List<UseSite>> useSite;
 
@@ -183,6 +187,7 @@ final class TypeLowering {
      * Copies a lowering for a secret script.
      *
      * @param open the lowering of the same file
+     * @since 0.2.0
      */
     private TypeLowering(@NotNull final TypeLowering open) {
         this.file = open.file;
@@ -200,6 +205,7 @@ final class TypeLowering {
      * Returns a lowering whose reports offer no name.
      *
      * @return the lowering, which counts its reports together with this one
+     * @since 0.2.0
      */
     @NotNull
     TypeLowering masked() {
@@ -347,6 +353,7 @@ final class TypeLowering {
      * @param name name of the type in the library
      * @param arguments lowered type arguments
      * @return the type, or poison after a report of a wrong number of arguments
+     * @since 0.2.0
      */
     @NotNull
     private CheckType lowerBuiltIn(@NotNull final Span span, @NotNull final String name,
@@ -699,6 +706,7 @@ final class TypeLowering {
      * @param view the type, which has a qualifier
      * @param name normalized type name
      * @return whether the type was such a path
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private boolean needsVersion(@NotNull final NamedTypeView view, @NotNull final String name) {
@@ -744,6 +752,7 @@ final class TypeLowering {
      *
      * @param name normalized name
      * @return a type of any kind with this name
+     * @since 0.2.0
      */
     @NotNull
     private static ModuleHints.Need need(@NotNull final String name) {

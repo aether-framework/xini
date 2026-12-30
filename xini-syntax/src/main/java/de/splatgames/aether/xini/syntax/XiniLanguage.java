@@ -185,6 +185,8 @@ public final class XiniLanguage {
 
     /**
      * Number of errors, and separately of warnings, that one parse shows.
+     *
+     * @since 0.2.0
      */
     private static final int DIAGNOSTIC_LIMIT = 100_000;
 
@@ -226,6 +228,8 @@ public final class XiniLanguage {
     /**
      * Shared default-limit XINI-level language of version 1.1, with documentation comments, for each script structure
      * by ordinal.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final XiniLanguage[] XINI_DOCS = createDocs();
@@ -233,12 +237,16 @@ public final class XiniLanguage {
     /**
      * Default-limit XINI-level languages in which documentation comments and the minor version do not go together,
      * built on first use, by their default-profile options.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Map<XiniParseOptions, XiniLanguage> XINI_MIXED = new ConcurrentHashMap<>();
 
     /**
      * Shared XINI-level language for the files of the standard library.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final XiniLanguage XINI_LIBRARY = new XiniLanguage(
@@ -382,6 +390,7 @@ public final class XiniLanguage {
      *
      * @param options options with default limits
      * @return the shared language, whose options name the default profile
+     * @since 0.2.0
      */
     @NotNull
     private static XiniLanguage shared(@NotNull final XiniParseOptions options) {
@@ -651,6 +660,7 @@ public final class XiniLanguage {
      * Builds the default-limit languages with documentation comments in script-structure order.
      *
      * @return one language per script-structure ordinal
+     * @since 0.2.0
      */
     @NotNull
     private static XiniLanguage[] createDocs() {
@@ -715,6 +725,7 @@ public final class XiniLanguage {
      *
      * @param limits bounded frontend limits
      * @return the configured immutable framework language
+     * @since 0.2.0
      */
     @NotNull
     private static Language buildLibrary(@NotNull final SyntaxLimits limits) {
@@ -729,6 +740,7 @@ public final class XiniLanguage {
      * @param lexer XINI-level lexer
      * @param grammar factory of the matching grammar
      * @return the configured immutable framework language
+     * @since 0.2.0
      */
     @NotNull
     private static Language buildXini(@NotNull final SyntaxLimits limits,
@@ -794,6 +806,7 @@ public final class XiniLanguage {
      * @param tree parsed tree of the unit
      * @param diagnostics open diagnostic collector
      * @param cancellation cancellation source
+     * @since 0.2.0
      */
     private static void reportFeatureAlias(@NotNull final SourceUnit unit,
                                            @NotNull final TokenBuffer tokens,
@@ -850,6 +863,7 @@ public final class XiniLanguage {
      * @param text decoded source text
      * @param offset offset inside the line
      * @return whether the offset is the first content of its line
+     * @since 0.2.0
      */
     private static boolean startsLine(@NotNull final String text, final int offset) {
         int cursor = offset - 1;
@@ -867,6 +881,7 @@ public final class XiniLanguage {
      * @param unit parsed source unit, at whose end the reports about the left out ones are placed
      * @return the list itself when it is within the bounds, otherwise its beginning and the reports of the framework
      *         about what is left out, behind everything that is kept
+     * @since 0.2.0
      */
     @NotNull
     private DiagnosticList limited(@NotNull final DiagnosticList diagnostics,

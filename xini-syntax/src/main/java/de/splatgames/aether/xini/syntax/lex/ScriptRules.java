@@ -114,11 +114,15 @@ final class ScriptRules {
 
     /**
      * Whether a number sign directly before a left bracket begins a library attribute.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
 
     /**
      * Lexer without recovery that tells whether an open form closes, or {@code null} when no form ends early.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final Lexer unrecovered;
@@ -129,6 +133,7 @@ final class ScriptRules {
      * @param library whether the attributes of library files are accepted
      * @param unrecovered lexer without recovery that tells whether an open form closes, or {@code null} when no form
      *         ends early
+     * @since 0.2.0
      */
     ScriptRules(final boolean library, @Nullable final Lexer unrecovered) {
         this.library = library;
@@ -245,6 +250,7 @@ final class ScriptRules {
      *
      * @param cx active lexer context at the number sign
      * @return the comment token that stands for the attribute
+     * @since 0.2.0
      */
     @NotNull
     private XiniKind reservedAttribute(@NotNull final LexContext cx) {
@@ -838,6 +844,7 @@ final class ScriptRules {
      *
      * @param cx active lexer context
      * @return whether the line, or the file, ends here; {@code false} when that is further away than the bound
+     * @since 0.2.0
      */
     private static boolean endsLine(@NotNull final LexContext cx) {
         int comments = 0;
@@ -924,6 +931,7 @@ final class ScriptRules {
      * @param frame region frame at token start
      * @param cx active lexer context
      * @return kind of the bracket
+     * @since 0.2.0
      */
     @NotNull
     private XiniKind closeBody(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {

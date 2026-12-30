@@ -118,6 +118,8 @@ public final class CheckEnvironment {
     private final boolean masked;
     /**
      * Whether a mark inside an expression over several lines starts where the expression does.
+     *
+     * @since 0.2.0
      */
     private final boolean wholeStarts;
     /**
@@ -131,22 +133,32 @@ public final class CheckEnvironment {
     @NotNull private final AtomicReference<Scoped> quantities;
     /**
      * Minor version of the language that the file uses.
+     *
+     * @since 0.2.0
      */
     private final int minor;
     /**
      * Name of the module of a file, which {@code null} says is none.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Function<ResourceId, String> modules;
     /**
      * Tells whether an item around a place of the file silences a lint.
+     *
+     * @since 0.2.0
      */
     @NotNull private final BiPredicate<String, Span> allowances;
     /**
      * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     *
+     * @since 0.2.0
      */
     @Nullable private final CaretRecorder caret;
     /**
      * Gives the place of the file for another import.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Supplier<List<UseSite>> useSite;
 
@@ -311,6 +323,7 @@ public final class CheckEnvironment {
      * Returns whether a mark inside an expression over several lines starts where the expression does.
      *
      * @return {@code true} for a secret script and for a load that writes a secret
+     * @since 0.2.0
      */
     boolean keepsStarts() {
         return this.wholeStarts || this.masked;
@@ -588,6 +601,7 @@ public final class CheckEnvironment {
      * ones. An older file has one rank with all types of {@link #quantitiesInScope()}.
      *
      * @return the ranks, each in scope order, unmodifiable
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -693,6 +707,7 @@ public final class CheckEnvironment {
      *
      * @param item the declaration of the type
      * @return its own name or the one of an import, or {@code null} when the file cannot name it
+     * @since 0.2.0
      */
     @Nullable
     String typeName(@NotNull final XiniSymbol.Item item) {
@@ -718,6 +733,7 @@ public final class CheckEnvironment {
      * @param item the declaration of the type
      * @param name the name
      * @return {@code true} if the name resolves to the declaration, directly or by an import
+     * @since 0.2.0
      */
     private boolean isNamed(@NotNull final XiniSymbol.Item item, @NotNull final String name) {
         return this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()

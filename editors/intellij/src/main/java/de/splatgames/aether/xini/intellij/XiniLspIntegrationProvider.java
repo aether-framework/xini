@@ -47,6 +47,8 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
 
     /**
      * Point at which the platform holds the one instance that knows the installation directory.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final ExtensionPointName<LspIntegrationProvider> EXTENSIONS =

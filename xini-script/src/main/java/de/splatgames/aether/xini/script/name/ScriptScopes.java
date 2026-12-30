@@ -97,14 +97,20 @@ public final class ScriptScopes {
     @NotNull private final Map<ResourceId, List<XiniSymbol>> exports;
     /**
      * Files of each module of several files by the file that stands for the module, which comes first.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, List<ResourceId>> moduleFiles;
     /**
      * The file that stands for the module, by every file of a module of several files.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, ResourceId> doors;
     /**
      * Public exports by the file that stands for a module: those of all its files for a module of several files.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, List<XiniSymbol>> moduleExports;
     /**
@@ -113,14 +119,20 @@ public final class ScriptScopes {
     @NotNull private final Map<ResourceId, Map<ModuleName, ResourceId>> modules;
     /**
      * Members of the library module {@code xini.prelude} by file and the local name that an import gives them.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, Map<String, String>> preludeImports;
     /**
      * Minor version of the language by file; a file that is missing has version 0.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, Integer> minors;
     /**
      * Local names by file that an import was to give and that no import gives, because it was rejected.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, Set<String>> rejectedImports;
     /**
@@ -138,10 +150,14 @@ public final class ScriptScopes {
     @NotNull private final Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> exportCandidates;
     /**
      * Names arranged for spelling searches, built when a name first fails; no part of the value.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<WindowKey, NameWindow> windows = new ConcurrentHashMap<>();
     /**
      * Enums of a file, listed when a name first fails; no part of the value.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Map<ResourceId, List<XiniSymbol.Item>> enums = new ConcurrentHashMap<>();
     /**
@@ -219,6 +235,7 @@ public final class ScriptScopes {
      * @param prelude the shared frozen root scope
      * @param file the file
      * @return the frozen scope of the other files, or {@code prelude} for a file of a module of one file
+     * @since 0.2.0
      */
     @NotNull
     private Scope<XiniSymbol> siblingScope(@NotNull final Scope<XiniSymbol> prelude, @NotNull final ResourceId file) {
@@ -247,6 +264,7 @@ public final class ScriptScopes {
      * @param moduleFiles files of each module of several files
      * @return immutable symbols by file, where the file that stands for a module of several files has those of all
      *         its files in module order
+     * @since 0.2.0
      */
     @NotNull
     private static Map<ResourceId, List<XiniSymbol>> united(
@@ -624,6 +642,7 @@ public final class ScriptScopes {
      *
      * @param target the file that stands for the module
      * @return whether the scripts of one of its files were analysed
+     * @since 0.2.0
      */
     private boolean isAnalysedModule(@NotNull final ResourceId target) {
         if (this.scopes.containsKey(target)) {

@@ -200,6 +200,7 @@ public final class ItemChecks {
      * @param diagnostics sink for the reports
      * @param budget limit of the walk
      * @return the paths; empty for a constant
+     * @since 0.2.0
      */
     @NotNull
     private static ReadSet collect(@NotNull final QueryContext context, @NotNull final FileKey file,
@@ -270,6 +271,7 @@ public final class ItemChecks {
      * @param symbol the constant
      * @param view its syntax
      * @return the checked value
+     * @since 0.2.0
      */
     @NotNull
     private static CheckedBody constant(@NotNull final CheckEnvironment environment,
@@ -304,6 +306,7 @@ public final class ItemChecks {
      * @param diagnostics sink of the checker
      * @param budget limit of the check
      * @return the environment
+     * @since 0.2.0
      */
     @NotNull
     private static CheckEnvironment environment(@NotNull final QueryContext context, @NotNull final FileKey file,
@@ -345,6 +348,7 @@ public final class ItemChecks {
      * @param key the item
      * @return the declaration, or {@code null} if there is none
      * @throws IllegalStateException if the span of the declaration does not cover an item
+     * @since 0.2.0
      */
     @Nullable
     private static Found accepted(@NotNull final QueryContext context, @NotNull final ItemRef key) {
@@ -404,6 +408,7 @@ public final class ItemChecks {
      * @param key the item, for the message
      * @return the declaration and its syntax
      * @throws IllegalStateException if the span does not cover an item
+     * @since 0.2.0
      */
     @NotNull
     private static Found found(@NotNull final QueryContext context, @NotNull final FileKey file,

@@ -76,26 +76,36 @@ final class LineContext {
 
     /**
      * Whether the source belongs to the standard library.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
 
     /**
      * Minor language version whose additions the source may use.
+     *
+     * @since 0.2.0
      */
     private final int minor;
 
     /**
      * Whether the file's own marker declares a version that this frontend does not know.
+     *
+     * @since 0.2.0
      */
     private boolean newerVersion;
 
     /**
      * Major language version the file's own marker declares; {@code 1} until a valid marker is seen.
+     *
+     * @since 0.2.0
      */
     private int declaredMajor = 1;
 
     /**
      * Minor language version the file's own marker declares; {@code 0} until a valid marker is seen.
+     *
+     * @since 0.2.0
      */
     private int declaredMinor;
 
@@ -151,6 +161,7 @@ final class LineContext {
      * @param library whether the source belongs to the standard library
      * @param minor minor language version whose additions the source may use
      * @throws NullPointerException if {@code parser} is {@code null}
+     * @since 0.2.0
      */
     LineContext(@NotNull final Parser parser, final boolean library, final int minor) {
         this.parser = Objects.requireNonNull(parser, "parser");
@@ -164,6 +175,7 @@ final class LineContext {
      * Tells whether the source may use the additions of language version 1.1.
      *
      * @return whether the minor version is at least {@code 1}
+     * @since 0.2.0
      */
     boolean versionOneOne() {
         return this.minor >= 1;
@@ -175,6 +187,7 @@ final class LineContext {
      * <p>A malformed version keeps 1.0; its own diagnostic comes from level detection.
      *
      * @param version the written version, such as {@code 1.2}
+     * @since 0.2.0
      */
     void declaredVersion(@NotNull final String version) {
         final int dot = version.indexOf('.');
@@ -193,6 +206,7 @@ final class LineContext {
      * Returns the major language version the file's own marker declares, which the {@code #feature} checks compare.
      *
      * @return the declared major version, {@code 1} without a valid marker
+     * @since 0.2.0
      */
     int declaredMajor() {
         return this.declaredMajor;
@@ -202,6 +216,7 @@ final class LineContext {
      * Returns the minor language version the file's own marker declares, unbounded by what this frontend knows.
      *
      * @return the declared minor version, {@code 0} without a valid marker
+     * @since 0.2.0
      */
     int declaredMinor() {
         return this.declaredMinor;
@@ -211,6 +226,7 @@ final class LineContext {
      * Tells whether the file declares a version that this frontend does not know, which is reported on its own.
      *
      * @return whether the declared version is newer than the newest supported one
+     * @since 0.2.0
      */
     boolean declaresNewerVersion() {
         return this.newerVersion;
@@ -221,6 +237,7 @@ final class LineContext {
      *
      * @param digits the written number
      * @return its value, or {@code -1} when it is no number of at most nine digits
+     * @since 0.2.0
      */
     private static int number(@NotNull final String digits) {
         if (digits.isEmpty() || digits.length() > 9 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
@@ -256,6 +273,7 @@ final class LineContext {
      * inside a form only: the line behind such a form is an ordinary line for the rules that read lines.
      *
      * @return whether no token of the open form is left
+     * @since 0.2.0
      */
     boolean formEnded() {
         if (this.parser.atEof()) {
@@ -275,6 +293,7 @@ final class LineContext {
      *
      * @param index raw token index inside the stream
      * @return whether the token is the line terminator at which the form ends
+     * @since 0.2.0
      */
     boolean isCut(final int index) {
         return (this.parser.tokens().flags(index) & XiniLexer.REGION_CUT) != 0
@@ -548,6 +567,7 @@ final class LineContext {
      * branch that is left out.
      *
      * @return payload, or {@code null} when something else follows on the line
+     * @since 0.2.0
      */
     @Nullable
     String strayLine() {
@@ -568,6 +588,7 @@ final class LineContext {
      * @param expected description used when the token is not stray text
      * @param payload payload of the diagnostic, or {@code null}
      * @throws NullPointerException if {@code expected} is {@code null}
+     * @since 0.2.0
      */
     void reportStray(@NotNull final String expected, @Nullable final String payload) {
         Objects.requireNonNull(expected, "expected");
@@ -611,6 +632,7 @@ final class LineContext {
      * rules for documentation, so a version would not help there.
      *
      * @return whether the hint about the version helps
+     * @since 0.2.0
      */
     boolean startsDocLine() {
         final String token = this.text(this.index());
@@ -681,6 +703,7 @@ final class LineContext {
      * Checks cancellation at the fixed interval of a scan.
      *
      * @param distance number of tokens the scan has read
+     * @since 0.2.0
      */
     private void poll(final int distance) {
         if (distance % POLL_INTERVAL == 0) {
@@ -697,6 +720,7 @@ final class LineContext {
      * @param opener raw index of the opening bracket
      * @param end raw index of the line terminator at which the form ends, or of the end of the file
      * @return the fix, or {@code null} when the place is not known
+     * @since 0.2.0
      */
     @Nullable
     Suggestion missingCloser(final int opener, final int end) {
@@ -726,6 +750,7 @@ final class LineContext {
      * @param opener raw index of the opening bracket
      * @param before raw index of the last token of the group
      * @return the fix, or {@code null} for a bracket whose place is not known
+     * @since 0.2.0
      */
     @Nullable
     Suggestion missingEnd(final int opener, final int before) {
@@ -763,6 +788,7 @@ final class LineContext {
      *
      * @param index raw index of the token
      * @return blanks, empty when the line stands at the margin
+     * @since 0.2.0
      */
     @NotNull
     private String indentAt(final int index) {

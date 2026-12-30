@@ -297,6 +297,7 @@ public final class XiniFormatter {
      * @param kept declarations that stay as they are
      * @param cancellation token checked throughout proportional work
      * @return the result, refused when a check fails
+     * @since 0.2.0
      */
     @NotNull
     private XiniFormatResult attempt(@NotNull final XiniParse parse, @NotNull final String input,
@@ -547,6 +548,7 @@ public final class XiniFormatter {
      * @param parse parse of the unchanged input
      * @param cancellation token checked during the scan
      * @return whether the indentation of its lines decides where a form ends
+     * @since 0.2.0
      */
     private static boolean hasUnclosedForm(@NotNull final XiniParse parse, @NotNull final Cancellation cancellation) {
         for (final Diagnostic diagnostic : parse.diagnostics()) {
@@ -568,6 +570,7 @@ public final class XiniFormatter {
      * @param parse parse of the unchanged input
      * @param reason why the whole file stays, for the note of the diagnostic
      * @return unchanged result with one informational diagnostic at the start of the file
+     * @since 0.2.0
      */
     @NotNull
     private static XiniFormatResult keptWhole(@NotNull final XiniParse parse, @NotNull final String reason) {

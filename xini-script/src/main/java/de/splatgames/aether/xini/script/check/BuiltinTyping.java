@@ -80,6 +80,8 @@ final class BuiltinTyping {
     @NotNull private static final BuiltinSignatures SIGNATURES = BuiltinSignatures.standard();
     /**
      * Names of the constants of every quantity type.
+     *
+     * @since 0.2.0
      */
     private static final List<String> QUANTITY_CONSTANTS = List.of("ZERO", "MIN", "MAX");
     /**
@@ -97,6 +99,8 @@ final class BuiltinTyping {
     @NotNull private final TypeTable types;
     /**
      * Conversions between built-in types.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Conversions conversions;
     /**
@@ -117,6 +121,8 @@ final class BuiltinTyping {
     @NotNull private final List<Deferred> deferred;
     /**
      * Minor version of the language that the file uses. It decides which functions and methods exist.
+     *
+     * @since 0.2.0
      */
     private final int minor;
 
@@ -360,6 +366,7 @@ final class BuiltinTyping {
      * @param type the type, which is no variable, no error and not {@code never}
      * @param name the normalised name
      * @return {@code true} if {@link #method} finds the name
+     * @since 0.2.0
      */
     boolean hasMethod(@NotNull final CheckType type, @NotNull final String name) {
         return SIGNATURES.member(type, name, this.minor) != null;
@@ -373,6 +380,7 @@ final class BuiltinTyping {
      * @param name the normalised name
      * @param receiver the receiver
      * @param type the type of the receiver
+     * @since 0.2.0
      */
     void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Draft receiver,
                        @NotNull final CheckType type) {
@@ -393,6 +401,7 @@ final class BuiltinTyping {
      * @param receiver the receiver
      * @param type its type
      * @return the declared methods, then the built-in ones; one that changes the receiver only if it can be changed
+     * @since 0.2.0
      */
     @NotNull
     private List<String> methods(@NotNull final Draft receiver, @NotNull final CheckType type) {
@@ -412,6 +421,7 @@ final class BuiltinTyping {
      *
      * @param receiver the receiver
      * @return {@code true} for a mutable local and the places inside it
+     * @since 0.2.0
      */
     boolean isChangeable(@NotNull final Draft receiver) {
         final LocalScopes.Binding local = this.rootLocal(receiver);
@@ -423,6 +433,7 @@ final class BuiltinTyping {
      *
      * @param receiver the place
      * @return the local, or {@code null} when the place starts at something else
+     * @since 0.2.0
      */
     @Nullable
     private LocalScopes.Binding rootLocal(@NotNull final Draft receiver) {
@@ -442,6 +453,7 @@ final class BuiltinTyping {
      * @param members typing of places
      * @param receiver the receiver
      * @return the local, or {@code null} when the receiver can be changed or cannot for another reason
+     * @since 0.2.0
      */
     @Nullable
     private LocalScopes.Binding withoutMut(@NotNull final MemberTyping members, @NotNull final Draft receiver) {
@@ -459,6 +471,7 @@ final class BuiltinTyping {
      * @param parameters the types of the method's parameters
      * @param arguments the arguments as written
      * @param bounded tells whether the type that the method is limited to may still be one it has
+     * @since 0.2.0
      */
     private void notChangeable(@NotNull final MemberTyping members, @NotNull final LocalScopes.Binding local,
                                @NotNull final Span place, @NotNull final List<CheckType> parameters,
@@ -945,6 +958,7 @@ final class BuiltinTyping {
      *
      * @param type the type
      * @return their names
+     * @since 0.2.0
      */
     @NotNull
     static List<String> constants(@NotNull final CheckType type) {
