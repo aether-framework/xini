@@ -139,6 +139,7 @@ public final class XiniHover implements HoverProvider {
      * @param load the load of the request
      * @param site the site under the caret
      * @return the contents, or {@code null} for a site that answers nothing
+     * @since 0.2.0
      */
     @Nullable
     private static DocPage contents(@NotNull final NavigationLoad load, @NotNull final Site site) {
@@ -215,6 +216,7 @@ public final class XiniHover implements HoverProvider {
      * @param load the load of the request
      * @param section the declaration of the section
      * @return the contents
+     * @since 0.2.0
      */
     @Nullable
     private static DocPage section(@NotNull final NavigationLoad load, @NotNull final SectionDeclaration section) {
@@ -228,6 +230,7 @@ public final class XiniHover implements HoverProvider {
      * @param load the load of the request
      * @param item the item
      * @return the contents, or {@code null} when its declaration is not found
+     * @since 0.2.0
      */
     @Nullable
     private static DocPage item(@NotNull final NavigationLoad load, @NotNull final XiniSymbol.Item item) {
@@ -242,6 +245,7 @@ public final class XiniHover implements HoverProvider {
      * @param load the navigation load
      * @param call the site of the name
      * @return the contents, or {@code null} for a call that the checker does not resolve
+     * @since 0.2.0
      */
     @Nullable
     private static DocPage call(@NotNull final NavigationLoad load, @NotNull final Site.CallName call) {
@@ -278,6 +282,7 @@ public final class XiniHover implements HoverProvider {
      * @param path the path of the function
      * @param function the site of its name
      * @return the contents, or {@code null} when its file is not loaded
+     * @since 0.2.0
      */
     @Nullable
     private static DocPage function(@NotNull final NavigationLoad load, @NotNull final XiniPath path,

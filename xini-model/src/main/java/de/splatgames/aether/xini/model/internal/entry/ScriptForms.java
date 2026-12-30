@@ -47,6 +47,8 @@ public final class ScriptForms {
 
     /**
      * Words that name the kind of an item, behind its modifiers.
+     *
+     * @since 0.2.0
      */
     @NotNull private static final KindSet ITEM_KEYWORDS = XiniKind.KINDS.setOf(XiniKind.KW_FN, XiniKind.KW_CHECK,
             XiniKind.KW_SCRIPT);

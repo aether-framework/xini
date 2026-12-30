@@ -245,6 +245,7 @@ public final class OverrideRules {
      * @param permits whether the targets of a lower {@code open} permit the upper file
      * @param cancellation cooperative token
      * @return the obstacles
+     * @since 0.2.0
      */
     @NotNull
     public static Obstacles obstacles(@NotNull final List<Layer> standing, @NotNull final Form upperForm,

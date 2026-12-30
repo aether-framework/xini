@@ -326,6 +326,7 @@ final class ConstantOrder {
      * @param constant the constant
      * @param initializer checked initializer of the constant
      * @return the span to mark
+     * @since 0.2.0
      */
     @NotNull
     private Span mark(@NotNull final QueryEvaluator queries, @NotNull final XiniSymbol.Item constant,

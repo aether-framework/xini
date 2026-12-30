@@ -117,12 +117,16 @@ final class HostCalls {
 
     /**
      * Layouts of the declared structs and enums of each parameter.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final VariantTypes[] parameterVariants;
 
     /**
      * Layouts of the declared structs and enums of the result.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final HostOutcomes.Layouts resultVariants;

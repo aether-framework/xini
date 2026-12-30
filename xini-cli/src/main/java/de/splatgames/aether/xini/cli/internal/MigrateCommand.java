@@ -345,6 +345,7 @@ public final class MigrateCommand {
      * @param target the target
      * @return whether both name one file
      * @throws IOException if the files cannot be compared
+     * @since 0.2.0
      */
     @Blocking
     private static boolean isInput(@NotNull final Path file, @NotNull final Path target) throws IOException {

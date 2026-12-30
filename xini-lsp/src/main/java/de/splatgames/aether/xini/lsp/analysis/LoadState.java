@@ -86,17 +86,23 @@ final class LoadState {
 
     /**
      * Edits that a computed value outlives without being needed.
+     *
+     * @since 0.2.0
      */
     private static final int KEPT_REVISIONS = 4;
 
     /**
      * Carets whose types are kept. An editor asks for completion and for the signature at one caret, and each edit
      * moves it.
+     *
+     * @since 0.2.0
      */
     private static final int KEPT_CARETS = 4;
 
     /**
      * Recorded answers that a state may always hold.
+     *
+     * @since 0.2.0
      */
     private static final int MIN_ANSWERS = 256;
 
@@ -153,34 +159,46 @@ final class LoadState {
 
     /**
      * The engine that outlives the requests, or {@code null} when the root did not resolve.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final IncrementalQueryEngine engine;
 
     /**
      * The types that the scripts of each file declare, as the engine knows them.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<FileKey, TypeResolver> types = new HashMap<>();
 
     /**
      * Whether a file has changed since the declared types were compared.
+     *
+     * @since 0.2.0
      */
     private boolean typesOutdated = true;
 
     /**
      * The view of the current request, which ends with its cancellation, or {@code null} between two requests.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private Snapshot snapshot;
 
     /**
      * Largest number of recorded answers, or 0 until the first request has ended.
+     *
+     * @since 0.2.0
      */
     private int maxAnswers;
 
     /**
      * Whether every file is read as if it ran its scripts.
+     *
+     * @since 0.2.0
      */
     private final boolean assumed;
 
@@ -255,6 +273,7 @@ final class LoadState {
      * @param cancellation the token of the request
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed; the next request
      *         compares the types again
+     * @since 0.2.0
      */
     private void declareTypes(@NotNull final IncrementalQueryEngine target, @NotNull final LoadKey load,
                               @NotNull final Cancellation cancellation) {

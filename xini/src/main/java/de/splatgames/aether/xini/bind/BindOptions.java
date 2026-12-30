@@ -84,6 +84,8 @@ public final class BindOptions {
 
     /**
      * Whether enum constants match ignoring case and with {@code -} equal to {@code _}.
+     *
+     * @since 0.2.0
      */
     private final boolean relaxedEnums;
 

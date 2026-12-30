@@ -70,6 +70,8 @@ final class Writes {
 
     /**
      * Source of the layouts of declared types.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final CompileSource source;

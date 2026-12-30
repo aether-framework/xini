@@ -68,6 +68,8 @@ final class Linker {
 
     /**
      * Writers of structural texts, shared by all compilations of the backend.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final StructuralTexts texts;

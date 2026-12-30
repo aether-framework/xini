@@ -112,6 +112,7 @@ public final class AuditSession {
      * @param documentation whether and how to check the documentation of the files
      * @return the report, the snapshot and the shown diagnostics of the audit
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Blocking
@@ -160,6 +161,7 @@ public final class AuditSession {
      * @param key key of the load
      * @param cancellation cancellation signal
      * @return the findings, followed by those of the documentation check
+     * @since 0.2.0
      */
     @NotNull
     private static List<Diagnostic> documented(@NotNull final List<Diagnostic> found,

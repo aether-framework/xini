@@ -158,6 +158,7 @@ public final class XiniResult<T> {
      * @param value non-null value
      * @return a new successful result
      * @throws NullPointerException if {@code value} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static <T> XiniResult<T> succeeded(@NotNull final T value) {
@@ -214,6 +215,7 @@ public final class XiniResult<T> {
      * @param failure captured XINI exception
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static <T> XiniResult<T> failed(@NotNull final XiniException failure) {

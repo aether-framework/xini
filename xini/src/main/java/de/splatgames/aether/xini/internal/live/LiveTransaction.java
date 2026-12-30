@@ -79,6 +79,8 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
 
     /**
      * Exact message for a change attempted while a function called through the transaction runs.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String CALLING_MESSAGE = "a transaction cannot be changed while a function called through"
@@ -156,6 +158,8 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
 
     /**
      * Whether a function called through this transaction runs, meaningful on the primary object.
+     *
+     * @since 0.2.0
      */
     private boolean calling;
 
@@ -814,6 +818,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      * Enforces confinement and refuses a change while a function called through the transaction runs.
      *
      * @throws IllegalStateException if called from another thread, after the callback, or during such a call
+     * @since 0.2.0
      */
     private void checkWritableNow() {
         this.checkReadable();

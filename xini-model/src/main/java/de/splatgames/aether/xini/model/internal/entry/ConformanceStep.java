@@ -230,6 +230,7 @@ public final class ConformanceStep {
      * @param declaration declaration being conformed
      * @param masksSecrets whether messages mask secrets
      * @return the declaration itself, or, if messages are shown in full, one that holds the value of a secret openly
+     * @since 0.2.0
      */
     @NotNull
     private static Declaration seen(@NotNull final Declaration declaration, final boolean masksSecrets) {
@@ -469,6 +470,7 @@ public final class ConformanceStep {
      *
      * @param value candidate value
      * @return whether the value is bare text spelled exactly {@link LiteralClassifier#REDACTED}
+     * @since 0.2.0
      */
     private static boolean isRedacted(@NotNull final XiniValue value) {
         return LiteralClassifier.isBareText(value)

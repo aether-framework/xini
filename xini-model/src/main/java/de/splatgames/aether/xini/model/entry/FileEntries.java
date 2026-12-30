@@ -556,6 +556,7 @@ public final class FileEntries {
      * {@link #hasDeferredUnits(Declaration)} recognizes carry no value, but do carry the span of it.
      *
      * @return the immutable list of written keys
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable

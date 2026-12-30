@@ -68,6 +68,8 @@ final class Warmup {
 
     /**
      * Declarations of a load without declared types.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final ValueShapes NO_TYPES = new ValueShapes() {

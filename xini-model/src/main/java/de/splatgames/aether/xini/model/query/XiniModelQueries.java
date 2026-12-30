@@ -296,6 +296,8 @@ public final class XiniModelQueries {
     /**
      * What the language says about one more definition of a key, above the definitions of the included files, before it
      * is written.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<OverrideProbe, OverrideOutlook> OVERRIDE_OUTLOOK =

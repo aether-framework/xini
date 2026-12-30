@@ -127,6 +127,8 @@ public enum XiniSaveCodes implements CodeDeclaration {
 
     /**
      * Reports a destination from which the includes of the loaded files would not work as they did.
+     *
+     * @since 0.2.0
      */
     INCLUDES_NOT_MOVABLE(CodeSpec.of("XINI4044", Severity.ERROR, "includes do not work from the destination",
             "{file} was not written: {reason}"));

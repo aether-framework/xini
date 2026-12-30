@@ -128,6 +128,7 @@ public final class ReloadResults {
      *
      * @param failure captured load exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     public static XiniReloadResult failed(@NotNull final XiniLoadException failure) {
@@ -139,6 +140,7 @@ public final class ReloadResults {
      *
      * @param options options to ask
      * @return whether unsaved changes are kept
+     * @since 0.2.0
      */
     public static boolean keepsPending(@NotNull final ReloadOptions options) {
         return calls().keepsPending(options);
@@ -149,6 +151,7 @@ public final class ReloadResults {
      *
      * @param options options to ask
      * @return whether volatile changes are kept
+     * @since 0.2.0
      */
     public static boolean keepsVolatile(@NotNull final ReloadOptions options) {
         return calls().keepsVolatile(options);
@@ -183,6 +186,7 @@ public final class ReloadResults {
          *
          * @param failure captured load exception
          * @return a new failed result
+         * @since 0.2.0
          */
         @NotNull
         XiniReloadResult failed(@NotNull final XiniLoadException failure);
@@ -192,6 +196,7 @@ public final class ReloadResults {
          *
          * @param options options to ask
          * @return whether unsaved changes are kept
+         * @since 0.2.0
          */
         boolean keepsPending(@NotNull final ReloadOptions options);
 
@@ -200,6 +205,7 @@ public final class ReloadResults {
          *
          * @param options options to ask
          * @return whether volatile changes are kept
+         * @since 0.2.0
          */
         boolean keepsVolatile(@NotNull final ReloadOptions options);
     }

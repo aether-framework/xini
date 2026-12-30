@@ -927,6 +927,8 @@ public final class EntryReader {
         private final boolean scriptsRun;
         /**
          * Whether messages mask what a {@code secret} key holds.
+         *
+         * @since 0.2.0
          */
         private final boolean masksSecrets;
         /**
@@ -1002,10 +1004,14 @@ public final class EntryReader {
         private boolean diagnosticLimitReached;
         /**
          * Minor version of the language that the file uses.
+         *
+         * @since 0.2.0
          */
         private final int minor;
         /**
          * Meanings of names in annotations, asked only when an annotation needs them.
+         *
+         * @since 0.2.0
          */
         @NotNull private final Supplier<AnnotationNames> annotationNames;
         /**

@@ -90,6 +90,8 @@ final class SiteIndex {
 
     /**
      * The declarations of fields, methods, variants, locals and section functions by their identity.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<Object, Site> declared;
@@ -217,6 +219,7 @@ final class SiteIndex {
      * @param cancellation request cancellation
      * @return the sites in written order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private static List<Site> header(@NotNull final ResourceId file, @NotNull final XiniDocument document,
@@ -248,6 +251,7 @@ final class SiteIndex {
      * @param document the parsed file
      * @return the sites in written order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private static List<Site> annotations(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
@@ -450,6 +454,7 @@ final class SiteIndex {
      * @param site a site
      * @param value a site that stands before it
      * @return whether the second site is a value and the first one the variant that is its whole text
+     * @since 0.2.0
      */
     private static boolean namesVariant(@NotNull final Site site, @NotNull final Site value) {
         return site instanceof Site.VariantName && value instanceof Site.KeyValue && site.span().equals(value.span());
@@ -473,6 +478,7 @@ final class SiteIndex {
      * @param value the value of a key
      * @param offset the offset
      * @return whether a script stands at the offset
+     * @since 0.2.0
      */
     private boolean insideScript(@NotNull final Site.KeyValue value, final int offset) {
         final Span span = value.span();
@@ -491,6 +497,7 @@ final class SiteIndex {
      * @param target the identity as {@link NameTarget#nominal(Site)} gives it, or the path of a
      *               section function
      * @return the site, or {@code null} when this file does not declare it
+     * @since 0.2.0
      */
     @Nullable
     Site declared(@NotNull final Object target) {

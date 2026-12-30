@@ -127,6 +127,7 @@ public final class XiniReferences implements ReferencesProvider {
      *
      * @param text a text that is not blank
      * @return the text with a space for each control character and each line or paragraph separator
+     * @since 0.2.0
      */
     @NotNull
     static String oneLine(@NotNull final String text) {
@@ -147,6 +148,7 @@ public final class XiniReferences implements ReferencesProvider {
      * @return the ranges, empty when no key, section or item is at the offset
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable

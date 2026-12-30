@@ -203,6 +203,8 @@ public final class LoadSettings {
 
     /**
      * Whether {@code getString} refuses a key declared with another type.
+     *
+     * @since 0.2.0
      */
     private final boolean strictStrings;
 
@@ -1085,6 +1087,7 @@ public final class LoadSettings {
      * @param text the name as the host wrote it
      * @return the name
      * @throws IllegalArgumentException if the text is no module name
+     * @since 0.2.0
      */
     @NotNull
     private static ModuleName grantedModule(@NotNull final String text) {

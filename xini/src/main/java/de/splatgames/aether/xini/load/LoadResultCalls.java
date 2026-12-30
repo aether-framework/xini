@@ -94,6 +94,7 @@ final class LoadResultCalls implements LoadResults.Calls {
      *
      * @param failure immutable exception state
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -107,6 +108,7 @@ final class LoadResultCalls implements LoadResults.Calls {
      * @param source memory files to ask
      * @param name already normalized name
      * @return the stored array itself, or {@code null}
+     * @since 0.2.0
      */
     @NotNull
     @Override

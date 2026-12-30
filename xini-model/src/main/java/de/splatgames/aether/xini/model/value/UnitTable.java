@@ -49,6 +49,8 @@ final class UnitTable {
 
     /**
      * Fraction digits one amount may always have to be printed in a unit other than the canonical one.
+     *
+     * @since 0.2.0
      */
     static final int READABLE_FRACTION = 3;
 
@@ -336,6 +338,7 @@ final class UnitTable {
      *
      * @param literal a unit literal, or {@code null}
      * @return the unit names in written order, empty when the text is no unit literal
+     * @since 0.2.0
      */
     @NotNull
     static List<String> writtenUnits(@Nullable final String literal) {
@@ -360,6 +363,7 @@ final class UnitTable {
      * @param units unit names in descending-factor order, not empty
      * @return the literal, or {@code null} when a unit is unknown here or the units cannot spell the count exactly
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     String printIn(@NotNull final BigInteger count, @NotNull final List<String> units) {
@@ -398,6 +402,7 @@ final class UnitTable {
      * @return the named units in written order, never empty, or {@code null} when a unit is unknown here or the units
      *         cannot spell the count exactly
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     List<String> spelledUnits(@NotNull final BigInteger count, @NotNull final List<String> units) {
@@ -428,6 +433,7 @@ final class UnitTable {
      * @param literal a unit literal, or {@code null}
      * @return the most fraction digits of an amount and whether an amount is below one in magnitude, or
      *         {@link AmountStyle#WHOLE} when the text is no unit literal
+     * @since 0.2.0
      */
     @NotNull
     static AmountStyle amountStyle(@Nullable final String literal) {
@@ -475,6 +481,7 @@ final class UnitTable {
      * @return the table index of the chosen unit
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
      * @throws IllegalStateException if the fallback needs a factor-one base unit and the table has none
+     * @since 0.2.0
      */
     int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units,
                     @NotNull final AmountStyle style) {
@@ -498,6 +505,7 @@ final class UnitTable {
      * @param style how the amounts of the written literal are spelled
      * @return the table index of the unit, or {@code -1} when the amount is readable in none of the units
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @since 0.2.0
      */
     int readableIndex(@NotNull final BigInteger count, @NotNull final List<String> units,
                     @NotNull final AmountStyle style) {
@@ -524,6 +532,7 @@ final class UnitTable {
      * @return the amount with trailing zeros stripped and no negative scale
      * @throws NullPointerException if {@code count} is {@code null}
      * @throws ArithmeticException if the amount is no finite decimal
+     * @since 0.2.0
      */
     @NotNull
     BigDecimal amount(@NotNull final BigInteger count, final int index) {
@@ -546,6 +555,7 @@ final class UnitTable {
      * @return the literal without separators
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
      * @throws IllegalStateException if the result needs a factor-one base unit and the table has none
+     * @since 0.2.0
      */
     @NotNull
     String printLike(@NotNull final BigInteger count, @NotNull final List<String> units,
@@ -569,6 +579,7 @@ final class UnitTable {
      * @param belowOne whether an amount below one in magnitude is allowed
      * @return whether the count is zero, or the amount is at least one in magnitude, or below one where allowed, and
      *         a finite decimal with at most {@code allowed} fraction digits
+     * @since 0.2.0
      */
     private static boolean readable(@NotNull final BigInteger count, @NotNull final BigInteger factor,
                                     final int allowed, final boolean belowOne) {
@@ -589,6 +600,7 @@ final class UnitTable {
      * @param count the dividend
      * @param factor the positive divisor
      * @return whether the quotient has a finite decimal expansion
+     * @since 0.2.0
      */
     private static boolean endsAsDecimal(@NotNull final BigInteger count, @NotNull final BigInteger factor) {
         BigInteger rest = factor.divide(factor.gcd(count));

@@ -212,6 +212,7 @@ final class Operators {
      * @param second right operand
      * @param span location of the operation
      * @return the step from the value of the left operand to the result
+     * @since 0.2.0
      */
     @NotNull
     private LongStep longStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
@@ -285,6 +286,7 @@ final class Operators {
      * @param result floating-point type of the operands and the result
      * @param second right operand
      * @return the step from the value of the left operand to the result
+     * @since 0.2.0
      */
     @NotNull
     private DoubleStep doubleStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
@@ -355,6 +357,7 @@ final class Operators {
      * @param span location of the operation
      * @return the step from the value of the left operand to the result
      * @throws IllegalArgumentException for any other operator or type
+     * @since 0.2.0
      */
     @NotNull
     private ObjectStep objectStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
@@ -378,6 +381,7 @@ final class Operators {
      *
      * @param node operation
      * @return the step from the value of the left operand to the result
+     * @since 0.2.0
      */
     @NotNull
     private BooleanStep shortCircuit(@NotNull final HirExpr.Binary node) {
@@ -399,6 +403,7 @@ final class Operators {
      * @param leaf compiles the operand at the far left
      * @param step compiles the right operand and the operator of one operation
      * @return the code of the leftmost operand and the steps in the order in which they are applied
+     * @since 0.2.0
      */
     @NotNull
     private <C, S> Chain<C, S> chain(@NotNull final HirExpr.Binary outermost, @NotNull final Function<HirExpr, C> leaf,
@@ -428,6 +433,7 @@ final class Operators {
      * @param left code of the left operand
      * @param step the step
      * @return code of the result
+     * @since 0.2.0
      */
     @NotNull
     private static LongCode applied(@NotNull final LongCode left, @NotNull final LongStep step) {
@@ -440,6 +446,7 @@ final class Operators {
      * @param left code of the left operand
      * @param step the step
      * @return code of the result
+     * @since 0.2.0
      */
     @NotNull
     private static DoubleCode applied(@NotNull final DoubleCode left, @NotNull final DoubleStep step) {
@@ -452,6 +459,7 @@ final class Operators {
      * @param left code of the left operand
      * @param step the step
      * @return code of the result
+     * @since 0.2.0
      */
     @NotNull
     private static ObjectCode applied(@NotNull final ObjectCode left, @NotNull final ObjectStep step) {
@@ -465,6 +473,7 @@ final class Operators {
      * @param outermost outermost operation of the chain
      * @param link left operand
      * @return whether the loop compiles it
+     * @since 0.2.0
      */
     private static boolean continues(@NotNull final HirExpr.Binary outermost, @NotNull final HirExpr.Binary link) {
         if (Expressions.isNever(link) || Carrier.of(link.type()) != Carrier.of(outermost.type())) {

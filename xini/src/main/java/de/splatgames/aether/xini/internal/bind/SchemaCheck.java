@@ -384,6 +384,7 @@ public final class SchemaCheck {
      * @param scope scope prefixes, empty for none
      * @param path relative listed path
      * @return whether the path is checked
+     * @since 0.2.0
      */
     private static boolean inScope(@NotNull final List<XiniPath> scope, @NotNull final XiniPath path) {
         if (scope.isEmpty()) {

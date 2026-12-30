@@ -69,12 +69,16 @@ final class JsonSink implements ExportSink {
 
     /**
      * Member name of the amount of a quantity.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String QUANTITY_VALUE = "value";
 
     /**
      * Member name of the unit of a quantity.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String QUANTITY_UNIT = "unit";
@@ -320,6 +324,7 @@ final class JsonSink implements ExportSink {
      *
      * @param amount the amount and its unit
      * @param events the receiver
+     * @since 0.2.0
      */
     private static void walkAmount(@NotNull final XiniQuantity.Amount amount, @NotNull final Events events) {
         events.beginObject();

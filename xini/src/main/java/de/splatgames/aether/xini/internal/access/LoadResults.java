@@ -157,6 +157,7 @@ public final class LoadResults {
      *
      * @param failure immutable exception state
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     public static XiniLoadResult failed(@NotNull final XiniLoadException failure) {
@@ -169,6 +170,7 @@ public final class LoadResults {
      * @param source memory files to ask
      * @param name already normalized name
      * @return the stored array itself, or {@code null}
+     * @since 0.2.0
      */
     @NotNull
     public static byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name) {
@@ -225,6 +227,7 @@ public final class LoadResults {
          *
          * @param failure immutable exception state
          * @return a new failed result
+         * @since 0.2.0
          */
         @NotNull
         XiniLoadResult failed(@NotNull final XiniLoadException failure);
@@ -235,6 +238,7 @@ public final class LoadResults {
          * @param source memory files to ask
          * @param name already normalized name
          * @return the stored array itself, or {@code null}
+         * @since 0.2.0
          */
         @NotNull
         byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name);

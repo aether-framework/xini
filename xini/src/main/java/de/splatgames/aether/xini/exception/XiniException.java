@@ -215,6 +215,7 @@ public abstract class XiniException extends RuntimeException {
      * Reports whether retained blocks were separated by the human renderer, for the results that copy this state.
      *
      * @return whether stored blocks use blank-line separators
+     * @since 0.2.0
      */
     final boolean separatesHumanBlocks() {
         return this.humanBlocks;

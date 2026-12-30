@@ -121,6 +121,7 @@ final class QuantityReports {
      * @param name normalized quantity name
      * @param module module name of both files
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     static void declaredInModule(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
                                  @NotNull final Span first, @NotNull final String name, @NotNull final String module) {

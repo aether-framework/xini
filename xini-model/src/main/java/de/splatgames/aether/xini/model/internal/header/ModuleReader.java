@@ -145,6 +145,7 @@ public final class ModuleReader {
      *
      * @param document parsed document
      * @return {@code true} for a document read from the standard library
+     * @since 0.2.0
      */
     private static boolean isLibrary(@NotNull final XiniDocument document) {
         final XiniFileImage image = document.image();

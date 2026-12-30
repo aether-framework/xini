@@ -252,6 +252,7 @@ final class LayerMerge {
      * @param rank rank of the file
      * @param path the key
      * @return {@code false} if the file has the key already, or if a definition below it is closed
+     * @since 0.2.0
      */
     private static boolean isReplaceable(@NotNull final QueryContext context, @NotNull final KeyRef reference,
                                          @NotNull final XiniSourceGraph graph, final int rank,
@@ -344,6 +345,7 @@ final class LayerMerge {
      * @param occurrence occurrence to conform
      * @param own resolver of the file of the occurrence
      * @return the resolver to use
+     * @since 0.2.0
      */
     @NotNull
     private static TypeResolver typeResolver(@NotNull final QueryContext context, @NotNull final LoadKey load,

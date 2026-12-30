@@ -62,6 +62,7 @@ final class ReadResultCalls implements ReadResults.Calls {
      * @param <T> value type
      * @param value non-null value
      * @return a new successful result
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -75,6 +76,7 @@ final class ReadResultCalls implements ReadResults.Calls {
      * @param <T> value type
      * @param failure captured exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     @Override

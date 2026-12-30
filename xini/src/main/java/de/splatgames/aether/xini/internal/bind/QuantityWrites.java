@@ -116,6 +116,7 @@ public final class QuantityWrites {
      * @param into explicit insertion file, or {@code null}
      * @param maxNodes node budget of the conversion
      * @return immutable model value
+     * @since 0.2.0
      */
     @NotNull
     private static XiniValue convertRecords(@NotNull final PublishedState state, @NotNull final XiniPath path,
@@ -306,6 +307,7 @@ public final class QuantityWrites {
      * @param path absolute key path
      * @param into explicit insertion file, or {@code null}
      * @return write exception without the value
+     * @since 0.2.0
      */
     @NotNull
     private static XiniWriteException unencodable(@NotNull final PublishedState state, @NotNull final XiniPath path,

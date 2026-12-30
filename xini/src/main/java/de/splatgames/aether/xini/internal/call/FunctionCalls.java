@@ -126,6 +126,7 @@ public final class FunctionCalls {
      * @throws XiniTypeException {@code XINI5005} if the path defines no function, {@code XINI5006} if its signature
      *         cannot cross to Java
      * @throws XiniScriptDeniedException {@code XINI5004} if the defining file does not run its scripts
+     * @since 0.2.0
      */
     @NotNull
     private static XiniFunction openAbsolute(@NotNull final ReadView view, @NotNull final XiniPath absolute) {
@@ -276,6 +277,7 @@ public final class FunctionCalls {
      * @param made the signature a handle was made for
      * @param now the signature the function has now
      * @return {@code true} if both have the same parameter and result types and the same writing flag
+     * @since 0.2.0
      */
     private static boolean sameShape(@NotNull final FunctionSignature made, @NotNull final FunctionSignature now) {
         return made.isMutating() == now.isMutating() && made.parameterTypes().equals(now.parameterTypes())
@@ -288,6 +290,7 @@ public final class FunctionCalls {
      * @param signature the signature
      * @param secret whether the function is secret
      * @return the function type, prefixed by {@code secret} and {@code mut} where they apply
+     * @since 0.2.0
      */
     @NotNull
     private static String shown(@NotNull final FunctionSignature signature, final boolean secret) {
@@ -340,6 +343,8 @@ public final class FunctionCalls {
 
         /**
          * Whether the function was secret at creation.
+         *
+         * @since 0.2.0
          */
         private final boolean secret;
 
@@ -452,6 +457,7 @@ public final class FunctionCalls {
          * @return the value, the real one for a secret function
          * @throws XiniException for every refusal and failure the interface names
          * @throws IllegalStateException if a run that promised a value delivered none
+         * @since 0.2.0
          */
         @NotNull
         private <T> T typed(@NotNull final Class<T> resultType, @NotNull final Object[] arguments) {
@@ -509,6 +515,7 @@ public final class FunctionCalls {
          *
          * @param failure the failure of a call
          * @return the same failure
+         * @since 0.2.0
          */
         @NotNull
         private XiniException remembered(@NotNull final XiniException failure) {
@@ -792,6 +799,7 @@ public final class FunctionCalls {
          * Tells whether the function at the path still has the signature of this handle.
          *
          * @return {@code false} when the key is gone, no function, denied or of another signature
+         * @since 0.2.0
          */
         @Override
         public boolean isCurrent() {
@@ -811,6 +819,7 @@ public final class FunctionCalls {
          *
          * @return the new handle
          * @throws XiniException as {@link XiniSection#function(String)} throws
+         * @since 0.2.0
          */
         @NotNull
         @Override
@@ -824,6 +833,7 @@ public final class FunctionCalls {
          * @param state the state of the call
          * @throws XiniTypeException {@code XINI5005} if the path defines no function, {@code XINI5013} if the function
          *                           has another signature than this handle
+         * @since 0.2.0
          */
         private void requireCurrent(@NotNull final PublishedState state) {
             final FunctionSignature now = state.scripts().signature(this.path);

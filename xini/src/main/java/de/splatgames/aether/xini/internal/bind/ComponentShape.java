@@ -386,6 +386,7 @@ final class ComponentShape {
      * @param options binding options
      * @param records quantity records of the bound state
      * @return composed codec, or {@code null} when a part of the type is not supported
+     * @since 0.2.0
      */
     @Nullable
     private static XiniCodec<?> nestedCodec(@NotNull final Type type, @NotNull final BindOptions options,

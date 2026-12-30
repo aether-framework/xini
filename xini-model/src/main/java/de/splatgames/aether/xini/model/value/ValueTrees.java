@@ -101,6 +101,8 @@ final class ValueTrees {
 
     /**
      * Number of UTF-16 units after which {@link #display} cuts a literal.
+     *
+     * @since 0.2.0
      */
     static final int DISPLAY_LIMIT = 256;
 
@@ -215,6 +217,7 @@ final class ValueTrees {
      * @param value the value to show
      * @return the literal, at most {@value #DISPLAY_LIMIT} UTF-16 units followed by {@code ...} when cut
      * @throws NullPointerException if {@code value} is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static String display(@NotNull final XiniValue value) {
@@ -243,6 +246,7 @@ final class ValueTrees {
      * @return the length before the escape sequence or surrogate pair that crossed the limit, or {@code -1} when
      * none did
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     private static int appendLiteral(@NotNull final StringBuilder out, @NotNull final XiniValue value,
                                      final boolean display, final int limit) {
@@ -325,6 +329,7 @@ final class ValueTrees {
      * @param text spelled text
      * @param limit length after which the walk stops
      * @return the length before the escape sequence that crosses the limit, or {@code -1} when none does
+     * @since 0.2.0
      */
     private static int appendRaw(@NotNull final StringBuilder out, @NotNull final String text, final int limit) {
         final int room = limit - out.length();
@@ -351,6 +356,7 @@ final class ValueTrees {
      * @param text spelled text
      * @param index start of the sequence
      * @return number of UTF-16 units that belong together
+     * @since 0.2.0
      */
     private static int escapeLength(@NotNull final String text, final int index) {
         if (text.charAt(index) != '\\' || index + 1 >= text.length()) {
@@ -375,6 +381,7 @@ final class ValueTrees {
      * @param limit length after which the walk stops, or {@link Integer#MAX_VALUE} for the exact form
      * @return the length before the escape sequence or surrogate pair that crosses the limit, or {@code -1} when none
      * does
+     * @since 0.2.0
      */
     private static int appendQuoted(@NotNull final StringBuilder out, @NotNull final String text, final int limit) {
         if (limit == Integer.MAX_VALUE) {
@@ -407,6 +414,7 @@ final class ValueTrees {
      * @param key well-formed map key, which may be empty
      * @param limit length after which the walk stops, or {@link Integer#MAX_VALUE} for the exact form
      * @return the result of the quoting, or {@code -1} for a bare key
+     * @since 0.2.0
      */
     private static int appendKey(@NotNull final StringBuilder out, @NotNull final String key, final int limit) {
         final boolean cut = limit != Integer.MAX_VALUE && key.length() > limit;

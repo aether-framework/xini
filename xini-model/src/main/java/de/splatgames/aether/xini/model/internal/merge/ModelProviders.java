@@ -117,6 +117,8 @@ public final class ModelProviders {
 
     /**
      * Maximum reports of type names declared twice in one module, per file.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_MODULE_DUPLICATES = 64;
 
@@ -353,6 +355,7 @@ public final class ModelProviders {
      * @param load load key
      * @param files files of the module, the standing file first
      * @return the tables in the order of the files
+     * @since 0.2.0
      */
     @NotNull
     private static List<QuantityTypes> moduleTables(@NotNull final QueryContext context, @NotNull final LoadKey load,
@@ -373,6 +376,7 @@ public final class ModelProviders {
      * @param context active query context
      * @param key file key
      * @return the names, empty for a document that has no script blocks
+     * @since 0.2.0
      */
     @NotNull
     public static ScriptTypeNames scriptTypeNames(@NotNull final QueryContext context, @NotNull final FileKey key) {
@@ -397,6 +401,7 @@ public final class ModelProviders {
      * @param context active query context
      * @param key file key
      * @return the meanings
+     * @since 0.2.0
      */
     @NotNull
     public static AnnotationNames annotationNames(@NotNull final QueryContext context, @NotNull final FileKey key) {
@@ -429,6 +434,7 @@ public final class ModelProviders {
      * @param module module name of the other file as written
      * @param name normalized type name
      * @return whether the module is visible and has the type
+     * @since 0.2.0
      */
     private static boolean exportsType(@NotNull final QueryContext context, @NotNull final FileKey key,
                                        @NotNull final String module, @NotNull final String name) {
@@ -460,6 +466,7 @@ public final class ModelProviders {
      * @param file file that declares the type
      * @param name normalized type name
      * @return the type, or {@code null} when there is none or the scripts of the file do not run
+     * @since 0.2.0
      */
     @Nullable
     private static XiniType exportedType(@NotNull final QueryContext context, @NotNull final FileKey file,
@@ -483,6 +490,7 @@ public final class ModelProviders {
      * @param annotation annotated declaration
      * @param quantities quantity types that the file of the annotation can name
      * @return the declaring file, or {@code null} when the annotation names no type of scripts
+     * @since 0.2.0
      */
     @Nullable
     static ResourceId scriptOrigin(@NotNull final QueryContext context, @NotNull final LoadKey load,
@@ -525,6 +533,7 @@ public final class ModelProviders {
      * @param files quantity tables of the files to ask, in order
      * @param name normalized type name
      * @return the exporting file, or {@code null} when none exports the name
+     * @since 0.2.0
      */
     @Nullable
     private static ResourceId exporterOf(@NotNull final QueryContext context, @NotNull final LoadKey load,
@@ -823,6 +832,7 @@ public final class ModelProviders {
      * @param context active query context
      * @param probe the key and the modifiers of the definition
      * @return the answer
+     * @since 0.2.0
      */
     @NotNull
     public static OverrideOutlook overrideOutlook(@NotNull final QueryContext context,
@@ -967,6 +977,7 @@ public final class ModelProviders {
      *
      * @param document the document
      * @return {@code true} for a document of the standard library
+     * @since 0.2.0
      */
     private static boolean isLibrary(@NotNull final XiniDocument document) {
         final XiniFileImage image = document.image();

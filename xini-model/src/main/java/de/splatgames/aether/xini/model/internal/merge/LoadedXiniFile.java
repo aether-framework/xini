@@ -67,6 +67,8 @@ public final class LoadedXiniFile implements XiniFile {
     private final XiniLevel level;
     /**
      * Minor version of the language, zero at INI level.
+     *
+     * @since 0.2.0
      */
     private final int versionMinor;
     /**

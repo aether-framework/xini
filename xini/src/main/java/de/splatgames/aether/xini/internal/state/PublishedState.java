@@ -129,6 +129,8 @@ public final class PublishedState {
 
     /**
      * Whether {@code getString} refuses a key declared with another type than string.
+     *
+     * @since 0.2.0
      */
     private final boolean strictStrings;
 
@@ -504,6 +506,7 @@ public final class PublishedState {
      * where the scripts were never analysed, as under script mode {@code text}.
      *
      * @return whether the load declares, or may declare, something secret
+     * @since 0.2.0
      */
     public boolean writesSecret() {
         return SecretReports.writtenSecret(

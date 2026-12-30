@@ -1866,6 +1866,7 @@ final class Expressions {
      *
      * @param link operation
      * @throws IllegalArgumentException if it has the error type
+     * @since 0.2.0
      */
     void enterLink(@NotNull final HirExpr.Binary link) {
         if (link.type().hasError()) {
@@ -1876,6 +1877,8 @@ final class Expressions {
 
     /**
      * Leaves a link entered by {@link #enterLink}.
+     *
+     * @since 0.2.0
      */
     void leaveLink() {
         this.valueDepth--;
